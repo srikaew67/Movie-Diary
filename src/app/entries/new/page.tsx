@@ -39,12 +39,25 @@ export default async function NewEntryPage({
     ? resolvedParams.watchlistId
     : null;
 
+  let resolvedMovieId = movieId;
+  if (!resolvedMovieId && watchlistId) {
+    const { data: watchlistRow } = await supabase
+      .from("watchlist")
+      .select("movie_id")
+      .eq("id", watchlistId)
+      .is("watched_entry_id", null)
+      .maybeSingle();
+    if (watchlistRow?.movie_id) {
+      resolvedMovieId = watchlistRow.movie_id;
+    }
+  }
+
   let preselectedMovie: Movie | null = null;
-  if (movieId) {
+  if (resolvedMovieId) {
     const { data } = await supabase
       .from("movies")
       .select("*")
-      .eq("id", movieId)
+      .eq("id", resolvedMovieId)
       .maybeSingle();
     preselectedMovie = data ?? null;
   }

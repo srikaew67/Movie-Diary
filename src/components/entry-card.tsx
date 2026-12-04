@@ -6,23 +6,11 @@ import { Badge } from "@/components/ui/badge";
 import { formatWatchedDate } from "@/lib/date";
 import type { DiaryEntry, DiaryRatingView } from "@/lib/entries";
 import { getTmdbPosterUrl } from "@/lib/tmdb";
-import { cn } from "@/lib/utils";
+import { cn, resolveAccentColor } from "@/lib/utils";
 
 export interface EntryCardProps {
   entry: DiaryEntry;
   view?: "grid" | "list";
-}
-
-const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
-
-function resolveAccentColor(
-  accentColor: string | null | undefined,
-  fallback: string,
-): string {
-  if (accentColor && HEX_COLOR_PATTERN.test(accentColor.trim())) {
-    return accentColor.trim();
-  }
-  return fallback;
 }
 
 interface RatingBadgeProps {

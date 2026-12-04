@@ -28,6 +28,20 @@ export const watchedOnSchema = z.string().refine(isValidIsoDate, {
 });
 
 /**
+ * Validates a TMDB movie payload passed from search results into server actions.
+ */
+export const tmdbMovieInputSchema = z.object({
+  tmdbId: z.number().int().positive(),
+  title: z.string().trim().min(1, "Movie title is required").max(300),
+  originalTitle: z.string().trim().max(300).nullable(),
+  year: z.number().int().min(1888).max(2100).nullable(),
+  genres: z.array(z.string().trim().min(1)).default([]),
+  runtimeMin: z.number().int().min(1).max(2000).nullable(),
+  overview: z.string().trim().max(4000).nullable(),
+  posterPath: z.string().trim().max(500).nullable(),
+});
+
+/**
  * Validates a manually entered movie when TMDB search is unavailable or skipped.
  */
 export const manualMovieSchema = z.object({

@@ -209,6 +209,50 @@ describe("entry server actions", () => {
     expect(mockRevalidatePath).toHaveBeenCalledWith("/watchlist");
   });
 
+  it("createEntryAction surfaces error cleanly when watchlist linking fails", async () => {
+    const entrySingle = vi.fn().mockResolvedValue({
+      data: { id: ENTRY_ID },
+      error: null,
+    });
+    const entrySelect = vi.fn(() => ({ single: entrySingle }));
+    const entryInsert = vi.fn(() => ({ select: entrySelect }));
+
+    const watchlistEq = vi.fn().mockResolvedValue({
+      error: { message: "watchlist update failed" },
+    });
+    const watchlistUpdate = vi.fn(() => ({ eq: watchlistEq }));
+
+    const from = vi.fn((table: string) => {
+      if (table === "entries") return { insert: entryInsert };
+      if (table === "watchlist") return { update: watchlistUpdate };
+      throw new Error(`Unexpected table: ${table}`);
+    });
+
+    mockCreateClient.mockResolvedValue({
+      auth: {
+        getUser: vi.fn().mockResolvedValue({
+          data: { user: { id: USER_ID } },
+          error: null,
+        }),
+      },
+      from,
+    });
+
+    const result = await createEntryAction({
+      movie_id: MOVIE_ID,
+      watchlist_id: WATCHLIST_ID,
+      watched_on: "2026-12-04",
+    });
+
+    expect(result).toEqual({
+      error: "Entry saved, but failed to link the watchlist item: watchlist update failed",
+      entryId: ENTRY_ID,
+    });
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/");
+    expect(mockRevalidatePath).toHaveBeenCalledWith(`/entries/${ENTRY_ID}`);
+    expect(mockRedirect).not.toHaveBeenCalled();
+  });
+
   it("updateEntryAction updates metadata with explicit updated_at and redirects", async () => {
     const maybeSingle = vi.fn().mockResolvedValue({
       data: { id: ENTRY_ID },

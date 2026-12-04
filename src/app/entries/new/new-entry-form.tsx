@@ -218,7 +218,7 @@ export function NewEntryForm({
           mode === "preselected" && preselectedMovie
             ? preselectedMovie.id
             : undefined,
-        watchlist_id: watchlistId,
+        watchlist_id: mode === "preselected" ? watchlistId : null,
         tmdbMovie: mode === "tmdb" ? selectedTmdbMovie : null,
         manualMovie: manualPayload,
         watched_on: watchedOn,
@@ -244,7 +244,7 @@ export function NewEntryForm({
           genres: preselectedMovie.genres ?? [],
           overview: preselectedMovie.overview,
           posterPath: preselectedMovie.poster_path,
-          subtitle: "Selected from diary",
+          subtitle: watchlistId ? "From your watchlist" : "Selected from diary",
         }
       : mode === "tmdb" && selectedTmdbMovie
         ? {

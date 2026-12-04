@@ -11,6 +11,7 @@ import {
   entryFormSchema,
   manualMovieSchema,
   ratingScoreSchema,
+  tmdbMovieInputSchema,
   type ManualMovieInput,
 } from "@/lib/validation/entry";
 
@@ -49,17 +50,6 @@ export interface UpsertMyRatingInput {
 }
 
 const uuidSchema = z.string().uuid("Invalid entry identifier");
-
-const tmdbMovieInputSchema = z.object({
-  tmdbId: z.number().int().positive(),
-  title: z.string().trim().min(1, "Movie title is required").max(300),
-  originalTitle: z.string().trim().max(300).nullable(),
-  year: z.number().int().min(1888).max(2100).nullable(),
-  genres: z.array(z.string().trim().min(1)).default([]),
-  runtimeMin: z.number().int().min(1).max(2000).nullable(),
-  overview: z.string().trim().max(4000).nullable(),
-  posterPath: z.string().trim().max(500).nullable(),
-});
 
 const entryUpdateSchema = entryFormSchema.pick({
   watched_on: true,
@@ -258,10 +248,20 @@ export async function createEntryAction(
   }
 
   if (parsedEntry.data.watchlist_id) {
-    await supabase
+    const { error: watchlistError } = await supabase
       .from("watchlist")
       .update({ watched_entry_id: insertedEntry.id })
       .eq("id", parsedEntry.data.watchlist_id);
+
+    if (watchlistError) {
+      revalidatePath("/");
+      revalidatePath(`/entries/${insertedEntry.id}`);
+      return {
+        error: `Entry saved, but failed to link the watchlist item: ${watchlistError.message}`,
+        entryId: insertedEntry.id,
+      };
+    }
+
     revalidatePath("/watchlist");
   }
 

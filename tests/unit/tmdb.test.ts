@@ -1,0 +1,454 @@
+// @vitest-environment node
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const mockCreateClient = vi.fn();
+
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: () => mockCreateClient(),
+}));
+
+import {
+  TmdbUnavailableError,
+  getTmdbMovieDetails,
+  searchTmdbMovies,
+} from "@/lib/tmdb";
+import { upsertCachedMovie } from "@/lib/movies";
+import { GET } from "@/app/api/tmdb/search/route";
+import type { Database } from "@/types/database";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+describe("TMDB search, caching, and API route", () => {
+  const originalTmdbApiKey = process.env.TMDB_API_KEY;
+  const mockFetch = vi.fn();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env.TMDB_API_KEY = "test-tmdb-api-key";
+    vi.stubGlobal("fetch", mockFetch);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    if (originalTmdbApiKey === undefined) {
+      delete process.env.TMDB_API_KEY;
+    } else {
+      process.env.TMDB_API_KEY = originalTmdbApiKey;
+    }
+  });
+
+  describe("searchTmdbMovies", () => {
+    it("normalizes TMDB search results including genres, year, and posterPath", async () => {
+      mockFetch.mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            results: [
+              {
+                id: 27205,
+                title: "Inception",
+                original_title: "Inception",
+                release_date: "2010-07-16",
+                genre_ids: [28, 878, 12, 999999],
+                overview: "A thief who steals corporate secrets...",
+                poster_path: "/9gk7adHYeDvHkCSEqAvQNLV5Uge.jpg",
+              },
+              {
+                id: 12345,
+                title: "Untitled Indie",
+                original_title: "",
+                release_date: "",
+                genre_ids: [18],
+                overview: "   ",
+                poster_path: "indie.jpg",
+              },
+              {
+                id: 67890,
+                title: "No Poster Film",
+                original_title: "Film Sans Affiche",
+                release_date: "invalid-date",
+                genre_ids: [],
+                overview: null,
+                poster_path: "",
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+
+      const results = await searchTmdbMovies("  Inception  ");
+
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      const [calledUrl] = mockFetch.mock.calls[0] as [string];
+      expect(calledUrl).toContain("https://api.themoviedb.org/3/search/movie");
+      expect(calledUrl).toContain("query=Inception");
+      expect(calledUrl).toContain("api_key=test-tmdb-api-key");
+
+      expect(results).toEqual([
+        {
+          tmdbId: 27205,
+          title: "Inception",
+          originalTitle: "Inception",
+          year: 2010,
+          genres: ["Action", "Science Fiction", "Adventure"],
+          runtimeMin: null,
+          overview: "A thief who steals corporate secrets...",
+          posterPath: "/9gk7adHYeDvHkCSEqAvQNLV5Uge.jpg",
+        },
+        {
+          tmdbId: 12345,
+          title: "Untitled Indie",
+          originalTitle: null,
+          year: null,
+          genres: ["Drama"],
+          runtimeMin: null,
+          overview: null,
+          posterPath: "/indie.jpg",
+        },
+        {
+          tmdbId: 67890,
+          title: "No Poster Film",
+          originalTitle: "Film Sans Affiche",
+          year: null,
+          genres: [],
+          runtimeMin: null,
+          overview: null,
+          posterPath: null,
+        },
+      ]);
+    });
+
+    it("returns an empty array for blank queries without calling fetch", async () => {
+      const results = await searchTmdbMovies("   ");
+      expect(results).toEqual([]);
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it("throws TmdbUnavailableError when TMDB_API_KEY is missing", async () => {
+      delete process.env.TMDB_API_KEY;
+
+      await expect(searchTmdbMovies("Inception")).rejects.toBeInstanceOf(
+        TmdbUnavailableError,
+      );
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it("throws TmdbUnavailableError on 429 rate-limit response", async () => {
+      mockFetch.mockResolvedValueOnce(
+        new Response(JSON.stringify({ status_message: "Rate limit exceeded" }), {
+          status: 429,
+        }),
+      );
+
+      await expect(searchTmdbMovies("Inception")).rejects.toBeInstanceOf(
+        TmdbUnavailableError,
+      );
+    });
+
+    it("throws TmdbUnavailableError on 500 response", async () => {
+      mockFetch.mockResolvedValueOnce(
+        new Response("Internal Server Error", { status: 500 }),
+      );
+
+      await expect(searchTmdbMovies("Inception")).rejects.toBeInstanceOf(
+        TmdbUnavailableError,
+      );
+    });
+
+    it("throws TmdbUnavailableError on network error", async () => {
+      mockFetch.mockRejectedValueOnce(new Error("ECONNREFUSED"));
+
+      await expect(searchTmdbMovies("Inception")).rejects.toBeInstanceOf(
+        TmdbUnavailableError,
+      );
+    });
+
+    it("fetches and normalizes movie details including runtimeMin", async () => {
+      mockFetch.mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            id: 27205,
+            title: "Inception",
+            original_title: "Inception",
+            release_date: "2010-07-16",
+            runtime: 148,
+            genres: [
+              { id: 28, name: "Action" },
+              { id: 878, name: "Science Fiction" },
+            ],
+            overview: "Dreams within dreams.",
+            poster_path: "/poster.jpg",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+
+      const detail = await getTmdbMovieDetails(27205);
+
+      expect(detail).toEqual({
+        tmdbId: 27205,
+        title: "Inception",
+        originalTitle: "Inception",
+        year: 2010,
+        genres: ["Action", "Science Fiction"],
+        runtimeMin: 148,
+        overview: "Dreams within dreams.",
+        posterPath: "/poster.jpg",
+      });
+    });
+  });
+
+  describe("upsertCachedMovie", () => {
+    it("reuses existing movie_id when tmdb_id already exists", async () => {
+      const maybeSingle = vi.fn().mockResolvedValue({
+        data: { id: "movie-existing-uuid" },
+        error: null,
+      });
+      const eq = vi.fn(() => ({ maybeSingle }));
+      const select = vi.fn(() => ({ eq }));
+      const upsert = vi.fn();
+      const insert = vi.fn();
+      const from = vi.fn(() => ({ select, upsert, insert }));
+
+      const client = { from } as unknown as SupabaseClient<Database>;
+
+      const movieId = await upsertCachedMovie(
+        {
+          tmdbId: 27205,
+          title: "Inception",
+          originalTitle: "Inception",
+          year: 2010,
+          genres: ["Action", "Science Fiction"],
+          runtimeMin: 148,
+          overview: "A thief...",
+          posterPath: "/poster.jpg",
+        },
+        client,
+      );
+
+      expect(movieId).toBe("movie-existing-uuid");
+      expect(from).toHaveBeenCalledWith("movies");
+      expect(eq).toHaveBeenCalledWith("tmdb_id", 27205);
+      expect(upsert).not.toHaveBeenCalled();
+      expect(insert).not.toHaveBeenCalled();
+    });
+
+    it("inserts/upserts a new TMDB movie when tmdb_id is not cached yet", async () => {
+      const maybeSingle = vi
+        .fn()
+        .mockResolvedValue({ data: null, error: null });
+      const eq = vi.fn(() => ({ maybeSingle }));
+
+      const single = vi.fn().mockResolvedValue({
+        data: { id: "movie-new-uuid" },
+        error: null,
+      });
+      const upsertSelect = vi.fn(() => ({ single }));
+      const upsert = vi.fn(() => ({ select: upsertSelect }));
+
+      const select = vi.fn(() => ({ eq }));
+      const from = vi.fn(() => ({ select, upsert }));
+
+      const client = { from } as unknown as SupabaseClient<Database>;
+
+      const movieId = await upsertCachedMovie(
+        {
+          tmdbId: 157336,
+          title: "Interstellar",
+          originalTitle: "Interstellar",
+          year: 2014,
+          genres: ["Adventure", "Drama", "Science Fiction"],
+          runtimeMin: null,
+          overview: "Space exploration.",
+          posterPath: "/interstellar.jpg",
+        },
+        client,
+      );
+
+      expect(movieId).toBe("movie-new-uuid");
+      expect(upsert).toHaveBeenCalledWith(
+        {
+          tmdb_id: 157336,
+          title: "Interstellar",
+          original_title: "Interstellar",
+          year: 2014,
+          runtime_min: null,
+          genres: ["Adventure", "Drama", "Science Fiction"],
+          overview: "Space exploration.",
+          poster_path: "/interstellar.jpg",
+        },
+        { onConflict: "tmdb_id" },
+      );
+    });
+
+    it("inserts a manual movie with tmdb_id null using default server client when omitted", async () => {
+      const single = vi.fn().mockResolvedValue({
+        data: { id: "manual-movie-uuid" },
+        error: null,
+      });
+      const insertSelect = vi.fn(() => ({ single }));
+      const insert = vi.fn(() => ({ select: insertSelect }));
+      const from = vi.fn(() => ({ insert }));
+
+      mockCreateClient.mockResolvedValue({ from });
+
+      const movieId = await upsertCachedMovie({
+        title: "Our Home Video",
+        year: 2025,
+        runtimeMin: 95,
+        genres: ["Documentary"],
+        overview: "A personal film.",
+        posterStoragePath: "posters/home-video.jpg",
+      });
+
+      expect(movieId).toBe("manual-movie-uuid");
+      expect(mockCreateClient).toHaveBeenCalledTimes(1);
+      expect(from).toHaveBeenCalledWith("movies");
+      expect(insert).toHaveBeenCalledWith({
+        tmdb_id: null,
+        title: "Our Home Video",
+        original_title: null,
+        year: 2025,
+        runtime_min: 95,
+        genres: ["Documentary"],
+        overview: "A personal film.",
+        poster_path: null,
+        poster_storage_path: "posters/home-video.jpg",
+      });
+    });
+  });
+
+  describe("GET /api/tmdb/search", () => {
+    it("returns 401 when request is unauthenticated", async () => {
+      mockCreateClient.mockResolvedValue({
+        auth: {
+          getUser: vi.fn().mockResolvedValue({
+            data: { user: null },
+            error: null,
+          }),
+        },
+      });
+
+      const response = await GET(
+        new Request("http://localhost:3000/api/tmdb/search?q=Inception"),
+      );
+
+      expect(response.status).toBe(401);
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it("returns 400 when q query param is missing", async () => {
+      mockCreateClient.mockResolvedValue({
+        auth: {
+          getUser: vi.fn().mockResolvedValue({
+            data: { user: { id: "user-1" } },
+            error: null,
+          }),
+        },
+      });
+
+      const response = await GET(
+        new Request("http://localhost:3000/api/tmdb/search"),
+      );
+
+      expect(response.status).toBe(400);
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it("returns 200 with empty results when q is blank", async () => {
+      mockCreateClient.mockResolvedValue({
+        auth: {
+          getUser: vi.fn().mockResolvedValue({
+            data: { user: { id: "user-1" } },
+            error: null,
+          }),
+        },
+      });
+
+      const response = await GET(
+        new Request("http://localhost:3000/api/tmdb/search?q=%20%20"),
+      );
+
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toEqual({ results: [] });
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it("returns 200 with normalized TMDB results for authenticated users", async () => {
+      mockCreateClient.mockResolvedValue({
+        auth: {
+          getUser: vi.fn().mockResolvedValue({
+            data: { user: { id: "user-1" } },
+            error: null,
+          }),
+        },
+      });
+
+      mockFetch.mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            results: [
+              {
+                id: 27205,
+                title: "Inception",
+                original_title: "Inception",
+                release_date: "2010-07-16",
+                genre_ids: [28, 878],
+                overview: "Dream heist.",
+                poster_path: "/inception.jpg",
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+
+      const response = await GET(
+        new Request("http://localhost:3000/api/tmdb/search?q=Inception"),
+      );
+
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toEqual({
+        results: [
+          {
+            tmdbId: 27205,
+            title: "Inception",
+            originalTitle: "Inception",
+            year: 2010,
+            genres: ["Action", "Science Fiction"],
+            runtimeMin: null,
+            overview: "Dream heist.",
+            posterPath: "/inception.jpg",
+          },
+        ],
+      });
+    });
+
+    it("returns 503 with fallbackToManual: true when TMDB is unavailable", async () => {
+      mockCreateClient.mockResolvedValue({
+        auth: {
+          getUser: vi.fn().mockResolvedValue({
+            data: { user: { id: "user-1" } },
+            error: null,
+          }),
+        },
+      });
+
+      mockFetch.mockResolvedValueOnce(
+        new Response("Too Many Requests", { status: 429 }),
+      );
+
+      const response = await GET(
+        new Request("http://localhost:3000/api/tmdb/search?q=Inception"),
+      );
+
+      expect(response.status).toBe(503);
+      const body = await response.json();
+      expect(body).toMatchObject({
+        fallbackToManual: true,
+      });
+      expect(typeof body.error).toBe("string");
+      expect(body.error.length).toBeGreaterThan(0);
+    });
+  });
+});

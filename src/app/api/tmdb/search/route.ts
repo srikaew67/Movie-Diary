@@ -1,0 +1,67 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+
+import { createClient } from "@/lib/supabase/server";
+import { TmdbUnavailableError, searchTmdbMovies } from "@/lib/tmdb";
+
+const searchQuerySchema = z
+  .string()
+  .trim()
+  .max(200, "Search query must be at most 200 characters");
+
+/**
+ * Authenticated server-side proxy for TMDB movie search (`GET /api/tmdb/search?q=...`).
+ * Returns `503` with `{ fallbackToManual: true }` when TMDB is unavailable or rate-limited.
+ */
+export async function GET(request: Request) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { searchParams } = new URL(request.url);
+  const rawQuery = searchParams.get("q");
+
+  if (rawQuery === null) {
+    return NextResponse.json(
+      { error: "Missing search query parameter 'q'" },
+      { status: 400 },
+    );
+  }
+
+  const parsedQuery = searchQuerySchema.safeParse(rawQuery);
+  if (!parsedQuery.success) {
+    return NextResponse.json(
+      {
+        error: parsedQuery.error.issues[0]?.message ?? "Invalid search query",
+      },
+      { status: 400 },
+    );
+  }
+
+  if (parsedQuery.data.length === 0) {
+    return NextResponse.json({ results: [] }, { status: 200 });
+  }
+
+  try {
+    const results = await searchTmdbMovies(parsedQuery.data);
+    return NextResponse.json({ results }, { status: 200 });
+  } catch (error) {
+    if (error instanceof TmdbUnavailableError) {
+      return NextResponse.json(
+        { error: error.message, fallbackToManual: true },
+        { status: 503 },
+      );
+    }
+
+    return NextResponse.json(
+      { error: "Failed to search movies" },
+      { status: 500 },
+    );
+  }
+}

@@ -152,6 +152,39 @@ describe("TimelineFilters", () => {
     });
   });
 
+  it("does not schedule spurious stale debounce updates after Clear filters when q and minScore were non-empty, and still debounces subsequent input", async () => {
+    mockUseSearchParams.mockReturnValue(
+      new URLSearchParams("q=dune&genre=Drama&minScore=7"),
+    );
+    const user = userEvent.setup();
+
+    render(
+      <TimelineFilters
+        availableYears={[2026, 2025]}
+        availableGenres={["Drama", "Sci-Fi"]}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: /clear filters/i }));
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    expect(mockPush).toHaveBeenLastCalledWith("/");
+
+    // Simulate slow navigation where searchParams stays stale past the 200ms debounce window
+    await new Promise((resolve) => setTimeout(resolve, 260));
+    expect(mockPush).toHaveBeenCalledTimes(1);
+
+    // Typing a new score afterward must still trigger a debounced update
+    const minScoreInput = screen.getByLabelText(/min score/i);
+    await user.type(minScoreInput, "8");
+
+    await waitFor(() => {
+      expect(mockPush).toHaveBeenCalledTimes(2);
+      expect(mockPush).toHaveBeenLastCalledWith(
+        "/?q=dune&genre=Drama&minScore=8",
+      );
+    });
+  });
+
   it("opens mobile filter Sheet when Filters button is clicked", async () => {
     const user = userEvent.setup();
 

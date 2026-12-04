@@ -256,23 +256,30 @@ function useDebouncedScoreParam(
   React.useEffect(() => {
     if (prevUrlValueRef.current !== urlValue) {
       prevUrlValueRef.current = urlValue;
+      clearPendingTimer();
       setDraft(urlValue);
     }
-  }, [urlValue]);
+  }, [urlValue, clearPendingTimer]);
 
-  React.useEffect(() => {
-    const parsed = parseScoreDraft(draft);
-    if (parsed === undefined) return;
-    const nextNormalized = parsed ?? "";
-    if (nextNormalized === urlValue.trim()) return;
+  React.useEffect(() => clearPendingTimer, [clearPendingTimer]);
 
-    timerRef.current = window.setTimeout(() => {
-      timerRef.current = null;
-      pushUpdates({ [paramKey]: parsed });
-    }, 200);
+  const handleChange = React.useCallback(
+    (nextValue: string) => {
+      setDraft(nextValue);
+      clearPendingTimer();
 
-    return clearPendingTimer;
-  }, [draft, urlValue, paramKey, pushUpdates, clearPendingTimer]);
+      const parsed = parseScoreDraft(nextValue);
+      if (parsed === undefined) return;
+      const nextNormalized = parsed ?? "";
+      if (nextNormalized === urlValue.trim()) return;
+
+      timerRef.current = window.setTimeout(() => {
+        timerRef.current = null;
+        pushUpdates({ [paramKey]: parsed });
+      }, 200);
+    },
+    [clearPendingTimer, paramKey, pushUpdates, urlValue],
+  );
 
   const commitNow = React.useCallback(() => {
     clearPendingTimer();
@@ -293,7 +300,7 @@ function useDebouncedScoreParam(
     setDraft("");
   }, [clearPendingTimer]);
 
-  return { draft, setDraft, commitNow, reset };
+  return { draft, handleChange, commitNow, reset };
 }
 
 /**
@@ -325,12 +332,22 @@ export function TimelineFilters({
   const prevUrlQRef = React.useRef(urlQ);
   const searchTimerRef = React.useRef<number | null>(null);
 
+  const clearSearchTimer = React.useCallback(() => {
+    if (searchTimerRef.current !== null) {
+      window.clearTimeout(searchTimerRef.current);
+      searchTimerRef.current = null;
+    }
+  }, []);
+
   React.useEffect(() => {
     if (prevUrlQRef.current !== urlQ) {
       prevUrlQRef.current = urlQ;
+      clearSearchTimer();
       setSearchText(urlQ);
     }
-  }, [urlQ]);
+  }, [urlQ, clearSearchTimer]);
+
+  React.useEffect(() => clearSearchTimer, [clearSearchTimer]);
 
   const pushUpdates = React.useCallback(
     (updates: Record<string, string | null>) => {
@@ -351,42 +368,30 @@ export function TimelineFilters({
     pushUpdates,
   );
 
-  // Debounce title search updates so typing filters smoothly without excessive navigations.
-  React.useEffect(() => {
-    const trimmedDraft = searchText.trim();
-    const trimmedUrl = urlQ.trim();
-    if (trimmedDraft === trimmedUrl) {
+  const handleSearchChange = (nextValue: string) => {
+    setSearchText(nextValue);
+    clearSearchTimer();
+
+    const trimmedNext = nextValue.trim();
+    if (trimmedNext === urlQ.trim()) {
       return;
     }
 
     searchTimerRef.current = window.setTimeout(() => {
       searchTimerRef.current = null;
-      pushUpdates({ q: trimmedDraft || null });
+      pushUpdates({ q: trimmedNext || null });
     }, 200);
-
-    return () => {
-      if (searchTimerRef.current !== null) {
-        window.clearTimeout(searchTimerRef.current);
-        searchTimerRef.current = null;
-      }
-    };
-  }, [searchText, urlQ, pushUpdates]);
+  };
 
   const handleSearchSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (searchTimerRef.current !== null) {
-      window.clearTimeout(searchTimerRef.current);
-      searchTimerRef.current = null;
-    }
+    clearSearchTimer();
     const trimmed = searchText.trim();
     pushUpdates({ q: trimmed || null });
   };
 
   const handleClearFilters = () => {
-    if (searchTimerRef.current !== null) {
-      window.clearTimeout(searchTimerRef.current);
-      searchTimerRef.current = null;
-    }
+    clearSearchTimer();
     setSearchText("");
     minScoreState.reset();
     maxScoreState.reset();
@@ -419,9 +424,9 @@ export function TimelineFilters({
     onYearChange: (value) => pushUpdates({ year: value || null }),
     onGenreChange: (value) => pushUpdates({ genre: value || null }),
     onHigherByChange: (value) => pushUpdates({ higherBy: value || null }),
-    onMinScoreChange: minScoreState.setDraft,
+    onMinScoreChange: minScoreState.handleChange,
     onMinScoreBlur: minScoreState.commitNow,
-    onMaxScoreChange: maxScoreState.setDraft,
+    onMaxScoreChange: maxScoreState.handleChange,
     onMaxScoreBlur: maxScoreState.commitNow,
   };
 
@@ -447,7 +452,7 @@ export function TimelineFilters({
             id="timeline-search"
             type="search"
             value={searchText}
-            onChange={(event) => setSearchText(event.target.value)}
+            onChange={(event) => handleSearchChange(event.target.value)}
             placeholder="Search movies by title..."
             aria-label="Search movies"
             className="h-9 pl-9"

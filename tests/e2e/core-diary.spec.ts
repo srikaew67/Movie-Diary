@@ -96,9 +96,9 @@ test.describe("Core Diary E2E Flow", () => {
       .fill("Even better on reflection.");
     await page.getByRole("button", { name: /update my rating/i }).click();
 
-    await expect(page.getByText("9.5")).toBeVisible();
+    await expect(page.getByText("9.5 / 10")).toBeVisible();
     await page.reload();
-    await expect(page.getByText("9.5")).toBeVisible();
+    await expect(page.getByText("9.5 / 10")).toBeVisible();
     await expect(page.getByText("Even better on reflection.")).toBeVisible();
 
     // Verify partner rating card is strictly read-only (no edit controls)
@@ -214,7 +214,7 @@ test.describe("Core Diary E2E Flow", () => {
         .fill("Owner reveal note.");
       await ownerPage.getByRole("button", { name: /save my rating/i }).click();
 
-      await expect(ownerPage.getByText("9.0")).toBeVisible();
+      await expect(ownerPage.getByText("9.0 / 10")).toBeVisible();
       await expect(ownerPage.getByText(partnerNote)).toBeVisible();
     } finally {
       await partnerContext.close();

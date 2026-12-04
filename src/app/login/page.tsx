@@ -1,0 +1,37 @@
+import { Film } from "lucide-react";
+
+import { LoginForm } from "@/app/login/login-form";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+
+export default function LoginPage() {
+  return (
+    <main className="flex flex-1 items-center justify-center px-4 py-12">
+      <div className="w-full max-w-sm">
+        <Card className="border border-border/90 bg-card shadow-sm ring-0">
+          <CardHeader className="space-y-3 border-b border-dashed border-border pb-5 text-center">
+            <div className="mx-auto flex size-11 items-center justify-center rounded-full border border-border bg-secondary text-primary">
+              <Film className="size-5" aria-hidden="true" />
+            </div>
+            <div className="space-y-1">
+              <CardTitle className="font-heading text-2xl tracking-tight">
+                Movie Diary
+              </CardTitle>
+              <CardDescription>
+                Private cinema journal for two. Sign in to continue.
+              </CardDescription>
+            </div>
+          </CardHeader>
+          <CardContent className="pt-5">
+            <LoginForm />
+          </CardContent>
+        </Card>
+      </div>
+    </main>
+  );
+}

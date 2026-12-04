@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
+import { RATING_MAX, RATING_MIN } from "@/lib/config";
+import { parseIsoDate } from "@/lib/date";
 import { createClient } from "@/lib/supabase/server";
 import { getTmdbPosterUrl } from "@/lib/tmdb";
 import type { Database, Movie } from "@/types/database";
@@ -71,6 +73,8 @@ export interface DiaryEntry {
   scoreDifference: number | null;
 }
 
+export type HigherByFilter = "me" | "partner" | "tie";
+
 export interface TimelineQueryParams {
   page?: number;
   pageSize?: number;
@@ -79,7 +83,7 @@ export interface TimelineQueryParams {
   genre?: string;
   minScore?: number;
   maxScore?: number;
-  higherBy?: "me" | "partner" | "tie";
+  higherBy?: HigherByFilter;
 }
 
 export interface TimelineEntriesResult {
@@ -89,6 +93,8 @@ export interface TimelineEntriesResult {
   pageSize: number;
   totalPages: number;
   currentUserId: string;
+  availableYears: number[];
+  availableGenres: string[];
 }
 
 const DEFAULT_PAGE_SIZE = 20;
@@ -265,9 +271,184 @@ export async function getEntryById(
   return redactBlindPartnerRating(data as unknown as RawEntryRecord, user.id);
 }
 
+const VALID_HIGHER_BY = new Set<HigherByFilter>(["me", "partner", "tie"]);
+
+function getFirstQueryValue(
+  value: string | string[] | undefined,
+): string | undefined {
+  if (Array.isArray(value)) {
+    return value[0];
+  }
+  return value;
+}
+
+function parseBoundedScore(raw: string | undefined): number | undefined {
+  if (!raw) {
+    return undefined;
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+  const parsed = Number(trimmed);
+  if (!Number.isFinite(parsed) || parsed < RATING_MIN || parsed > RATING_MAX) {
+    return undefined;
+  }
+  return parsed;
+}
+
 /**
- * Fetches paginated diary entries joined with movies, ratings, and profiles,
- * ordered by `watched_on desc, created_at desc` with blind-rating protection applied.
+ * Parses and sanitizes raw URL searchParams into validated `TimelineQueryParams`.
+ */
+export function parseTimelineSearchParams(
+  rawParams: Record<string, string | string[] | undefined>,
+): TimelineQueryParams {
+  const rawPage = getFirstQueryValue(rawParams.page);
+  const parsedPage = rawPage ? Number.parseInt(rawPage, 10) : 1;
+  const page = Number.isFinite(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
+
+  const rawQ = getFirstQueryValue(rawParams.q)?.trim();
+  const q = rawQ ? rawQ : undefined;
+
+  const rawYear = getFirstQueryValue(rawParams.year)?.trim();
+  let year: number | undefined;
+  if (rawYear && /^\d{4}$/.test(rawYear)) {
+    const parsedYear = Number.parseInt(rawYear, 10);
+    if (parsedYear >= 1888 && parsedYear <= 2999) {
+      year = parsedYear;
+    }
+  }
+
+  const rawGenre = getFirstQueryValue(rawParams.genre)?.trim();
+  const genre = rawGenre ? rawGenre : undefined;
+
+  const minScore = parseBoundedScore(getFirstQueryValue(rawParams.minScore));
+  const maxScore = parseBoundedScore(getFirstQueryValue(rawParams.maxScore));
+
+  const rawHigherBy = getFirstQueryValue(rawParams.higherBy)?.trim();
+  const higherBy =
+    rawHigherBy && VALID_HIGHER_BY.has(rawHigherBy as HigherByFilter)
+      ? (rawHigherBy as HigherByFilter)
+      : undefined;
+
+  return {
+    page,
+    q,
+    year,
+    genre,
+    minScore,
+    maxScore,
+    higherBy,
+  };
+}
+
+function extractTimelineFacets(entries: DiaryEntry[]): {
+  availableYears: number[];
+  availableGenres: string[];
+} {
+  const yearSet = new Set<number>();
+  const genreMap = new Map<string, string>();
+
+  for (const entry of entries) {
+    const dateParts = parseIsoDate(entry.watched_on);
+    if (dateParts) {
+      yearSet.add(dateParts.year);
+    }
+
+    for (const rawGenre of entry.movie.genres ?? []) {
+      const trimmed = rawGenre.trim();
+      if (!trimmed) continue;
+      const key = trimmed.toLowerCase();
+      if (!genreMap.has(key)) {
+        genreMap.set(key, trimmed);
+      }
+    }
+  }
+
+  return {
+    availableYears: Array.from(yearSet).sort((a, b) => b - a),
+    availableGenres: Array.from(genreMap.values()).sort((a, b) =>
+      a.localeCompare(b),
+    ),
+  };
+}
+
+function matchesTimelineFilters(
+  entry: DiaryEntry,
+  params: TimelineQueryParams,
+): boolean {
+  const normalizedQuery = params.q?.trim().toLowerCase();
+  if (normalizedQuery) {
+    const titleMatches = entry.movie.title
+      .toLowerCase()
+      .includes(normalizedQuery);
+    const originalTitleMatches =
+      entry.movie.original_title?.toLowerCase().includes(normalizedQuery) ??
+      false;
+    if (!titleMatches && !originalTitleMatches) {
+      return false;
+    }
+  }
+
+  if (typeof params.year === "number" && Number.isFinite(params.year)) {
+    const watchedYear = parseIsoDate(entry.watched_on)?.year;
+    if (watchedYear !== params.year) {
+      return false;
+    }
+  }
+
+  const normalizedGenre = params.genre?.trim().toLowerCase();
+  if (normalizedGenre) {
+    const hasGenre = (entry.movie.genres ?? []).some(
+      (g) => g.trim().toLowerCase() === normalizedGenre,
+    );
+    if (!hasGenre) {
+      return false;
+    }
+  }
+
+  if (typeof params.minScore === "number" && Number.isFinite(params.minScore)) {
+    if (entry.averageScore === null || entry.averageScore < params.minScore) {
+      return false;
+    }
+  }
+
+  if (typeof params.maxScore === "number" && Number.isFinite(params.maxScore)) {
+    if (entry.averageScore === null || entry.averageScore > params.maxScore) {
+      return false;
+    }
+  }
+
+  if (params.higherBy) {
+    const myScore =
+      entry.myRating && !entry.myRating.isHidden ? entry.myRating.score : null;
+    const partnerScore =
+      entry.partnerRating && !entry.partnerRating.isHidden
+        ? entry.partnerRating.score
+        : null;
+
+    if (myScore === null || partnerScore === null) {
+      return false;
+    }
+
+    if (params.higherBy === "me" && !(myScore > partnerScore)) {
+      return false;
+    }
+    if (params.higherBy === "partner" && !(partnerScore > myScore)) {
+      return false;
+    }
+    if (params.higherBy === "tie" && myScore !== partnerScore) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+/**
+ * Fetches paginated, filtered diary entries joined with movies, ratings, and profiles,
+ * ordered by `watched_on desc, created_at desc` with blind-rating protection applied
+ * strictly BEFORE score or comparison filtering.
  */
 export async function getTimelineEntries(
   params: TimelineQueryParams = {},
@@ -293,27 +474,37 @@ export async function getTimelineEntries(
       pageSize,
       totalPages: 0,
       currentUserId: "",
+      availableYears: [],
+      availableGenres: [],
     };
   }
 
-  const from = (page - 1) * pageSize;
-  const to = from + pageSize - 1;
-
-  const { data, count, error } = await supabase
+  const { data, error } = await supabase
     .from("entries")
-    .select(ENTRY_SELECT, { count: "exact" })
+    .select(ENTRY_SELECT)
     .order("watched_on", { ascending: false })
-    .order("created_at", { ascending: false })
-    .range(from, to);
+    .order("created_at", { ascending: false });
 
   if (error) {
     throw new Error(`Failed to load timeline entries: ${error.message}`);
   }
 
   const rows = (data ?? []) as unknown as RawEntryRecord[];
-  const entries = rows.map((row) => redactBlindPartnerRating(row, user.id));
-  const totalCount = count ?? entries.length;
+  // Critical privacy invariant: always redact blind partner ratings BEFORE
+  // evaluating minScore, maxScore, or higherBy filters.
+  const redactedEntries = rows.map((row) =>
+    redactBlindPartnerRating(row, user.id),
+  );
+  const { availableYears, availableGenres } =
+    extractTimelineFacets(redactedEntries);
+  const filteredEntries = redactedEntries.filter((entry) =>
+    matchesTimelineFilters(entry, params),
+  );
+
+  const totalCount = filteredEntries.length;
   const totalPages = totalCount === 0 ? 0 : Math.ceil(totalCount / pageSize);
+  const from = (page - 1) * pageSize;
+  const entries = filteredEntries.slice(from, from + pageSize);
 
   return {
     entries,
@@ -322,6 +513,8 @@ export async function getTimelineEntries(
     pageSize,
     totalPages,
     currentUserId: user.id,
+    availableYears,
+    availableGenres,
   };
 }
 

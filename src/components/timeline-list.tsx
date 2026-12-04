@@ -38,6 +38,7 @@ export interface TimelineListProps {
   totalPages: number;
   totalCount?: number;
   view?: "grid" | "list";
+  hasActiveFilters?: boolean;
 }
 
 interface MonthGroup {
@@ -98,6 +99,7 @@ export function TimelineList({
   totalPages,
   totalCount,
   view = "grid",
+  hasActiveFilters = false,
 }: TimelineListProps) {
   const pathname = usePathname() ?? "/";
   const searchParams = useSearchParams();
@@ -122,6 +124,33 @@ export function TimelineList({
             <Link href={buildTimelineHref(pathname, searchParams, { page: "1" })}>
               Back to page 1
             </Link>
+          </Button>
+        </section>
+      );
+    }
+
+    if (hasActiveFilters) {
+      const clearFiltersHref = buildTimelineHref(pathname, searchParams, {
+        q: null,
+        year: null,
+        genre: null,
+        minScore: null,
+        maxScore: null,
+        higherBy: null,
+        page: null,
+      });
+
+      return (
+        <section className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 px-6 py-14 text-center">
+          <Film className="size-9 text-primary/70" aria-hidden="true" />
+          <h2 className="mt-4 font-heading text-2xl font-semibold tracking-tight">
+            No matching movies found
+          </h2>
+          <p className="mt-1.5 max-w-md text-sm text-muted-foreground">
+            No screenings match your active search or filters.
+          </p>
+          <Button asChild variant="outline" className="mt-6">
+            <Link href={clearFiltersHref}>Show all movies</Link>
           </Button>
         </section>
       );
@@ -163,7 +192,8 @@ export function TimelineList({
           <span className="font-medium text-foreground tabular-nums">
             {resolvedTotal}
           </span>{" "}
-          {resolvedTotal === 1 ? "screening" : "screenings"} logged
+          {resolvedTotal === 1 ? "screening" : "screenings"}{" "}
+          {hasActiveFilters ? "matching filters" : "logged"}
         </p>
 
         <div

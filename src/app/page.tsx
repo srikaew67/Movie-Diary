@@ -3,26 +3,34 @@ import Link from "next/link";
 import { PlusCircle } from "lucide-react";
 
 import { NavShell } from "@/components/nav-shell";
+import { TimelineFilters } from "@/components/timeline-filters";
 import { TimelineList } from "@/components/timeline-list";
 import { Button } from "@/components/ui/button";
-import { getTimelineEntries } from "@/lib/entries";
+import { getTimelineEntries, parseTimelineSearchParams } from "@/lib/entries";
 
 export const dynamic = "force-dynamic";
 
 interface HomePageProps {
-  searchParams: Promise<{
-    page?: string;
-    view?: string;
-  }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 export default async function Home({ searchParams }: HomePageProps) {
   const resolvedSearchParams = await searchParams;
-  const parsedPage = Number.parseInt(resolvedSearchParams.page ?? "1", 10);
-  const page = Number.isFinite(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
+  const queryParams = parseTimelineSearchParams(resolvedSearchParams);
   const view = resolvedSearchParams.view === "list" ? "list" : "grid";
+  const hasActiveFilters = Boolean(
+    queryParams.q ||
+      queryParams.year !== undefined ||
+      queryParams.genre ||
+      queryParams.minScore !== undefined ||
+      queryParams.maxScore !== undefined ||
+      queryParams.higherBy,
+  );
 
-  const timeline = await getTimelineEntries({ page, pageSize: 20 });
+  const timeline = await getTimelineEntries({
+    ...queryParams,
+    pageSize: 20,
+  });
 
   return (
     <NavShell>
@@ -46,12 +54,17 @@ export default async function Home({ searchParams }: HomePageProps) {
         </header>
 
         <Suspense fallback={null}>
+          <TimelineFilters
+            availableYears={timeline.availableYears}
+            availableGenres={timeline.availableGenres}
+          />
           <TimelineList
             entries={timeline.entries}
             page={timeline.page}
             totalPages={timeline.totalPages}
             totalCount={timeline.totalCount}
             view={view}
+            hasActiveFilters={hasActiveFilters}
           />
         </Suspense>
       </div>

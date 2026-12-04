@@ -372,23 +372,39 @@ describe.skipIf(!LIVE_SUITE_ENABLED)(
       return data.id;
     }
 
-    it("gives anonymous clients zero rows and denied writes on every table", async () => {
-      const untyped = anon as unknown as SupabaseClient;
+    function expectDeniedMutation(
+      data: unknown[] | null,
+      error: { code?: string } | null,
+      context: string,
+    ) {
+      if (error !== null) {
+        expect(error.code, context).toBe("42501");
+        return;
+      }
+
+      expect(data, context).toEqual([]);
+    }
+
+    async function assertDeniedCrudOnAllTables(
+      label: string,
+      client: SupabaseClient<Database>,
+    ) {
+      const untyped = client as unknown as SupabaseClient;
       const suffix = randomUUID().slice(0, 8);
 
       for (const table of PUBLIC_TABLES) {
-        const { data, error } = await anon.from(table).select("*");
-        expect(error, `anonymous select ${table}`).toBeNull();
-        expect(data, `anonymous select ${table}`).toEqual([]);
+        const { data, error } = await client.from(table).select("*");
+        expect(error, `${label} select ${table}`).toBeNull();
+        expect(data, `${label} select ${table}`).toEqual([]);
       }
 
       const insertPayloads: Record<string, Record<string, unknown>> = {
         allowed_users: {
-          email: `intruder-${suffix}@moviediary.test`,
-          role: "owner",
+          email: `${label}-${suffix}@moviediary.test`,
+          role: "partner",
         },
-        profiles: { id: randomUUID(), display_name: "intruder" },
-        movies: { title: `Intruder movie ${suffix}` },
+        profiles: { id: randomUUID(), display_name: label },
+        movies: { title: `${label} movie ${suffix}` },
         entries: {
           movie_id: fixtures.movieId,
           watched_on: "2026-12-04",
@@ -401,7 +417,7 @@ describe.skipIf(!LIVE_SUITE_ENABLED)(
         },
         entry_photos: {
           entry_id: fixtures.entryId,
-          storage_path: `intruder-${suffix}.jpg`,
+          storage_path: `${label}-${suffix}.jpg`,
         },
         watchlist: {
           movie_id: fixtures.movieId,
@@ -436,7 +452,7 @@ describe.skipIf(!LIVE_SUITE_ENABLED)(
         const { error } = await untyped
           .from(table)
           .insert(insertPayloads[table]);
-        expect(error?.code, `anonymous insert ${table}`).toBe("42501");
+        expect(error?.code, `${label} insert ${table}`).toBe("42501");
       }
 
       for (const table of PUBLIC_TABLES) {
@@ -446,8 +462,7 @@ describe.skipIf(!LIVE_SUITE_ENABLED)(
           .update(updateValues[table])
           .eq(key.column, key.value)
           .select();
-        expect(error, `anonymous update ${table}`).toBeNull();
-        expect(data, `anonymous update ${table}`).toEqual([]);
+        expectDeniedMutation(data, error, `${label} update ${table}`);
       }
 
       for (const table of PUBLIC_TABLES) {
@@ -457,54 +472,16 @@ describe.skipIf(!LIVE_SUITE_ENABLED)(
           .delete()
           .eq(key.column, key.value)
           .select();
-        expect(error, `anonymous delete ${table}`).toBeNull();
-        expect(data, `anonymous delete ${table}`).toEqual([]);
+        expectDeniedMutation(data, error, `${label} delete ${table}`);
       }
+    }
+
+    it("gives anonymous clients zero rows and denied writes on every table", async () => {
+      await assertDeniedCrudOnAllTables("anonymous", anon);
     }, 60_000);
 
     it("gives the unauthorized third user zero rows and denied writes on every table", async () => {
-      const untyped = stranger as unknown as SupabaseClient;
-      const suffix = randomUUID().slice(0, 8);
-
-      for (const table of PUBLIC_TABLES) {
-        const { data, error } = await stranger.from(table).select("*");
-        expect(error, `stranger select ${table}`).toBeNull();
-        expect(data, `stranger select ${table}`).toEqual([]);
-      }
-
-      const insertPayloads: Record<string, Record<string, unknown>> = {
-        allowed_users: {
-          email: `stranger-${suffix}@moviediary.test`,
-          role: "partner",
-        },
-        profiles: { id: randomUUID(), display_name: "stranger" },
-        movies: { title: `Stranger movie ${suffix}` },
-        entries: {
-          movie_id: fixtures.movieId,
-          watched_on: "2026-12-04",
-          created_by: fixtures.ownerId,
-        },
-        ratings: {
-          entry_id: fixtures.entryId,
-          user_id: fixtures.ownerId,
-          score: 5,
-        },
-        entry_photos: {
-          entry_id: fixtures.entryId,
-          storage_path: `stranger-${suffix}.jpg`,
-        },
-        watchlist: {
-          movie_id: fixtures.movieId,
-          added_by: fixtures.ownerId,
-        },
-      };
-
-      for (const table of PUBLIC_TABLES) {
-        const { error } = await untyped
-          .from(table)
-          .insert(insertPayloads[table]);
-        expect(error?.code, `stranger insert ${table}`).toBe("42501");
-      }
+      await assertDeniedCrudOnAllTables("stranger", stranger);
     }, 60_000);
 
     it("lets an allowed user read and write their own rating", async () => {
@@ -603,6 +580,61 @@ describe.skipIf(!LIVE_SUITE_ENABLED)(
       });
 
       expect(impersonationError?.code).toBe("42501");
+    }, 60_000);
+
+    it("allows updating own profile while preventing updates to the partner profile", async () => {
+      const { data: partnerBefore, error: readBeforeError } = await partner
+        .from("profiles")
+        .select("display_name")
+        .eq("id", fixtures.partnerId)
+        .single();
+
+      expect(readBeforeError).toBeNull();
+      const originalPartnerName = partnerBefore?.display_name ?? "Partner";
+
+      const { data: crossUpdate, error: crossUpdateError } = await owner
+        .from("profiles")
+        .update({ display_name: "Tampered" })
+        .eq("id", fixtures.partnerId)
+        .select("id, display_name");
+
+      expect(crossUpdateError).toBeNull();
+      expect(crossUpdate).toEqual([]);
+
+      const { data: partnerAfter, error: readAfterError } = await owner
+        .from("profiles")
+        .select("display_name")
+        .eq("id", fixtures.partnerId)
+        .single();
+
+      expect(readAfterError).toBeNull();
+      expect(partnerAfter?.display_name).toBe(originalPartnerName);
+
+      const { data: ownerBefore, error: ownerReadError } = await owner
+        .from("profiles")
+        .select("display_name")
+        .eq("id", fixtures.ownerId)
+        .single();
+
+      expect(ownerReadError).toBeNull();
+      const originalOwnerName = ownerBefore?.display_name ?? "Owner";
+
+      const { data: selfUpdated, error: selfUpdateError } = await owner
+        .from("profiles")
+        .update({ display_name: "Owner Updated" })
+        .eq("id", fixtures.ownerId)
+        .select("display_name")
+        .single();
+
+      expect(selfUpdateError).toBeNull();
+      expect(selfUpdated?.display_name).toBe("Owner Updated");
+
+      const { error: restoreError } = await owner
+        .from("profiles")
+        .update({ display_name: originalOwnerName })
+        .eq("id", fixtures.ownerId);
+
+      expect(restoreError).toBeNull();
     }, 60_000);
 
     it("accepts 0, 0.5, 8.5 and 10 while rejecting -0.5, 7.3 and 10.5", async () => {

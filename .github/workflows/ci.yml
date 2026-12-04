@@ -56,6 +56,7 @@ jobs:
             --override-name auth.anon_key=SUPABASE_TEST_ANON_KEY \
             --override-name auth.service_role_key=SUPABASE_TEST_SERVICE_ROLE_KEY \
             | grep -E '^SUPABASE_TEST_(URL|ANON_KEY|SERVICE_ROLE_KEY)=' \
+            | sed -E 's/^([^=]+)="(.*)"$/\1=\2/' \
             >> "$GITHUB_ENV"
 
       - name: Seed test auth users

@@ -6,12 +6,19 @@ import {
   ArrowLeft,
   Calendar,
   EyeOff,
+  ImageOff,
   Loader2,
   MapPin,
+  RotateCcw,
   Sparkles,
+  Trash2,
 } from "lucide-react";
 
 import { updateEntryAction } from "@/app/entries/actions";
+import {
+  PhotoUploader,
+  type UploadedPhotoItem,
+} from "@/components/photo-uploader";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -23,6 +30,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import type { DiaryEntryPhoto } from "@/lib/entries";
+import { MAX_ENTRY_PHOTOS } from "@/lib/storage-shared";
 
 export interface EditEntryFormProps {
   entryId: string;
@@ -33,11 +42,12 @@ export interface EditEntryFormProps {
   initialOccasion: string | null;
   initialSharedNote: string | null;
   initialBlindRating: boolean;
+  initialPhotos?: DiaryEntryPhoto[];
 }
 
 /**
  * Form for editing diary entry metadata (`watched_on`, `watched_where`,
- * `occasion`, `shared_note`, and `blind_rating`).
+ * `occasion`, `shared_note`, `blind_rating`) and managing attached photos.
  */
 export function EditEntryForm({
   entryId,
@@ -48,6 +58,7 @@ export function EditEntryForm({
   initialOccasion,
   initialSharedNote,
   initialBlindRating,
+  initialPhotos = [],
 }: EditEntryFormProps) {
   const [watchedOn, setWatchedOn] = React.useState(initialWatchedOn);
   const [watchedWhere, setWatchedWhere] = React.useState(
@@ -56,8 +67,27 @@ export function EditEntryForm({
   const [occasion, setOccasion] = React.useState(initialOccasion ?? "");
   const [sharedNote, setSharedNote] = React.useState(initialSharedNote ?? "");
   const [blindRating, setBlindRating] = React.useState(initialBlindRating);
+  const [removedPhotoIds, setRemovedPhotoIds] = React.useState<string[]>([]);
+  const [newPhotos, setNewPhotos] = React.useState<UploadedPhotoItem[]>([]);
+  const [isUploadingPhotos, setIsUploadingPhotos] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [isPending, startTransition] = React.useTransition();
+
+  const removedSet = React.useMemo(
+    () => new Set(removedPhotoIds),
+    [removedPhotoIds],
+  );
+  const activeExistingCount = initialPhotos.filter(
+    (photo) => !removedSet.has(photo.id),
+  ).length;
+
+  const toggleRemoveExistingPhoto = (photoId: string) => {
+    setRemovedPhotoIds((prev) =>
+      prev.includes(photoId)
+        ? prev.filter((id) => id !== photoId)
+        : [...prev, photoId],
+    );
+  };
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -71,6 +101,11 @@ export function EditEntryForm({
         occasion,
         shared_note: sharedNote,
         blind_rating: blindRating,
+        photos: newPhotos.map((photo) => ({
+          storage_path: photo.storage_path,
+          caption: photo.caption.trim() || null,
+        })),
+        removed_photo_ids: removedPhotoIds,
       });
 
       if (result?.error) {
@@ -201,6 +236,101 @@ export function EditEntryForm({
           </CardContent>
         </Card>
 
+        <Card>
+          <CardHeader>
+            <CardTitle>Memories &amp; photos</CardTitle>
+            <CardDescription>
+              Keep, remove, or add up to {MAX_ENTRY_PHOTOS} private photos for
+              this entry.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {initialPhotos.length > 0 ? (
+              <ul className="grid gap-3 sm:grid-cols-2">
+                {initialPhotos.map((photo, index) => {
+                  const isMarkedForRemoval = removedSet.has(photo.id);
+                  const canUndo =
+                    activeExistingCount + newPhotos.length < MAX_ENTRY_PHOTOS;
+                  return (
+                    <li
+                      key={photo.id}
+                      className={`flex items-start gap-3 rounded-xl border p-3 transition-opacity ${
+                        isMarkedForRemoval
+                          ? "border-destructive/40 bg-destructive/5 opacity-60"
+                          : "border-border bg-muted/30"
+                      }`}
+                    >
+                      <div className="relative h-20 w-24 shrink-0 overflow-hidden rounded-lg border border-border bg-muted">
+                        {photo.signedUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element -- Private signed URL rendered directly
+                          <img
+                            src={photo.signedUrl}
+                            alt={photo.caption || `Entry photo ${index + 1}`}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center text-muted-foreground">
+                            <ImageOff className="size-5" aria-hidden="true" />
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <p className="line-clamp-2 text-xs text-foreground">
+                          {photo.caption || `Photo ${index + 1}`}
+                        </p>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={
+                            isPending || (isMarkedForRemoval && !canUndo)
+                          }
+                          onClick={() => toggleRemoveExistingPhoto(photo.id)}
+                          className={`h-7 px-2 text-xs ${
+                            isMarkedForRemoval
+                              ? "text-foreground"
+                              : "text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          }`}
+                        >
+                          {isMarkedForRemoval ? (
+                            <>
+                              <RotateCcw
+                                className="size-3.5"
+                                aria-hidden="true"
+                              />
+                              <span>Undo remove</span>
+                            </>
+                          ) : (
+                            <>
+                              <Trash2
+                                className="size-3.5"
+                                aria-hidden="true"
+                              />
+                              <span>Remove</span>
+                            </>
+                          )}
+                        </Button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
+
+            <PhotoUploader
+              mode="entry"
+              maxFiles={MAX_ENTRY_PHOTOS}
+              existingCount={activeExistingCount}
+              value={newPhotos}
+              onChange={setNewPhotos}
+              onUploadingChange={setIsUploadingPhotos}
+              disabled={isPending}
+              label="Add more photos"
+            />
+          </CardContent>
+        </Card>
+
         {error ? (
           <div
             role="alert"
@@ -214,7 +344,11 @@ export function EditEntryForm({
           <Button type="button" variant="outline" asChild>
             <Link href={`/entries/${entryId}`}>Cancel</Link>
           </Button>
-          <Button type="submit" disabled={isPending} className="min-w-36">
+          <Button
+            type="submit"
+            disabled={isPending || isUploadingPhotos}
+            className="min-w-36"
+          >
             {isPending ? (
               <>
                 <Loader2 className="size-4 animate-spin" aria-hidden="true" />

@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { RATING_MAX, RATING_MIN } from "@/lib/config";
 import { parseIsoDate } from "@/lib/date";
+import { getSignedMediaUrls } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
 import { getTmdbPosterUrl } from "@/lib/tmdb";
 import type { Database, Movie } from "@/types/database";
@@ -38,6 +39,23 @@ export interface RawRatingRecord {
   profiles?: EntryProfile | EntryProfile[] | null;
 }
 
+export interface RawEntryPhotoRecord {
+  id: string;
+  entry_id: string;
+  storage_path: string;
+  caption: string | null;
+  created_at: string;
+}
+
+export interface DiaryEntryPhoto {
+  id: string;
+  entry_id: string;
+  storage_path: string;
+  caption: string | null;
+  created_at: string;
+  signedUrl: string | null;
+}
+
 export interface RawEntryRecord {
   id: string;
   movie_id: string;
@@ -52,6 +70,7 @@ export interface RawEntryRecord {
   movie?: Movie | Movie[] | null;
   movies?: Movie | Movie[] | null;
   ratings?: RawRatingRecord[] | null;
+  entry_photos?: RawEntryPhotoRecord[] | null;
 }
 
 export interface DiaryEntry {
@@ -71,6 +90,8 @@ export interface DiaryEntry {
   ratings: DiaryRatingView[];
   averageScore: number | null;
   scoreDifference: number | null;
+  photos?: DiaryEntryPhoto[];
+  posterSignedUrl?: string | null;
 }
 
 export type HigherByFilter = "me" | "partner" | "tie";
@@ -137,6 +158,13 @@ const ENTRY_SELECT = `
       avatar_url,
       accent_color
     )
+  ),
+  entry_photos (
+    id,
+    entry_id,
+    storage_path,
+    caption,
+    created_at
   )
 `;
 
@@ -212,6 +240,18 @@ export function redactBlindPartnerRating(
       ? Math.round(Math.abs(myRating.score - partnerRating.score) * 10) / 10
       : null;
 
+  const rawPhotos = Array.isArray(entry.entry_photos) ? entry.entry_photos : [];
+  const photos: DiaryEntryPhoto[] = [...rawPhotos]
+    .sort((a, b) => a.created_at.localeCompare(b.created_at))
+    .map((photo) => ({
+      id: photo.id,
+      entry_id: photo.entry_id,
+      storage_path: photo.storage_path,
+      caption: photo.caption,
+      created_at: photo.created_at,
+      signedUrl: null,
+    }));
+
   return {
     id: entry.id,
     movie_id: entry.movie_id,
@@ -229,12 +269,53 @@ export function redactBlindPartnerRating(
     ratings: projectedRatings,
     averageScore,
     scoreDifference,
+    photos,
+    posterSignedUrl: null,
   };
+}
+
+async function attachSignedMediaUrls(
+  entries: DiaryEntry[],
+  client: SupabaseClient<Database>,
+  options: { includeEntryPhotos: boolean },
+): Promise<DiaryEntry[]> {
+  if (entries.length === 0) {
+    return entries;
+  }
+
+  const pathsToSign: string[] = [];
+  for (const entry of entries) {
+    if (!entry.movie.poster_path && entry.movie.poster_storage_path) {
+      pathsToSign.push(entry.movie.poster_storage_path);
+    }
+    if (options.includeEntryPhotos) {
+      for (const photo of entry.photos ?? []) {
+        pathsToSign.push(photo.storage_path);
+      }
+    }
+  }
+
+  const signedUrls = await getSignedMediaUrls(pathsToSign, client);
+
+  return entries.map((entry) => ({
+    ...entry,
+    posterSignedUrl:
+      !entry.movie.poster_path && entry.movie.poster_storage_path
+        ? (signedUrls[entry.movie.poster_storage_path] ?? null)
+        : null,
+    photos: (entry.photos ?? []).map((photo) => ({
+      ...photo,
+      signedUrl: options.includeEntryPhotos
+        ? (signedUrls[photo.storage_path] ?? null)
+        : photo.signedUrl,
+    })),
+  }));
 }
 
 /**
  * Fetches a single diary entry by ID with joined movie, ratings, and profiles,
- * applying server-side blind-rating redaction for the current authenticated user.
+ * applying server-side blind-rating redaction for the current authenticated user
+ * and signing private media paths.
  */
 export async function getEntryById(
   entryId: string,
@@ -268,7 +349,15 @@ export async function getEntryById(
     return null;
   }
 
-  return redactBlindPartnerRating(data as unknown as RawEntryRecord, user.id);
+  const projected = redactBlindPartnerRating(
+    data as unknown as RawEntryRecord,
+    user.id,
+  );
+  const [signedEntry] = await attachSignedMediaUrls([projected], supabase, {
+    includeEntryPhotos: true,
+  });
+
+  return signedEntry ?? projected;
 }
 
 const VALID_HIGHER_BY = new Set<HigherByFilter>(["me", "partner", "tie"]);
@@ -504,7 +593,10 @@ export async function getTimelineEntries(
   const totalCount = filteredEntries.length;
   const totalPages = totalCount === 0 ? 0 : Math.ceil(totalCount / pageSize);
   const from = (page - 1) * pageSize;
-  const entries = filteredEntries.slice(from, from + pageSize);
+  const slicedEntries = filteredEntries.slice(from, from + pageSize);
+  const entries = await attachSignedMediaUrls(slicedEntries, supabase, {
+    includeEntryPhotos: false,
+  });
 
   return {
     entries,

@@ -169,6 +169,25 @@ describe("EntryCard", () => {
     expect(screen.getByTestId("poster-fallback")).toBeInTheDocument();
   });
 
+  it("renders signed poster URL when poster_path is null and posterSignedUrl is provided", () => {
+    const entry = makeEntry({
+      movie: {
+        ...makeEntry().movie,
+        poster_path: null,
+        poster_storage_path: "user-1/posters/custom.jpg",
+      },
+      posterSignedUrl: "https://supabase.test/sign/custom.jpg?token=abc",
+    });
+
+    render(<EntryCard entry={entry} />);
+
+    const poster = screen.getByAltText("In the Mood for Love poster");
+    expect(poster).toHaveAttribute(
+      "src",
+      "https://supabase.test/sign/custom.jpg?token=abc",
+    );
+  });
+
   it("supports both grid and list view variants", () => {
     const entry = makeEntry();
     const { rerender } = render(<EntryCard entry={entry} view="grid" />);

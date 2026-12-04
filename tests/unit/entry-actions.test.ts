@@ -363,4 +363,214 @@ describe("entry server actions", () => {
     expect(mockRevalidatePath).toHaveBeenCalledWith("/");
     expect(mockRevalidatePath).toHaveBeenCalledWith(`/entries/${ENTRY_ID}`);
   });
+
+  it("createEntryAction rejects unsafe photo storage paths or >5 photos", async () => {
+    mockCreateClient.mockResolvedValue({
+      auth: {
+        getUser: vi.fn().mockResolvedValue({
+          data: { user: { id: USER_ID } },
+          error: null,
+        }),
+      },
+    });
+
+    const traversal = await createEntryAction({
+      movie_id: MOVIE_ID,
+      watched_on: "2026-12-04",
+      photos: [{ storage_path: "../secret.jpg", caption: null }],
+    });
+    expect(traversal.error).toMatch(/storage path/i);
+
+    const tooMany = await createEntryAction({
+      movie_id: MOVIE_ID,
+      watched_on: "2026-12-04",
+      photos: Array.from({ length: 6 }, (_, i) => ({
+        storage_path: `${USER_ID}/entries/photo-${i}.jpg`,
+      })),
+    });
+    expect(tooMany.error).toBeTruthy();
+  });
+
+  it("createEntryAction inserts validated entry_photos rows when photos are provided", async () => {
+    const entrySingle = vi.fn().mockResolvedValue({
+      data: { id: ENTRY_ID },
+      error: null,
+    });
+    const entrySelect = vi.fn(() => ({ single: entrySingle }));
+    const entryInsert = vi.fn(() => ({ select: entrySelect }));
+    const photoInsert = vi.fn().mockResolvedValue({ error: null });
+
+    const from = vi.fn((table: string) => {
+      if (table === "entries") return { insert: entryInsert };
+      if (table === "entry_photos") return { insert: photoInsert };
+      throw new Error(`Unexpected table: ${table}`);
+    });
+
+    mockCreateClient.mockResolvedValue({
+      auth: {
+        getUser: vi.fn().mockResolvedValue({
+          data: { user: { id: USER_ID } },
+          error: null,
+        }),
+      },
+      from,
+    });
+
+    await expect(
+      createEntryAction({
+        movie_id: MOVIE_ID,
+        watched_on: "2026-12-04",
+        photos: [
+          {
+            storage_path: `${USER_ID}/entries/ticket.jpg`,
+            caption: "  Front row tickets ",
+          },
+        ],
+      }),
+    ).rejects.toThrow(`NEXT_REDIRECT:/entries/${ENTRY_ID}`);
+
+    expect(photoInsert).toHaveBeenCalledWith([
+      {
+        entry_id: ENTRY_ID,
+        storage_path: `${USER_ID}/entries/ticket.jpg`,
+        caption: "Front row tickets",
+      },
+    ]);
+  });
+
+  it("updateEntryAction removes deleted photos from DB and storage, inserts new photos, and enforces max 5 total", async () => {
+    const PHOTO_1 = "88888888-8888-4888-8888-888888888881";
+    const PHOTO_2 = "88888888-8888-4888-8888-888888888882";
+    const PHOTO_3 = "88888888-8888-4888-8888-888888888883";
+    const PHOTO_4 = "88888888-8888-4888-8888-888888888884";
+    const PHOTO_5 = "88888888-8888-4888-8888-888888888885";
+
+    const existingRows = [
+      { id: PHOTO_1, storage_path: `${USER_ID}/entries/1.jpg` },
+      { id: PHOTO_2, storage_path: `${USER_ID}/entries/2.jpg` },
+      { id: PHOTO_3, storage_path: `${USER_ID}/entries/3.jpg` },
+      { id: PHOTO_4, storage_path: `${USER_ID}/entries/4.jpg` },
+      { id: PHOTO_5, storage_path: `${USER_ID}/entries/5.jpg` },
+    ];
+
+    const storageRemove = vi.fn().mockResolvedValue({ error: null });
+    const entryMaybeSingle = vi.fn().mockResolvedValue({
+      data: { id: ENTRY_ID },
+      error: null,
+    });
+    const entryUpdateEq = vi.fn(() => ({
+      select: vi.fn(() => ({ maybeSingle: entryMaybeSingle })),
+    }));
+    const entryUpdate = vi.fn(() => ({ eq: entryUpdateEq }));
+
+    const photoDeleteIn = vi.fn().mockResolvedValue({ error: null });
+    const photoDeleteEq = vi.fn(() => ({ in: photoDeleteIn }));
+    const photoDelete = vi.fn(() => ({ eq: photoDeleteEq }));
+    const photoInsert = vi.fn().mockResolvedValue({ error: null });
+
+    const from = vi.fn((table: string) => {
+      if (table === "entries") return { update: entryUpdate };
+      if (table === "entry_photos") {
+        return {
+          select: vi.fn(() => ({
+            eq: vi.fn().mockResolvedValue({ data: existingRows, error: null }),
+          })),
+          delete: photoDelete,
+          insert: photoInsert,
+        };
+      }
+      throw new Error(`Unexpected table: ${table}`);
+    });
+
+    mockCreateClient.mockResolvedValue({
+      auth: {
+        getUser: vi.fn().mockResolvedValue({
+          data: { user: { id: USER_ID } },
+          error: null,
+        }),
+      },
+      from,
+      storage: {
+        from: vi.fn(() => ({ remove: storageRemove })),
+      },
+    });
+
+    // Adding 2 photos while only removing 1 from 5 existing exceeds max 5
+    const overflow = await updateEntryAction({
+      entryId: ENTRY_ID,
+      watched_on: "2026-12-05",
+      removed_photo_ids: [PHOTO_1],
+      photos: [
+        { storage_path: `${USER_ID}/entries/6.jpg` },
+        { storage_path: `${USER_ID}/entries/7.jpg` },
+      ],
+    });
+    expect(overflow.error).toMatch(/5/);
+    expect(entryUpdate).not.toHaveBeenCalled();
+
+    // Removing 1 and adding 1 succeeds (5 - 1 + 1 = 5)
+    await expect(
+      updateEntryAction({
+        entryId: ENTRY_ID,
+        watched_on: "2026-12-05",
+        removed_photo_ids: [PHOTO_1],
+        photos: [{ storage_path: `${USER_ID}/entries/6.jpg`, caption: "New" }],
+      }),
+    ).rejects.toThrow(`NEXT_REDIRECT:/entries/${ENTRY_ID}`);
+
+    expect(photoDeleteIn).toHaveBeenCalledWith("id", [PHOTO_1]);
+    expect(storageRemove).toHaveBeenCalledWith([`${USER_ID}/entries/1.jpg`]);
+    expect(photoInsert).toHaveBeenCalledWith([
+      {
+        entry_id: ENTRY_ID,
+        storage_path: `${USER_ID}/entries/6.jpg`,
+        caption: "New",
+      },
+    ]);
+  });
+
+  it("deleteEntryAction cleans up attached photo files from diary-media storage", async () => {
+    const storageRemove = vi.fn().mockResolvedValue({ error: null });
+    const entryDeleteEq = vi.fn().mockResolvedValue({ error: null });
+
+    const from = vi.fn((table: string) => {
+      if (table === "entry_photos") {
+        return {
+          select: vi.fn(() => ({
+            eq: vi.fn().mockResolvedValue({
+              data: [
+                { storage_path: `${USER_ID}/entries/a.jpg` },
+                { storage_path: `${USER_ID}/entries/b.png` },
+              ],
+              error: null,
+            }),
+          })),
+        };
+      }
+      if (table === "entries") {
+        return { delete: vi.fn(() => ({ eq: entryDeleteEq })) };
+      }
+      throw new Error(`Unexpected table: ${table}`);
+    });
+
+    mockCreateClient.mockResolvedValue({
+      auth: {
+        getUser: vi.fn().mockResolvedValue({
+          data: { user: { id: USER_ID } },
+          error: null,
+        }),
+      },
+      from,
+      storage: {
+        from: vi.fn(() => ({ remove: storageRemove })),
+      },
+    });
+
+    await expect(deleteEntryAction(ENTRY_ID)).rejects.toThrow("NEXT_REDIRECT:/");
+
+    expect(storageRemove).toHaveBeenCalledWith([
+      `${USER_ID}/entries/a.jpg`,
+      `${USER_ID}/entries/b.png`,
+    ]);
+  });
 });

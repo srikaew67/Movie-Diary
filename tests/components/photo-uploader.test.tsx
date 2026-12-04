@@ -1,0 +1,196 @@
+import * as React from "react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mockCreateClient = vi.fn();
+
+vi.mock("@/lib/supabase/client", () => ({
+  createClient: () => mockCreateClient(),
+}));
+
+import {
+  PhotoUploader,
+  type UploadedPhotoItem,
+} from "@/components/photo-uploader";
+
+function makeFile(name: string, type: string, size = 2048): File {
+  const bytes = new Uint8Array(Math.min(size, 64));
+  const file = new File([bytes], name, { type });
+  Object.defineProperty(file, "size", { value: size });
+  return file;
+}
+
+function StatefulUploader({
+  mode,
+  maxFiles,
+  existingCount = 0,
+  initialValue = [],
+  onValueChange,
+}: {
+  mode: "poster" | "entry";
+  maxFiles?: number;
+  existingCount?: number;
+  initialValue?: UploadedPhotoItem[];
+  onValueChange?: (items: UploadedPhotoItem[]) => void;
+}) {
+  const [items, setItems] = React.useState<UploadedPhotoItem[]>(initialValue);
+  return (
+    <PhotoUploader
+      mode={mode}
+      maxFiles={maxFiles}
+      existingCount={existingCount}
+      value={items}
+      onChange={(next) => {
+        setItems(next);
+        onValueChange?.(next);
+      }}
+    />
+  );
+}
+
+describe("PhotoUploader", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubGlobal(
+      "URL",
+      Object.assign(URL, {
+        createObjectURL: vi.fn(() => "blob:http://localhost/preview-1"),
+        revokeObjectURL: vi.fn(),
+      }),
+    );
+  });
+
+  it("blocks disallowed MIME types (e.g. image/svg+xml) before calling Supabase upload", async () => {
+    const upload = vi.fn();
+    mockCreateClient.mockReturnValue({
+      auth: { getUser: vi.fn() },
+      storage: { from: vi.fn(() => ({ upload })) },
+    });
+
+    render(<StatefulUploader mode="entry" />);
+
+    const input = screen.getByLabelText(/upload photos/i) as HTMLInputElement;
+    const svgFile = makeFile("xss.svg", "image/svg+xml", 1024);
+
+    fireEvent.change(input, { target: { files: [svgFile] } });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /supported image format/i,
+    );
+    expect(mockCreateClient).not.toHaveBeenCalled();
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it("enforces remaining slots with existingCount before uploading", async () => {
+    const upload = vi.fn();
+    mockCreateClient.mockReturnValue({
+      auth: { getUser: vi.fn() },
+      storage: { from: vi.fn(() => ({ upload })) },
+    });
+
+    render(<StatefulUploader mode="entry" maxFiles={5} existingCount={4} />);
+
+    const input = screen.getByLabelText(/upload photos/i) as HTMLInputElement;
+    fireEvent.change(input, {
+      target: {
+        files: [
+          makeFile("one.jpg", "image/jpeg"),
+          makeFile("two.jpg", "image/jpeg"),
+        ],
+      },
+    });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/5/);
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it("uploads valid entry photos to diary-media, previews them, edits captions, and supports removal", async () => {
+    const user = userEvent.setup();
+    const upload = vi.fn().mockResolvedValue({ error: null });
+    const remove = vi.fn().mockResolvedValue({ error: null });
+    const from = vi.fn(() => ({ upload, remove }));
+
+    mockCreateClient.mockReturnValue({
+      auth: {
+        getUser: vi.fn().mockResolvedValue({
+          data: { user: { id: "user-abc" } },
+          error: null,
+        }),
+      },
+      storage: { from },
+    });
+
+    const onValueChange = vi.fn();
+    render(<StatefulUploader mode="entry" onValueChange={onValueChange} />);
+
+    const input = screen.getByLabelText(/upload photos/i) as HTMLInputElement;
+    const photo = makeFile("tickets.png", "image/png", 4096);
+
+    fireEvent.change(input, { target: { files: [photo] } });
+
+    await waitFor(() => {
+      expect(from).toHaveBeenCalledWith("diary-media");
+      expect(upload).toHaveBeenCalledTimes(1);
+    });
+
+    const [uploadedPath, uploadedFile, uploadOpts] = upload.mock.calls[0]!;
+    expect(uploadedPath).toMatch(/^user-abc\/entries\/[0-9a-f-]+\.png$/);
+    expect(uploadedFile).toBe(photo);
+    expect(uploadOpts).toEqual({
+      contentType: "image/png",
+      upsert: false,
+    });
+
+    const previewImg = await screen.findByRole("img");
+    expect(previewImg).toHaveAttribute("src", "blob:http://localhost/preview-1");
+
+    const captionInput = screen.getByLabelText(/caption for photo 1/i);
+    await user.type(captionInput, "Cinema lobby");
+
+    expect(onValueChange).toHaveBeenLastCalledWith([
+      expect.objectContaining({
+        storage_path: uploadedPath,
+        caption: "Cinema lobby",
+      }),
+    ]);
+
+    await user.click(screen.getByRole("button", { name: /remove photo 1/i }));
+
+    await waitFor(() => {
+      expect(remove).toHaveBeenCalledWith([uploadedPath]);
+    });
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  });
+
+  it("supports single-file poster mode without caption inputs", async () => {
+    const upload = vi.fn().mockResolvedValue({ error: null });
+    const from = vi.fn(() => ({ upload, remove: vi.fn() }));
+
+    mockCreateClient.mockReturnValue({
+      auth: {
+        getUser: vi.fn().mockResolvedValue({
+          data: { user: { id: "user-abc" } },
+          error: null,
+        }),
+      },
+      storage: { from },
+    });
+
+    render(<StatefulUploader mode="poster" maxFiles={1} />);
+
+    const input = screen.getByLabelText(/upload poster/i) as HTMLInputElement;
+    expect(input.multiple).toBe(false);
+
+    const posterFile = makeFile("poster.webp", "image/webp", 2048);
+    fireEvent.change(input, { target: { files: [posterFile] } });
+
+    await waitFor(() => {
+      expect(upload).toHaveBeenCalledTimes(1);
+    });
+    expect(upload.mock.calls[0]![0]).toMatch(
+      /^user-abc\/posters\/[0-9a-f-]+\.webp$/,
+    );
+    expect(screen.queryByLabelText(/caption/i)).not.toBeInTheDocument();
+  });
+});

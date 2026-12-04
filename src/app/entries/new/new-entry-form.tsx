@@ -16,6 +16,10 @@ import {
 } from "lucide-react";
 
 import { createEntryAction } from "@/app/entries/actions";
+import {
+  PhotoUploader,
+  type UploadedPhotoItem,
+} from "@/components/photo-uploader";
 import { RatingInput } from "@/components/rating-input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -35,6 +39,7 @@ import type { Movie } from "@/types/database";
 export interface NewEntryFormProps {
   initialWatchedOn: string;
   preselectedMovie?: Movie | null;
+  preselectedPosterSignedUrl?: string | null;
   watchlistId?: string | null;
 }
 
@@ -42,14 +47,18 @@ type MovieSelectionMode = "preselected" | "tmdb" | "manual";
 
 function PosterThumb({
   posterPath,
+  signedPosterUrl = null,
   title,
   className = "h-24 w-16",
 }: {
   posterPath: string | null | undefined;
+  signedPosterUrl?: string | null;
   title: string;
   className?: string;
 }) {
-  const posterUrl = getTmdbPosterUrl(posterPath, "w342");
+  const tmdbPosterUrl = getTmdbPosterUrl(posterPath, "w342");
+  const posterUrl = tmdbPosterUrl ?? signedPosterUrl ?? null;
+  const isSignedPoster = !tmdbPosterUrl && Boolean(signedPosterUrl);
   if (!posterUrl) {
     return (
       <div
@@ -68,6 +77,7 @@ function PosterThumb({
         src={posterUrl}
         alt={`${title} poster`}
         fill
+        unoptimized={isSignedPoster}
         sizes="80px"
         className="object-cover"
       />
@@ -78,11 +88,12 @@ function PosterThumb({
 /**
  * Interactive diary entry creation form supporting TMDB search, automatic or
  * user-triggered manual movie fallback, preselected rewatch/watchlist movies,
- * and optional initial rating.
+ * private poster/photo uploads, and optional initial rating.
  */
 export function NewEntryForm({
   initialWatchedOn,
   preselectedMovie = null,
+  preselectedPosterSignedUrl = null,
   watchlistId = null,
 }: NewEntryFormProps) {
   const [mode, setMode] = React.useState<MovieSelectionMode>(
@@ -109,6 +120,10 @@ export function NewEntryForm({
   const [manualRuntime, setManualRuntime] = React.useState("");
   const [manualGenres, setManualGenres] = React.useState("");
   const [manualOverview, setManualOverview] = React.useState("");
+  const [manualPoster, setManualPoster] = React.useState<UploadedPhotoItem[]>(
+    [],
+  );
+  const [isUploadingPoster, setIsUploadingPoster] = React.useState(false);
 
   // Entry metadata state
   const [watchedOn, setWatchedOn] = React.useState(initialWatchedOn);
@@ -116,6 +131,10 @@ export function NewEntryForm({
   const [occasion, setOccasion] = React.useState("");
   const [sharedNote, setSharedNote] = React.useState("");
   const [blindRating, setBlindRating] = React.useState(false);
+
+  // Entry memory photos state
+  const [entryPhotos, setEntryPhotos] = React.useState<UploadedPhotoItem[]>([]);
+  const [isUploadingPhotos, setIsUploadingPhotos] = React.useState(false);
 
   // Optional initial rating state
   const [score, setScore] = React.useState<number | null>(null);
@@ -209,6 +228,7 @@ export function NewEntryForm({
         runtimeMin: parsedRuntime,
         genres: genres.length > 0 ? genres : null,
         overview: manualOverview.trim() || null,
+        posterStoragePath: manualPoster[0]?.storage_path ?? null,
       };
     }
 
@@ -228,6 +248,10 @@ export function NewEntryForm({
         blind_rating: blindRating,
         score,
         rating_note: ratingNote,
+        photos: entryPhotos.map((photo) => ({
+          storage_path: photo.storage_path,
+          caption: photo.caption.trim() || null,
+        })),
       });
 
       if (result?.error) {
@@ -244,6 +268,7 @@ export function NewEntryForm({
           genres: preselectedMovie.genres ?? [],
           overview: preselectedMovie.overview,
           posterPath: preselectedMovie.poster_path,
+          signedPosterUrl: preselectedPosterSignedUrl,
           subtitle: watchlistId ? "From your watchlist" : "Selected from diary",
         }
       : mode === "tmdb" && selectedTmdbMovie
@@ -253,6 +278,7 @@ export function NewEntryForm({
             genres: selectedTmdbMovie.genres,
             overview: selectedTmdbMovie.overview,
             posterPath: selectedTmdbMovie.posterPath,
+            signedPosterUrl: null,
             subtitle: "Selected from TMDB",
           }
         : null;
@@ -331,6 +357,7 @@ export function NewEntryForm({
             <div className="flex items-start gap-4 rounded-xl border border-primary/30 bg-primary/5 p-3.5">
               <PosterThumb
                 posterPath={activeMovieCard.posterPath}
+                signedPosterUrl={activeMovieCard.signedPosterUrl}
                 title={activeMovieCard.title}
                 className="h-28 w-20"
               />
@@ -519,6 +546,17 @@ export function NewEntryForm({
                   placeholder="Optional short synopsis..."
                 />
               </div>
+
+              <div className="sm:col-span-2">
+                <PhotoUploader
+                  mode="poster"
+                  maxFiles={1}
+                  value={manualPoster}
+                  onChange={setManualPoster}
+                  onUploadingChange={setIsUploadingPoster}
+                  disabled={isPending}
+                />
+              </div>
             </div>
           )}
         </CardContent>
@@ -628,7 +666,26 @@ export function NewEntryForm({
 
         <Card>
           <CardHeader>
-            <CardTitle>3. Your rating (optional)</CardTitle>
+            <CardTitle>3. Memories &amp; photos (optional)</CardTitle>
+            <CardDescription>
+              Attach up to 5 private photos from your movie night.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <PhotoUploader
+              mode="entry"
+              maxFiles={5}
+              value={entryPhotos}
+              onChange={setEntryPhotos}
+              onUploadingChange={setIsUploadingPhotos}
+              disabled={isPending}
+            />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>4. Your rating (optional)</CardTitle>
             <CardDescription>
               Rate now or leave blank and score it after discussing.
             </CardDescription>
@@ -669,7 +726,11 @@ export function NewEntryForm({
           <Button type="button" variant="outline" asChild>
             <Link href="/">Cancel</Link>
           </Button>
-          <Button type="submit" disabled={isPending} className="min-w-36">
+          <Button
+            type="submit"
+            disabled={isPending || isUploadingPoster || isUploadingPhotos}
+            className="min-w-36"
+          >
             {isPending ? (
               <>
                 <Loader2 className="size-4 animate-spin" aria-hidden="true" />

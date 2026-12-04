@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { upsertCachedMovie } from "@/lib/movies";
+import { MAX_ENTRY_PHOTOS, removeDiaryMediaObjects } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
 import { getTmdbMovieDetails, type TmdbMovieResult } from "@/lib/tmdb";
 import {
@@ -12,6 +13,7 @@ import {
   manualMovieSchema,
   ratingScoreSchema,
   tmdbMovieInputSchema,
+  type EntryPhotoInput,
   type ManualMovieInput,
 } from "@/lib/validation/entry";
 
@@ -32,6 +34,7 @@ export interface CreateEntryActionInput {
   blind_rating?: boolean;
   score?: number | null;
   rating_note?: string | null;
+  photos?: EntryPhotoInput[];
 }
 
 export interface UpdateEntryActionInput {
@@ -41,6 +44,8 @@ export interface UpdateEntryActionInput {
   occasion?: string | null;
   shared_note?: string | null;
   blind_rating?: boolean;
+  photos?: EntryPhotoInput[];
+  removed_photo_ids?: string[];
 }
 
 export interface UpsertMyRatingInput {
@@ -51,13 +56,21 @@ export interface UpsertMyRatingInput {
 
 const uuidSchema = z.string().uuid("Invalid entry identifier");
 
-const entryUpdateSchema = entryFormSchema.pick({
-  watched_on: true,
-  watched_where: true,
-  occasion: true,
-  shared_note: true,
-  blind_rating: true,
-});
+const entryUpdateSchema = entryFormSchema
+  .pick({
+    watched_on: true,
+    watched_where: true,
+    occasion: true,
+    shared_note: true,
+    blind_rating: true,
+    photos: true,
+  })
+  .extend({
+    removed_photo_ids: z
+      .array(uuidSchema)
+      .max(MAX_ENTRY_PHOTOS * 2)
+      .default([]),
+  });
 
 const upsertRatingSchema = z.object({
   entryId: uuidSchema,
@@ -176,6 +189,7 @@ export async function createEntryAction(
     blind_rating: input.blind_rating ?? false,
     score: input.score ?? null,
     rating_note: input.rating_note ?? null,
+    photos: input.photos ?? [],
   });
 
   if (!parsedEntry.success) {
@@ -247,6 +261,27 @@ export async function createEntryAction(
     }
   }
 
+  if (parsedEntry.data.photos.length > 0) {
+    const photoRows = parsedEntry.data.photos.map((photo) => ({
+      entry_id: insertedEntry.id,
+      storage_path: photo.storage_path,
+      caption: normalizeOptionalText(photo.caption),
+    }));
+
+    const { error: photoError } = await supabase
+      .from("entry_photos")
+      .insert(photoRows);
+
+    if (photoError) {
+      revalidatePath("/");
+      revalidatePath(`/entries/${insertedEntry.id}`);
+      return {
+        error: `Entry saved, but failed to attach photos: ${photoError.message}`,
+        entryId: insertedEntry.id,
+      };
+    }
+  }
+
   if (parsedEntry.data.watchlist_id) {
     const { error: watchlistError } = await supabase
       .from("watchlist")
@@ -288,6 +323,8 @@ export async function updateEntryAction(
     occasion: input.occasion ?? null,
     shared_note: input.shared_note ?? null,
     blind_rating: input.blind_rating ?? false,
+    photos: input.photos ?? [],
+    removed_photo_ids: input.removed_photo_ids ?? [],
   });
 
   if (!parsedFields.success) {
@@ -306,6 +343,31 @@ export async function updateEntryAction(
 
   if (authError || !user) {
     return { error: "You must be signed in to update an entry." };
+  }
+
+  const removedIdSet = new Set(parsedFields.data.removed_photo_ids);
+  const newPhotos = parsedFields.data.photos;
+  let photosToRemove: Array<{ id: string; storage_path: string }> = [];
+
+  if (removedIdSet.size > 0 || newPhotos.length > 0) {
+    const { data: existingPhotos, error: existingPhotosError } = await supabase
+      .from("entry_photos")
+      .select("id, storage_path")
+      .eq("entry_id", parsedId.data);
+
+    if (existingPhotosError) {
+      return { error: existingPhotosError.message };
+    }
+
+    const currentRows = existingPhotos ?? [];
+    photosToRemove = currentRows.filter((photo) => removedIdSet.has(photo.id));
+    const remainingCount = currentRows.length - photosToRemove.length;
+
+    if (remainingCount + newPhotos.length > MAX_ENTRY_PHOTOS) {
+      return {
+        error: `You can attach up to ${MAX_ENTRY_PHOTOS} photos per entry.`,
+      };
+    }
   }
 
   const { data: updated, error: updateError } = await supabase
@@ -330,6 +392,40 @@ export async function updateEntryAction(
     return { error: "Diary entry not found." };
   }
 
+  if (photosToRemove.length > 0) {
+    const removeIds = photosToRemove.map((photo) => photo.id);
+    const { error: deletePhotosError } = await supabase
+      .from("entry_photos")
+      .delete()
+      .eq("entry_id", parsedId.data)
+      .in("id", removeIds);
+
+    if (deletePhotosError) {
+      return { error: deletePhotosError.message };
+    }
+
+    await removeDiaryMediaObjects(
+      photosToRemove.map((photo) => photo.storage_path),
+      supabase,
+    );
+  }
+
+  if (newPhotos.length > 0) {
+    const { error: insertPhotosError } = await supabase
+      .from("entry_photos")
+      .insert(
+        newPhotos.map((photo) => ({
+          entry_id: parsedId.data,
+          storage_path: photo.storage_path,
+          caption: normalizeOptionalText(photo.caption),
+        })),
+      );
+
+    if (insertPhotosError) {
+      return { error: insertPhotosError.message };
+    }
+  }
+
   revalidatePath("/");
   revalidatePath(`/entries/${parsedId.data}`);
   revalidatePath(`/entries/${parsedId.data}/edit`);
@@ -337,7 +433,8 @@ export async function updateEntryAction(
 }
 
 /**
- * Deletes a diary entry (cascading ratings and photos) and returns to the timeline.
+ * Deletes a diary entry (cascading ratings and photos), cleans up attached
+ * private photo files from storage, and returns to the timeline.
  */
 export async function deleteEntryAction(
   entryId: string,
@@ -357,6 +454,23 @@ export async function deleteEntryAction(
     return { error: "You must be signed in to delete an entry." };
   }
 
+  // Look up attached photo paths before the cascade delete removes entry_photos rows.
+  let storagePathsToRemove: string[] = [];
+  const photosTable = supabase.from("entry_photos") as unknown as {
+    select?: (cols: string) => {
+      eq: (
+        col: string,
+        val: string,
+      ) => Promise<{ data: Array<{ storage_path: string }> | null }>;
+    };
+  };
+  if (typeof photosTable?.select === "function") {
+    const { data: photoRows } = await photosTable
+      .select("storage_path")
+      .eq("entry_id", parsedId.data);
+    storagePathsToRemove = (photoRows ?? []).map((row) => row.storage_path);
+  }
+
   const { error: deleteError } = await supabase
     .from("entries")
     .delete()
@@ -365,6 +479,8 @@ export async function deleteEntryAction(
   if (deleteError) {
     return { error: deleteError.message };
   }
+
+  await removeDiaryMediaObjects(storagePathsToRemove, supabase);
 
   revalidatePath("/");
   revalidatePath(`/entries/${parsedId.data}`);

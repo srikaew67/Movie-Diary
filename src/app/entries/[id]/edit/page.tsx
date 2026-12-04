@@ -40,6 +40,7 @@ export default async function EditEntryPage({ params }: EditEntryPageProps) {
         initialOccasion={entry.occasion}
         initialSharedNote={entry.shared_note}
         initialBlindRating={entry.blind_rating}
+        initialPhotos={entry.photos ?? []}
       />
     </NavShell>
   );

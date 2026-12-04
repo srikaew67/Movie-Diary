@@ -4,6 +4,7 @@ import { z } from "zod";
 import { NewEntryForm } from "@/app/entries/new/new-entry-form";
 import { NavShell } from "@/components/nav-shell";
 import { getTodayDateString } from "@/lib/date";
+import { getSignedMediaUrls } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
 import type { Movie } from "@/types/database";
 
@@ -53,6 +54,7 @@ export default async function NewEntryPage({
   }
 
   let preselectedMovie: Movie | null = null;
+  let preselectedPosterSignedUrl: string | null = null;
   if (resolvedMovieId) {
     const { data } = await supabase
       .from("movies")
@@ -60,6 +62,19 @@ export default async function NewEntryPage({
       .eq("id", resolvedMovieId)
       .maybeSingle();
     preselectedMovie = data ?? null;
+
+    if (
+      preselectedMovie &&
+      !preselectedMovie.poster_path &&
+      preselectedMovie.poster_storage_path
+    ) {
+      const signed = await getSignedMediaUrls(
+        [preselectedMovie.poster_storage_path],
+        supabase,
+      );
+      preselectedPosterSignedUrl =
+        signed[preselectedMovie.poster_storage_path] ?? null;
+    }
   }
 
   return (
@@ -67,6 +82,7 @@ export default async function NewEntryPage({
       <NewEntryForm
         initialWatchedOn={getTodayDateString()}
         preselectedMovie={preselectedMovie}
+        preselectedPosterSignedUrl={preselectedPosterSignedUrl}
         watchlistId={watchlistId}
       />
     </NavShell>

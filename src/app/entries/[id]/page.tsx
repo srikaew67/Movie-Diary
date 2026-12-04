@@ -4,9 +4,11 @@ import { notFound, redirect } from "next/navigation";
 import {
   ArrowLeft,
   Calendar,
+  Camera,
   Clock,
   EyeOff,
   Film,
+  ImageOff,
   Lock,
   MapPin,
   MessageSquareQuote,
@@ -80,7 +82,10 @@ export default async function EntryDetailPage({
 
   const myName = myProfile?.display_name?.trim() || "You";
   const partnerName = partnerProfile?.display_name?.trim() || "Partner";
-  const posterUrl = getTmdbPosterUrl(entry.movie.poster_path, "w500");
+  const tmdbPosterUrl = getTmdbPosterUrl(entry.movie.poster_path, "w500");
+  const posterUrl = tmdbPosterUrl ?? entry.posterSignedUrl ?? null;
+  const isSignedPoster = !tmdbPosterUrl && Boolean(entry.posterSignedUrl);
+  const entryPhotos = entry.photos ?? [];
   const isPartnerHidden = Boolean(entry.partnerRating?.isHidden);
   const hasBothVisibleRatings =
     entry.myRating !== null &&
@@ -128,6 +133,7 @@ export default async function EntryDetailPage({
                   src={posterUrl}
                   alt={`${entry.movie.title} poster`}
                   fill
+                  unoptimized={isSignedPoster}
                   sizes="(max-width: 768px) 176px, 220px"
                   priority
                   className="object-cover"
@@ -409,6 +415,58 @@ export default async function EntryDetailPage({
             )}
           </CardContent>
         </Card>
+
+        {/* Private Photo Gallery */}
+        {entryPhotos.length > 0 ? (
+          <section aria-label="Entry photos" className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="inline-flex items-center gap-2 font-heading text-xl font-semibold tracking-tight">
+                <Camera className="size-5 text-primary" aria-hidden="true" />
+                <span>Memories &amp; Photos</span>
+              </h2>
+              <Link
+                href={`/entries/${entry.id}/edit`}
+                className="text-xs font-medium text-primary underline underline-offset-4"
+              >
+                Manage photos
+              </Link>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {entryPhotos.map((photo, index) => (
+                <figure
+                  key={photo.id}
+                  className="overflow-hidden rounded-xl border border-border/90 bg-card shadow-xs"
+                >
+                  <div className="relative aspect-[4/3] bg-muted">
+                    {photo.signedUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- Renders short-lived private Supabase signed URLs
+                      <img
+                        src={photo.signedUrl}
+                        alt={
+                          photo.caption ||
+                          `${entry.movie.title} memory ${index + 1}`
+                        }
+                        loading="lazy"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-xs text-muted-foreground">
+                        <ImageOff className="size-5" aria-hidden="true" />
+                        <span>Image unavailable</span>
+                      </div>
+                    )}
+                  </div>
+                  {photo.caption ? (
+                    <figcaption className="border-t border-border/70 px-3.5 py-2.5 text-sm text-foreground">
+                      {photo.caption}
+                    </figcaption>
+                  ) : null}
+                </figure>
+              ))}
+            </div>
+          </section>
+        ) : null}
       </div>
     </NavShell>
   );

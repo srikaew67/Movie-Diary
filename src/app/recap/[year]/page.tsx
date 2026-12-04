@@ -1,0 +1,510 @@
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import {
+  ArrowLeft,
+  Calendar,
+  Clock,
+  Film,
+  Flame,
+  HeartHandshake,
+  PlusCircle,
+  Scale,
+  Sparkles,
+  Star,
+  Trophy,
+} from "lucide-react";
+
+import { NavShell } from "@/components/nav-shell";
+import { StatsCharts } from "@/components/stats-charts";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { formatWatchedDate } from "@/lib/date";
+import { getYearlyRecap, isValidRecapYear } from "@/lib/recap";
+import { formatTotalRuntime } from "@/lib/stats";
+
+export const dynamic = "force-dynamic";
+
+interface YearlyRecapPageProps {
+  params: Promise<{ year: string }>;
+}
+
+const FOUR_DIGIT_YEAR = /^\d{4}$/;
+
+function parseYearParam(rawYear: string): number | null {
+  if (!FOUR_DIGIT_YEAR.test(rawYear)) {
+    return null;
+  }
+  const parsed = Number.parseInt(rawYear, 10);
+  return isValidRecapYear(parsed) ? parsed : null;
+}
+
+function formatScore(score: number | null): string {
+  return score !== null ? score.toFixed(1) : "—";
+}
+
+export default async function YearlyRecapPage({
+  params,
+}: YearlyRecapPageProps) {
+  const { year: rawYear } = await params;
+  const year = parseYearParam(rawYear);
+
+  if (year === null) {
+    notFound();
+  }
+
+  const recap = await getYearlyRecap(year);
+  if (!recap) {
+    redirect("/login");
+  }
+
+  const {
+    stats,
+    availableYears,
+    ownerLabel,
+    partnerLabel,
+    ownerAccentColor,
+    partnerAccentColor,
+    topMovie,
+    firstMovie,
+    lastMovie,
+    busiestMonth,
+  } = recap;
+
+  const switcherYears = availableYears.includes(year)
+    ? availableYears
+    : [year, ...availableYears].sort((a, b) => b - a);
+
+  return (
+    <NavShell>
+      <div className="space-y-8">
+        <header className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Button asChild variant="ghost" size="sm" className="-ml-2 gap-1.5">
+              <Link href="/stats">
+                <ArrowLeft className="size-4" aria-hidden="true" />
+                <span>All-time stats</span>
+              </Link>
+            </Button>
+
+            {switcherYears.length > 0 ? (
+              <nav
+                aria-label="Year switcher"
+                className="flex flex-wrap items-center gap-2"
+              >
+                {switcherYears.map((availableYear) => {
+                  const isCurrent = availableYear === year;
+                  return (
+                    <Button
+                      key={availableYear}
+                      asChild
+                      variant={isCurrent ? "default" : "outline"}
+                      size="sm"
+                    >
+                      <Link
+                        href={`/recap/${availableYear}`}
+                        aria-current={isCurrent ? "page" : undefined}
+                      >
+                        {availableYear}
+                      </Link>
+                    </Button>
+                  );
+                })}
+              </nav>
+            ) : null}
+          </div>
+
+          <div className="space-y-1.5">
+            <p className="inline-flex items-center gap-1.5 text-xs font-medium tracking-wide text-primary uppercase">
+              <Sparkles className="size-3.5" aria-hidden="true" />
+              <span>Yearly Recap</span>
+            </p>
+            <h1 className="font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
+              Our {year} in movies
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              Every screening, favorite discovery, and shared debate from{" "}
+              {year}.
+            </p>
+          </div>
+        </header>
+
+        {stats.totalMovies === 0 ? (
+          <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-border/90 bg-card/70 px-6 py-14 text-center">
+            <div className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <Film className="size-6" aria-hidden="true" />
+            </div>
+            <div className="space-y-1.5">
+              <h2 className="font-heading text-xl font-semibold text-foreground">
+                No movies logged for {year} yet
+              </h2>
+              <p className="max-w-md text-sm text-muted-foreground">
+                Once you log a screening watched in {year}, your highlights,
+                monthly cadence, and shared rankings will appear here.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <Button asChild className="gap-2">
+                <Link href="/entries/new">
+                  <PlusCircle className="size-4" aria-hidden="true" />
+                  <span>Log a movie</span>
+                </Link>
+              </Button>
+              <Button asChild variant="outline">
+                <Link href="/stats">Back to all-time stats</Link>
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <section
+              aria-label="Yearly summary metrics"
+              className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+            >
+              <Card className="border-border/90">
+                <CardHeader className="pb-1">
+                  <CardDescription className="flex items-center gap-1.5">
+                    <Film className="size-4 text-primary" aria-hidden="true" />
+                    <span>Movies Watched</span>
+                  </CardDescription>
+                  <CardTitle className="text-3xl font-semibold tabular-nums">
+                    {stats.totalMovies}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="text-xs text-muted-foreground">
+                  Watched together in {year}
+                </CardContent>
+              </Card>
+
+              <Card className="border-border/90">
+                <CardHeader className="pb-1">
+                  <CardDescription className="flex items-center gap-1.5">
+                    <Clock className="size-4 text-primary" aria-hidden="true" />
+                    <span>Time Watching</span>
+                  </CardDescription>
+                  <CardTitle className="text-3xl font-semibold tabular-nums">
+                    {formatTotalRuntime(stats.totalRuntimeMin)}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="text-xs text-muted-foreground tabular-nums">
+                  {stats.totalRuntimeMin.toLocaleString()} total minutes
+                </CardContent>
+              </Card>
+
+              <Card className="border-border/90">
+                <CardHeader className="pb-1">
+                  <CardDescription className="flex items-center gap-1.5">
+                    <HeartHandshake
+                      className="size-4 text-primary"
+                      aria-hidden="true"
+                    />
+                    <span>Taste Match</span>
+                  </CardDescription>
+                  <CardTitle className="text-3xl font-semibold tabular-nums">
+                    {stats.tasteMatchPct !== null
+                      ? `${stats.tasteMatchPct}%`
+                      : "—"}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="text-xs text-muted-foreground">
+                  {stats.tasteMatchPct !== null
+                    ? "Both scores within 1.0 point"
+                    : "Rate the same film together to calculate"}
+                </CardContent>
+              </Card>
+
+              <Card className="border-border/90">
+                <CardHeader className="pb-1">
+                  <CardDescription className="flex items-center gap-1.5">
+                    <Star className="size-4 text-primary" aria-hidden="true" />
+                    <span>Average Scores</span>
+                  </CardDescription>
+                  <CardTitle className="text-3xl font-semibold tabular-nums">
+                    {formatScore(stats.combinedAvg)}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      aria-hidden="true"
+                      className="size-2 rounded-full"
+                      style={{ backgroundColor: ownerAccentColor }}
+                    />
+                    <span>{ownerLabel}:</span>
+                    <strong className="font-semibold text-foreground tabular-nums">
+                      {formatScore(stats.ownerAvg)}
+                    </strong>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      aria-hidden="true"
+                      className="size-2 rounded-full"
+                      style={{ backgroundColor: partnerAccentColor }}
+                    />
+                    <span>{partnerLabel}:</span>
+                    <strong className="font-semibold text-foreground tabular-nums">
+                      {formatScore(stats.partnerAvg)}
+                    </strong>
+                  </span>
+                </CardContent>
+              </Card>
+            </section>
+
+            <section
+              aria-label="Year highlights"
+              className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+            >
+              <Card className="border-border/90">
+                <CardHeader className="pb-1">
+                  <CardDescription className="flex items-center gap-1.5">
+                    <Trophy className="size-4 text-primary" aria-hidden="true" />
+                    <span>Top Film of {year}</span>
+                  </CardDescription>
+                  <CardTitle className="truncate text-lg font-semibold">
+                    {topMovie ? (
+                      <Link
+                        href={`/entries/${topMovie.entryId}`}
+                        className="hover:text-primary"
+                      >
+                        {topMovie.title}
+                      </Link>
+                    ) : (
+                      "Unrated"
+                    )}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="text-xs text-muted-foreground tabular-nums">
+                  {topMovie
+                    ? `Combined score ${topMovie.averageScore.toFixed(1)}`
+                    : "Score a film to crown a favorite"}
+                </CardContent>
+              </Card>
+
+              <Card className="border-border/90">
+                <CardHeader className="pb-1">
+                  <CardDescription className="flex items-center gap-1.5">
+                    <Calendar
+                      className="size-4 text-primary"
+                      aria-hidden="true"
+                    />
+                    <span>First Watch</span>
+                  </CardDescription>
+                  <CardTitle className="truncate text-lg font-semibold">
+                    {firstMovie ? (
+                      <Link
+                        href={`/entries/${firstMovie.id}`}
+                        className="hover:text-primary"
+                      >
+                        {firstMovie.movie.title}
+                      </Link>
+                    ) : (
+                      "—"
+                    )}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="text-xs text-muted-foreground">
+                  {firstMovie
+                    ? formatWatchedDate(firstMovie.watched_on)
+                    : "No watches logged"}
+                </CardContent>
+              </Card>
+
+              <Card className="border-border/90">
+                <CardHeader className="pb-1">
+                  <CardDescription className="flex items-center gap-1.5">
+                    <Calendar
+                      className="size-4 text-primary"
+                      aria-hidden="true"
+                    />
+                    <span>Latest Watch</span>
+                  </CardDescription>
+                  <CardTitle className="truncate text-lg font-semibold">
+                    {lastMovie ? (
+                      <Link
+                        href={`/entries/${lastMovie.id}`}
+                        className="hover:text-primary"
+                      >
+                        {lastMovie.movie.title}
+                      </Link>
+                    ) : (
+                      "—"
+                    )}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="text-xs text-muted-foreground">
+                  {lastMovie
+                    ? formatWatchedDate(lastMovie.watched_on)
+                    : "No watches logged"}
+                </CardContent>
+              </Card>
+
+              <Card className="border-border/90">
+                <CardHeader className="pb-1">
+                  <CardDescription className="flex items-center gap-1.5">
+                    <Flame className="size-4 text-primary" aria-hidden="true" />
+                    <span>Busiest Month</span>
+                  </CardDescription>
+                  <CardTitle className="text-lg font-semibold">
+                    {busiestMonth ? busiestMonth.label : "—"}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="text-xs text-muted-foreground tabular-nums">
+                  {busiestMonth
+                    ? `${busiestMonth.count} ${
+                        busiestMonth.count === 1 ? "film" : "films"
+                      } watched`
+                    : "No monthly activity"}
+                </CardContent>
+              </Card>
+            </section>
+
+            <StatsCharts
+              moviesPerMonth={stats.moviesPerMonth}
+              favoriteGenres={stats.favoriteGenres}
+            />
+
+            <div className="grid gap-5 lg:grid-cols-2">
+              <Card className="border-border/90">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-lg">
+                    <Trophy
+                      className="size-4 text-primary"
+                      aria-hidden="true"
+                    />
+                    <span>Top 10 of {year}</span>
+                  </CardTitle>
+                  <CardDescription>
+                    Highest-rated {year} screenings by combined visible score
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {stats.top10Together.length === 0 ? (
+                    <p className="rounded-lg border border-dashed border-border/80 bg-muted/30 px-4 py-6 text-center text-sm text-muted-foreground">
+                      Score watched films from {year} to build your top 10.
+                    </p>
+                  ) : (
+                    <ol className="divide-y divide-border/70">
+                      {stats.top10Together.map((item, index) => (
+                        <li
+                          key={item.entryId}
+                          className="py-2.5 first:pt-0 last:pb-0"
+                        >
+                          <Link
+                            href={`/entries/${item.entryId}`}
+                            className="group -mx-2 flex items-center justify-between gap-3 rounded-lg px-2 py-1 transition-colors hover:bg-muted/50"
+                          >
+                            <div className="flex min-w-0 items-baseline gap-2.5">
+                              <span className="w-6 shrink-0 font-heading text-sm font-semibold text-primary tabular-nums">
+                                #{index + 1}
+                              </span>
+                              <div className="min-w-0">
+                                <p className="truncate font-heading text-sm font-semibold text-foreground group-hover:text-primary">
+                                  {item.title}
+                                  {item.year ? (
+                                    <span className="ml-1.5 font-sans text-xs font-normal text-muted-foreground tabular-nums">
+                                      ({item.year})
+                                    </span>
+                                  ) : null}
+                                </p>
+                                <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                                  <span>
+                                    {formatWatchedDate(item.watchedOn)}
+                                  </span>
+                                  <span>•</span>
+                                  <span className="tabular-nums">
+                                    {ownerLabel}: {formatScore(item.ownerScore)}{" "}
+                                    / {partnerLabel}:{" "}
+                                    {formatScore(item.partnerScore)}
+                                  </span>
+                                </p>
+                              </div>
+                            </div>
+
+                            <Badge
+                              variant="secondary"
+                              className="shrink-0 font-heading text-sm font-semibold tabular-nums"
+                            >
+                              {item.averageScore.toFixed(1)}
+                            </Badge>
+                          </Link>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card className="border-border/90">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-lg">
+                    <Scale
+                      className="size-4 text-primary"
+                      aria-hidden="true"
+                    />
+                    <span>Biggest {year} Disagreements</span>
+                  </CardTitle>
+                  <CardDescription>
+                    Films from {year} where your scores drifted furthest apart
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {stats.biggestDisagreements.length === 0 ? (
+                    <p className="rounded-lg border border-dashed border-border/80 bg-muted/30 px-4 py-6 text-center text-sm text-muted-foreground">
+                      No disagreements recorded for {year} yet.
+                    </p>
+                  ) : (
+                    <ul className="divide-y divide-border/70">
+                      {stats.biggestDisagreements.map((item) => (
+                        <li
+                          key={item.entryId}
+                          className="py-2.5 first:pt-0 last:pb-0"
+                        >
+                          <Link
+                            href={`/entries/${item.entryId}`}
+                            className="group -mx-2 flex items-center justify-between gap-3 rounded-lg px-2 py-1 transition-colors hover:bg-muted/50"
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate font-heading text-sm font-semibold text-foreground group-hover:text-primary">
+                                {item.title}
+                                {item.year ? (
+                                  <span className="ml-1.5 font-sans text-xs font-normal text-muted-foreground tabular-nums">
+                                    ({item.year})
+                                  </span>
+                                ) : null}
+                              </p>
+                              <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+                                <span>{formatWatchedDate(item.watchedOn)}</span>
+                                <span>•</span>
+                                <span className="tabular-nums">
+                                  {ownerLabel} {item.ownerScore.toFixed(1)} vs{" "}
+                                  {partnerLabel} {item.partnerScore.toFixed(1)}
+                                </span>
+                              </p>
+                            </div>
+
+                            <Badge
+                              variant="outline"
+                              className="shrink-0 font-heading text-xs font-semibold tabular-nums"
+                            >
+                              Δ {item.absDiff.toFixed(1)}
+                            </Badge>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          </>
+        )}
+      </div>
+    </NavShell>
+  );
+}

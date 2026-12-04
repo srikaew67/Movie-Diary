@@ -3,10 +3,12 @@ import Link from "next/link";
 import { PlusCircle } from "lucide-react";
 
 import { NavShell } from "@/components/nav-shell";
+import { OnThisDayBanner } from "@/components/on-this-day-banner";
 import { TimelineFilters } from "@/components/timeline-filters";
 import { TimelineList } from "@/components/timeline-list";
 import { Button } from "@/components/ui/button";
 import { getTimelineEntries, parseTimelineSearchParams } from "@/lib/entries";
+import { getOnThisDayEntries } from "@/lib/recap";
 
 export const dynamic = "force-dynamic";
 
@@ -27,10 +29,13 @@ export default async function Home({ searchParams }: HomePageProps) {
       queryParams.higherBy,
   );
 
-  const timeline = await getTimelineEntries({
-    ...queryParams,
-    pageSize: 20,
-  });
+  const [timeline, onThisDayEntries] = await Promise.all([
+    getTimelineEntries({
+      ...queryParams,
+      pageSize: 20,
+    }),
+    getOnThisDayEntries(),
+  ]);
 
   return (
     <NavShell>
@@ -52,6 +57,8 @@ export default async function Home({ searchParams }: HomePageProps) {
             </Link>
           </Button>
         </header>
+
+        <OnThisDayBanner entries={onThisDayEntries} />
 
         <Suspense fallback={null}>
           <TimelineFilters

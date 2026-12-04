@@ -245,7 +245,6 @@ function useDebouncedScoreParam(
   const [draft, setDraft] = React.useState(urlValue);
   const prevUrlValueRef = React.useRef(urlValue);
   const timerRef = React.useRef<number | null>(null);
-  const skipNextDebounceRef = React.useRef(false);
 
   const clearPendingTimer = React.useCallback(() => {
     if (timerRef.current !== null) {
@@ -262,11 +261,6 @@ function useDebouncedScoreParam(
   }, [urlValue]);
 
   React.useEffect(() => {
-    if (skipNextDebounceRef.current) {
-      skipNextDebounceRef.current = false;
-      return;
-    }
-
     const parsed = parseScoreDraft(draft);
     if (parsed === undefined) return;
     const nextNormalized = parsed ?? "";
@@ -284,7 +278,6 @@ function useDebouncedScoreParam(
     clearPendingTimer();
     const parsed = parseScoreDraft(draft);
     if (parsed === undefined) {
-      skipNextDebounceRef.current = true;
       setDraft(urlValue);
       return;
     }
@@ -292,13 +285,11 @@ function useDebouncedScoreParam(
     if (nextNormalized === urlValue.trim()) {
       return;
     }
-    skipNextDebounceRef.current = true;
     pushUpdates({ [paramKey]: parsed });
   }, [clearPendingTimer, draft, paramKey, pushUpdates, urlValue]);
 
   const reset = React.useCallback(() => {
     clearPendingTimer();
-    skipNextDebounceRef.current = true;
     setDraft("");
   }, [clearPendingTimer]);
 
@@ -333,7 +324,6 @@ export function TimelineFilters({
 
   const prevUrlQRef = React.useRef(urlQ);
   const searchTimerRef = React.useRef<number | null>(null);
-  const skipNextSearchDebounceRef = React.useRef(false);
 
   React.useEffect(() => {
     if (prevUrlQRef.current !== urlQ) {
@@ -363,11 +353,6 @@ export function TimelineFilters({
 
   // Debounce title search updates so typing filters smoothly without excessive navigations.
   React.useEffect(() => {
-    if (skipNextSearchDebounceRef.current) {
-      skipNextSearchDebounceRef.current = false;
-      return;
-    }
-
     const trimmedDraft = searchText.trim();
     const trimmedUrl = urlQ.trim();
     if (trimmedDraft === trimmedUrl) {
@@ -393,7 +378,6 @@ export function TimelineFilters({
       window.clearTimeout(searchTimerRef.current);
       searchTimerRef.current = null;
     }
-    skipNextSearchDebounceRef.current = true;
     const trimmed = searchText.trim();
     pushUpdates({ q: trimmed || null });
   };
@@ -403,7 +387,6 @@ export function TimelineFilters({
       window.clearTimeout(searchTimerRef.current);
       searchTimerRef.current = null;
     }
-    skipNextSearchDebounceRef.current = true;
     setSearchText("");
     minScoreState.reset();
     maxScoreState.reset();

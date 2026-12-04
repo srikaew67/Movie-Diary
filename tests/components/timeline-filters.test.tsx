@@ -123,6 +123,35 @@ describe("TimelineFilters", () => {
     expect(mockPush).toHaveBeenCalledWith("/?view=list");
   });
 
+  it("triggers debounced minScore and search updates immediately after clicking Clear filters when those fields were already empty", async () => {
+    mockUseSearchParams.mockReturnValue(new URLSearchParams("genre=Drama"));
+    const user = userEvent.setup();
+
+    render(
+      <TimelineFilters
+        availableYears={[2026, 2025]}
+        availableGenres={["Drama", "Sci-Fi"]}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: /clear filters/i }));
+    expect(mockPush).toHaveBeenLastCalledWith("/");
+
+    const minScoreInput = screen.getByLabelText(/min score/i);
+    await user.type(minScoreInput, "8");
+
+    await waitFor(() => {
+      expect(mockPush).toHaveBeenCalledWith("/?genre=Drama&minScore=8");
+    });
+
+    const searchInput = screen.getByLabelText(/search movies/i);
+    await user.type(searchInput, "Dune");
+
+    await waitFor(() => {
+      expect(mockPush).toHaveBeenCalledWith("/?genre=Drama&q=Dune");
+    });
+  });
+
   it("opens mobile filter Sheet when Filters button is clicked", async () => {
     const user = userEvent.setup();
 

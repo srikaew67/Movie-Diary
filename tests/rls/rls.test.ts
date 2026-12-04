@@ -1,0 +1,699 @@
+// @vitest-environment node
+
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import type { Database } from "@/types/database";
+
+const PROJECT_ROOT = fileURLToPath(new URL("../../", import.meta.url));
+const MIGRATION_PATH = `${PROJECT_ROOT}supabase/migrations/0001_initial_schema.sql`;
+const SEED_PATH = `${PROJECT_ROOT}supabase/seed.sql`;
+
+const PUBLIC_TABLES = [
+  "allowed_users",
+  "profiles",
+  "movies",
+  "entries",
+  "ratings",
+  "entry_photos",
+  "watchlist",
+] as const satisfies readonly (keyof Database["public"]["Tables"])[];
+
+const CRUD_OPERATIONS = ["select", "insert", "update", "delete"] as const;
+
+// ---------------------------------------------------------------------------
+// Static contract checks: these always run, even without Docker/Supabase, and
+// keep the SQL migration reviewable in local development.
+// ---------------------------------------------------------------------------
+
+describe("Supabase SQL contract (static)", () => {
+  let migration = "";
+  let seed = "";
+
+  beforeAll(() => {
+    migration = readFileSync(MIGRATION_PATH, "utf8");
+    seed = readFileSync(SEED_PATH, "utf8");
+  });
+
+  it("creates all seven app tables with row level security enabled", () => {
+    for (const table of PUBLIC_TABLES) {
+      expect(migration, `missing table public.${table}`).toMatch(
+        new RegExp(`create table\\s+public\\.${table}\\b`, "i"),
+      );
+      expect(migration, `RLS is not enabled for public.${table}`).toMatch(
+        new RegExp(
+          `alter table\\s+public\\.${table}\\s+enable row level security`,
+          "i",
+        ),
+      );
+    }
+  });
+
+  it("defines the score CHECK, date column, defaults, and unique rating", () => {
+    expect(migration).toMatch(
+      /check\s*\(\s*score\s*>=\s*0\s+and\s+score\s*<=\s*10\s+and\s+mod\s*\(\s*score\s*\*\s*10\s*,\s*5\s*\)\s*=\s*0\s*\)/i,
+    );
+    expect(migration).toMatch(/watched_on\s+date\s+not null/i);
+    expect(migration).toMatch(
+      /blind_rating\s+boolean\s+not null\s+default false/i,
+    );
+    expect(migration).toMatch(/unique\s*\(\s*entry_id\s*,\s*user_id\s*\)/i);
+  });
+
+  it("defines a security-definer allowlist helper with a pinned search path", () => {
+    expect(migration).toMatch(
+      /create\s+(?:or\s+replace\s+)?function\s+public\.is_allowed_user\s*\(\s*\)/i,
+    );
+    expect(migration).toMatch(/security definer/i);
+    expect(migration).toMatch(/set\s+search_path\s*=\s*public/i);
+    expect(migration).toMatch(/allowed_users/i);
+    expect(migration).toMatch(/auth\.jwt\(\)\s*->>\s*'email'/i);
+  });
+
+  it("defines SELECT/INSERT/UPDATE/DELETE policies for every app table", () => {
+    for (const table of PUBLIC_TABLES) {
+      for (const operation of CRUD_OPERATIONS) {
+        expect(
+          migration,
+          `missing ${operation} policy for public.${table}`,
+        ).toMatch(
+          new RegExp(
+            `create policy\\s+${table}_${operation}\\s+on\\s+public\\.${table}\\s+for\\s+${operation}\\b`,
+            "i",
+          ),
+        );
+      }
+    }
+  });
+
+  it("creates the private diary-media bucket and scoped storage policies", () => {
+    expect(migration).toMatch(/insert into storage\.buckets/i);
+    expect(migration).toMatch(/'diary-media'/i);
+    expect(migration).toMatch(/on conflict\s*\(\s*id\s*\)\s*do nothing/i);
+    expect(migration).toMatch(
+      /values\s*\(\s*'diary-media'\s*,\s*'diary-media'\s*,\s*false\s*\)/i,
+    );
+
+    for (const operation of ["select", "insert", "delete"] as const) {
+      expect(migration, `missing storage ${operation} policy`).toMatch(
+        new RegExp(
+          `create policy\\s+diary_media_${operation}\\s+on\\s+storage\\.objects\\s+for\\s+${operation}\\b`,
+          "i",
+        ),
+      );
+      expect(migration).toMatch(
+        new RegExp(
+          `bucket_id\\s*=\\s*'diary-media'\\s+and\\s+public\\.is_allowed_user\\(\\)`,
+          "i",
+        ),
+      );
+    }
+  });
+
+  it("seeds exactly the two permitted emails, not the unauthorized test user", () => {
+    expect(seed).toMatch(/insert into\s+public\.allowed_users/i);
+    expect(seed).toMatch(/owner@moviediary\.test/i);
+    expect(seed).toMatch(/partner@moviediary\.test/i);
+    expect(seed).not.toMatch(/stranger@moviediary\.test/i);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Live RLS suite. Requires a running Supabase instance (CI uses the local
+// stack). Locally, without Docker/CLI, it is skipped explicitly, never faked.
+// ---------------------------------------------------------------------------
+
+const SUPABASE_URL = process.env.SUPABASE_TEST_URL ?? "";
+const SUPABASE_ANON_KEY = process.env.SUPABASE_TEST_ANON_KEY ?? "";
+const SUPABASE_SERVICE_ROLE_KEY =
+  process.env.SUPABASE_TEST_SERVICE_ROLE_KEY ?? "";
+const LIVE_SUITE_ENABLED = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
+
+if (!LIVE_SUITE_ENABLED) {
+  console.warn(
+    "[rls] Skipping the live RLS suite: SUPABASE_TEST_URL and SUPABASE_TEST_ANON_KEY are not set. " +
+      "Run `supabase start`, export those values plus SUPABASE_TEST_SERVICE_ROLE_KEY, then `npm run test:rls`.",
+  );
+}
+
+type SeedModule = typeof import("../../scripts/seed-test-users");
+
+type LiveFixtures = {
+  ownerId: string;
+  partnerId: string;
+  strangerId: string;
+  movieId: string;
+  entryId: string;
+  ratingId: string;
+  entryPhotoId: string;
+  watchlistId: string;
+};
+
+function userClient(key: string): SupabaseClient<Database> {
+  return createClient<Database>(SUPABASE_URL, key, {
+    auth: {
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+      persistSession: false,
+    },
+  });
+}
+
+async function signIn(
+  client: SupabaseClient<Database>,
+  email: string,
+  password: string,
+): Promise<string> {
+  const { data, error } = await client.auth.signInWithPassword({
+    email,
+    password,
+  });
+
+  if (error) {
+    throw new Error(`Could not sign in as ${email}: ${error.message}`);
+  }
+
+  if (!data.user) {
+    throw new Error(`Sign in as ${email} returned no user`);
+  }
+
+  return data.user.id;
+}
+
+describe.skipIf(!LIVE_SUITE_ENABLED)(
+  LIVE_SUITE_ENABLED
+    ? "RLS & DB constraints (live)"
+    : "RLS & DB constraints (live) — SKIPPED: set SUPABASE_TEST_URL and SUPABASE_TEST_ANON_KEY",
+  () => {
+    let seedModule: SeedModule;
+    let service: SupabaseClient<Database>;
+    let anon: SupabaseClient<Database>;
+    let owner: SupabaseClient<Database>;
+    let partner: SupabaseClient<Database>;
+    let stranger: SupabaseClient<Database>;
+    let fixtures: LiveFixtures;
+
+    const createdEntryIds: string[] = [];
+    const createdMovieIds: string[] = [];
+    const createdStoragePaths: string[] = [];
+
+    beforeAll(async () => {
+      if (!SUPABASE_SERVICE_ROLE_KEY) {
+        throw new Error(
+          "SUPABASE_TEST_SERVICE_ROLE_KEY is required to create auth users for the live RLS suite",
+        );
+      }
+
+      seedModule = await import("../../scripts/seed-test-users");
+      service = userClient(SUPABASE_SERVICE_ROLE_KEY);
+      anon = userClient(SUPABASE_ANON_KEY);
+      owner = userClient(SUPABASE_ANON_KEY);
+      partner = userClient(SUPABASE_ANON_KEY);
+      stranger = userClient(SUPABASE_ANON_KEY);
+
+      const seeded = await seedModule.seedTestUsers(service);
+
+      const ownerId = await signIn(
+        owner,
+        seeded.owner.email,
+        seeded.owner.password,
+      );
+      const partnerId = await signIn(
+        partner,
+        seeded.partner.email,
+        seeded.partner.password,
+      );
+      const strangerId = await signIn(
+        stranger,
+        seeded.stranger.email,
+        seeded.stranger.password,
+      );
+
+      const suffix = `${Date.now()}-${randomUUID().slice(0, 8)}`;
+
+      const { data: movie, error: movieError } = await owner
+        .from("movies")
+        .insert({
+          title: `RLS fixture ${suffix}`,
+          year: 2026,
+          genres: ["Drama"],
+        })
+        .select("id")
+        .single();
+
+      if (movieError || !movie) {
+        throw new Error(
+          `Could not create fixture movie: ${movieError?.message}`,
+        );
+      }
+      createdMovieIds.push(movie.id);
+
+      const { data: entry, error: entryError } = await owner
+        .from("entries")
+        .insert({
+          movie_id: movie.id,
+          watched_on: "2026-12-04",
+          watched_where: "Home",
+          created_by: ownerId,
+        })
+        .select("id")
+        .single();
+
+      if (entryError || !entry) {
+        throw new Error(
+          `Could not create fixture entry: ${entryError?.message}`,
+        );
+      }
+      createdEntryIds.push(entry.id);
+
+      const { data: rating, error: ratingError } = await owner
+        .from("ratings")
+        .insert({
+          entry_id: entry.id,
+          user_id: ownerId,
+          score: 8,
+          note: "fixture rating",
+        })
+        .select("id")
+        .single();
+
+      if (ratingError || !rating) {
+        throw new Error(
+          `Could not create fixture rating: ${ratingError?.message}`,
+        );
+      }
+
+      const { data: photo, error: photoError } = await owner
+        .from("entry_photos")
+        .insert({
+          entry_id: entry.id,
+          storage_path: `fixtures/${suffix}.jpg`,
+          caption: "fixture",
+        })
+        .select("id")
+        .single();
+
+      if (photoError || !photo) {
+        throw new Error(
+          `Could not create fixture entry_photo: ${photoError?.message}`,
+        );
+      }
+
+      const { data: watchlistItem, error: watchlistError } = await owner
+        .from("watchlist")
+        .insert({
+          movie_id: movie.id,
+          added_by: ownerId,
+          note: "fixture",
+        })
+        .select("id")
+        .single();
+
+      if (watchlistError || !watchlistItem) {
+        throw new Error(
+          `Could not create fixture watchlist row: ${watchlistError?.message}`,
+        );
+      }
+
+      fixtures = {
+        ownerId,
+        partnerId,
+        strangerId,
+        movieId: movie.id,
+        entryId: entry.id,
+        ratingId: rating.id,
+        entryPhotoId: photo.id,
+        watchlistId: watchlistItem.id,
+      };
+    }, 60_000);
+
+    afterAll(async () => {
+      if (!service) {
+        return;
+      }
+
+      if (createdStoragePaths.length > 0) {
+        await service.storage.from("diary-media").remove(createdStoragePaths);
+      }
+
+      if (createdEntryIds.length > 0) {
+        await service.from("entries").delete().in("id", createdEntryIds);
+      }
+
+      if (createdMovieIds.length > 0) {
+        await service.from("movies").delete().in("id", createdMovieIds);
+      }
+    }, 60_000);
+
+    async function createEntry(
+      watchedOn: string,
+      createdBy: string,
+    ): Promise<string> {
+      const { data, error } = await owner
+        .from("entries")
+        .insert({
+          movie_id: fixtures.movieId,
+          watched_on: watchedOn,
+          watched_where: "Cinema",
+          created_by: createdBy,
+        })
+        .select("id, watched_on")
+        .single();
+
+      if (error || !data) {
+        throw new Error(`Could not create entry: ${error?.message}`);
+      }
+
+      createdEntryIds.push(data.id);
+      return data.id;
+    }
+
+    it("gives anonymous clients zero rows and denied writes on every table", async () => {
+      const untyped = anon as unknown as SupabaseClient;
+      const suffix = randomUUID().slice(0, 8);
+
+      for (const table of PUBLIC_TABLES) {
+        const { data, error } = await anon.from(table).select("*");
+        expect(error, `anonymous select ${table}`).toBeNull();
+        expect(data, `anonymous select ${table}`).toEqual([]);
+      }
+
+      const insertPayloads: Record<string, Record<string, unknown>> = {
+        allowed_users: {
+          email: `intruder-${suffix}@moviediary.test`,
+          role: "owner",
+        },
+        profiles: { id: randomUUID(), display_name: "intruder" },
+        movies: { title: `Intruder movie ${suffix}` },
+        entries: {
+          movie_id: fixtures.movieId,
+          watched_on: "2026-12-04",
+          created_by: fixtures.ownerId,
+        },
+        ratings: {
+          entry_id: fixtures.entryId,
+          user_id: fixtures.ownerId,
+          score: 5,
+        },
+        entry_photos: {
+          entry_id: fixtures.entryId,
+          storage_path: `intruder-${suffix}.jpg`,
+        },
+        watchlist: {
+          movie_id: fixtures.movieId,
+          added_by: fixtures.ownerId,
+        },
+      };
+
+      const updateValues: Record<string, Record<string, unknown>> = {
+        allowed_users: { role: "partner" },
+        profiles: { display_name: "hacked" },
+        movies: { title: "hacked" },
+        entries: { watched_where: "hacked" },
+        ratings: { note: "hacked" },
+        entry_photos: { caption: "hacked" },
+        watchlist: { note: "hacked" },
+      };
+
+      const rowKeys: Record<string, { column: string; value: string }> = {
+        allowed_users: {
+          column: "email",
+          value: seedModule.TEST_USERS.owner.email,
+        },
+        profiles: { column: "id", value: fixtures.ownerId },
+        movies: { column: "id", value: fixtures.movieId },
+        entries: { column: "id", value: fixtures.entryId },
+        ratings: { column: "id", value: fixtures.ratingId },
+        entry_photos: { column: "id", value: fixtures.entryPhotoId },
+        watchlist: { column: "id", value: fixtures.watchlistId },
+      };
+
+      for (const table of PUBLIC_TABLES) {
+        const { error } = await untyped
+          .from(table)
+          .insert(insertPayloads[table]);
+        expect(error?.code, `anonymous insert ${table}`).toBe("42501");
+      }
+
+      for (const table of PUBLIC_TABLES) {
+        const key = rowKeys[table];
+        const { data, error } = await untyped
+          .from(table)
+          .update(updateValues[table])
+          .eq(key.column, key.value)
+          .select();
+        expect(error, `anonymous update ${table}`).toBeNull();
+        expect(data, `anonymous update ${table}`).toEqual([]);
+      }
+
+      for (const table of PUBLIC_TABLES) {
+        const key = rowKeys[table];
+        const { data, error } = await untyped
+          .from(table)
+          .delete()
+          .eq(key.column, key.value)
+          .select();
+        expect(error, `anonymous delete ${table}`).toBeNull();
+        expect(data, `anonymous delete ${table}`).toEqual([]);
+      }
+    }, 60_000);
+
+    it("gives the unauthorized third user zero rows and denied writes on every table", async () => {
+      const untyped = stranger as unknown as SupabaseClient;
+      const suffix = randomUUID().slice(0, 8);
+
+      for (const table of PUBLIC_TABLES) {
+        const { data, error } = await stranger.from(table).select("*");
+        expect(error, `stranger select ${table}`).toBeNull();
+        expect(data, `stranger select ${table}`).toEqual([]);
+      }
+
+      const insertPayloads: Record<string, Record<string, unknown>> = {
+        allowed_users: {
+          email: `stranger-${suffix}@moviediary.test`,
+          role: "partner",
+        },
+        profiles: { id: randomUUID(), display_name: "stranger" },
+        movies: { title: `Stranger movie ${suffix}` },
+        entries: {
+          movie_id: fixtures.movieId,
+          watched_on: "2026-12-04",
+          created_by: fixtures.ownerId,
+        },
+        ratings: {
+          entry_id: fixtures.entryId,
+          user_id: fixtures.ownerId,
+          score: 5,
+        },
+        entry_photos: {
+          entry_id: fixtures.entryId,
+          storage_path: `stranger-${suffix}.jpg`,
+        },
+        watchlist: {
+          movie_id: fixtures.movieId,
+          added_by: fixtures.ownerId,
+        },
+      };
+
+      for (const table of PUBLIC_TABLES) {
+        const { error } = await untyped
+          .from(table)
+          .insert(insertPayloads[table]);
+        expect(error?.code, `stranger insert ${table}`).toBe("42501");
+      }
+    }, 60_000);
+
+    it("lets an allowed user read and write their own rating", async () => {
+      const entryId = await createEntry("2024-02-29", fixtures.ownerId);
+
+      const { data: inserted, error } = await owner
+        .from("ratings")
+        .insert({
+          entry_id: entryId,
+          user_id: fixtures.ownerId,
+          score: 8.5,
+          note: "own rating",
+        })
+        .select("id, score, note")
+        .single();
+
+      expect(error).toBeNull();
+      expect(inserted?.score).toBe(8.5);
+      expect(inserted?.note).toBe("own rating");
+
+      const { data: updated, error: updateError } = await owner
+        .from("ratings")
+        .update({ score: 9, note: "updated" })
+        .eq("id", inserted!.id)
+        .select("score, note")
+        .single();
+
+      expect(updateError).toBeNull();
+      expect(updated?.score).toBe(9);
+      expect(updated?.note).toBe("updated");
+    }, 60_000);
+
+    it("stores and returns watched_on as YYYY-MM-DD without timezone shift", async () => {
+      for (const watchedOn of ["2024-02-29", "2026-01-01", "2026-12-31"]) {
+        const entryId = await createEntry(watchedOn, fixtures.ownerId);
+
+        const { data, error } = await owner
+          .from("entries")
+          .select("watched_on")
+          .eq("id", entryId)
+          .single();
+
+        expect(error).toBeNull();
+        expect(data?.watched_on).toBe(watchedOn);
+      }
+    }, 60_000);
+
+    it("prevents an allowed user from updating or deleting the partner rating", async () => {
+      const entryId = await createEntry("2026-11-20", fixtures.partnerId);
+
+      const { data: partnerRating, error: insertError } = await partner
+        .from("ratings")
+        .insert({
+          entry_id: entryId,
+          user_id: fixtures.partnerId,
+          score: 7,
+          note: "partner rating",
+        })
+        .select("id")
+        .single();
+
+      expect(insertError).toBeNull();
+
+      const { data: updated, error: updateError } = await owner
+        .from("ratings")
+        .update({ score: 1 })
+        .eq("id", partnerRating!.id)
+        .select("id, score");
+
+      expect(updateError).toBeNull();
+      expect(updated).toEqual([]);
+
+      const { data: deleted, error: deleteError } = await owner
+        .from("ratings")
+        .delete()
+        .eq("id", partnerRating!.id)
+        .select("id");
+
+      expect(deleteError).toBeNull();
+      expect(deleted).toEqual([]);
+
+      const { data: unchanged, error: readError } = await owner
+        .from("ratings")
+        .select("score, note")
+        .eq("id", partnerRating!.id)
+        .single();
+
+      expect(readError).toBeNull();
+      expect(unchanged?.score).toBe(7);
+      expect(unchanged?.note).toBe("partner rating");
+
+      const { error: impersonationError } = await owner.from("ratings").insert({
+        entry_id: entryId,
+        user_id: fixtures.partnerId,
+        score: 6,
+      });
+
+      expect(impersonationError?.code).toBe("42501");
+    }, 60_000);
+
+    it("accepts 0, 0.5, 8.5 and 10 while rejecting -0.5, 7.3 and 10.5", async () => {
+      for (const score of [0, 0.5, 8.5, 10]) {
+        const entryId = await createEntry("2026-12-04", fixtures.ownerId);
+
+        const { data, error } = await owner
+          .from("ratings")
+          .insert({
+            entry_id: entryId,
+            user_id: fixtures.ownerId,
+            score,
+          })
+          .select("score")
+          .single();
+
+        expect(error, `score ${score} should be accepted`).toBeNull();
+        expect(data?.score).toBe(score);
+      }
+
+      for (const score of [-0.5, 7.3, 10.5]) {
+        const entryId = await createEntry("2026-12-04", fixtures.ownerId);
+
+        const { error } = await owner.from("ratings").insert({
+          entry_id: entryId,
+          user_id: fixtures.ownerId,
+          score,
+        });
+
+        expect(error?.code, `score ${score} should be rejected`).toBe("23514");
+      }
+    }, 60_000);
+
+    it("keeps the diary-media bucket private and requires a signed URL", async () => {
+      const { data: bucket, error: bucketError } =
+        await service.storage.getBucket("diary-media");
+
+      expect(bucketError).toBeNull();
+      expect(bucket?.public).toBe(false);
+
+      const path = `rls/${fixtures.ownerId}-${randomUUID()}.txt`;
+      const contents = "movie-diary-rls-storage-check";
+      createdStoragePaths.push(path);
+
+      const { error: uploadError } = await owner.storage
+        .from("diary-media")
+        .upload(path, new Blob([contents], { type: "text/plain" }), {
+          contentType: "text/plain",
+        });
+
+      expect(uploadError).toBeNull();
+
+      const { data: publicUrlData } = owner.storage
+        .from("diary-media")
+        .getPublicUrl(path);
+      const publicResponse = await fetch(publicUrlData.publicUrl);
+      expect(publicResponse.ok).toBe(false);
+
+      for (const [label, client] of [
+        ["anonymous", anon],
+        ["stranger", stranger],
+      ] as const) {
+        const { data, error } = await client.storage
+          .from("diary-media")
+          .createSignedUrl(path, 60);
+
+        expect(error, `${label} signed URL must be denied`).not.toBeNull();
+        expect(
+          data?.signedUrl,
+          `${label} signed URL must be denied`,
+        ).toBeUndefined();
+      }
+
+      const { data: signed, error: signError } = await owner.storage
+        .from("diary-media")
+        .createSignedUrl(path, 60);
+
+      expect(signError).toBeNull();
+      expect(signed?.signedUrl).toBeTruthy();
+
+      const response = await fetch(signed!.signedUrl);
+      expect(response.status).toBe(200);
+      expect(await response.text()).toBe(contents);
+
+      const { error: strangerUploadError } = await stranger.storage
+        .from("diary-media")
+        .upload(`rls/stranger-${randomUUID()}.txt`, "nope", {
+          contentType: "text/plain",
+        });
+
+      expect(strangerUploadError).not.toBeNull();
+    }, 60_000);
+  },
+);

@@ -37,3 +37,34 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Start Supabase local stack
+        run: supabase start
+
+      - name: Reset database (migrations + seed)
+        run: supabase db reset
+
+      - name: Export Supabase test environment
+        run: |
+          supabase status -o env \
+            --override-name api.url=SUPABASE_TEST_URL \
+            --override-name auth.anon_key=SUPABASE_TEST_ANON_KEY \
+            --override-name auth.service_role_key=SUPABASE_TEST_SERVICE_ROLE_KEY \
+            | grep -E '^SUPABASE_TEST_(URL|ANON_KEY|SERVICE_ROLE_KEY)=' \
+            >> "$GITHUB_ENV"
+
+      - name: Seed test auth users
+        run: npm run seed:test
+
+      - name: RLS security tests (live Supabase)
+        run: npm run test:rls
+
+      - name: Stop Supabase local stack
+        if: always()
+        continue-on-error: true
+        run: supabase stop --no-backup

@@ -12,7 +12,9 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
+    "test:rls": "vitest run tests/rls/rls.test.ts --reporter=verbose",
     "test:e2e": "playwright test",
+    "seed:test": "node --experimental-strip-types scripts/seed-test-users.ts",
     "format": "prettier --write ."
   },
   "dependencies": {

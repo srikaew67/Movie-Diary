@@ -1,9 +1,10 @@
 import { redirect } from "next/navigation";
-import { Download, FileSpreadsheet, FileJson, LogOut, User } from "lucide-react";
+import { Download, FileSpreadsheet, FileJson, LogOut, Palette, User } from "lucide-react";
 
 import { signOutAction } from "@/app/login/actions";
 import { ProfileSettingsForm } from "@/app/settings/profile-form";
 import { NavShell } from "@/components/nav-shell";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -55,6 +56,24 @@ export default async function SettingsPage() {
           initialDisplayName={initialDisplayName}
           initialAccentColor={profile?.accent_color ?? null}
         />
+
+        <Card>
+          <CardHeader>
+            <div className="space-y-1">
+              <CardTitle className="flex items-center gap-2 font-heading text-xl">
+                <Palette className="size-5 text-primary" aria-hidden="true" />
+                <span>Appearance</span>
+              </CardTitle>
+              <CardDescription>
+                Choose between warm cream paper, cozy cinema dark mode, or your
+                device&apos;s system setting.
+              </CardDescription>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <ThemeToggle />
+          </CardContent>
+        </Card>
 
         <Card>
           <CardHeader>

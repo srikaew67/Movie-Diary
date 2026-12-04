@@ -124,7 +124,11 @@ export function NavShell({ children }: NavShellProps) {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-8 md:px-6">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-8 outline-none md:px-6"
+      >
         {children}
       </main>
 
@@ -137,7 +141,7 @@ export function NavShell({ children }: NavShellProps) {
               TMDB.
             </p>
           </div>
-          <span className="font-heading text-xs text-muted-foreground/80">
+          <span className="font-heading text-xs text-muted-foreground">
             Private Cinema Journal
           </span>
         </div>

@@ -11,7 +11,11 @@ import {
 
 export default function LoginPage() {
   return (
-    <main className="flex flex-1 items-center justify-center px-4 py-12">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="flex flex-1 items-center justify-center px-4 py-12 outline-none"
+    >
       <div className="w-full max-w-sm">
         <Card className="border border-border/90 bg-card shadow-sm ring-0">
           <CardHeader className="space-y-3 border-b border-dashed border-border pb-5 text-center">

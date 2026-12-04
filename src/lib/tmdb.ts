@@ -41,6 +41,27 @@ export interface TmdbMovieResult {
 }
 
 /**
+ * Builds a full TMDB poster URL from a cached `poster_path`, or returns `null` when unavailable.
+ */
+export function getTmdbPosterUrl(
+  posterPath: string | null | undefined,
+  size: "w342" | "w500" = "w500",
+): string | null {
+  if (!posterPath) {
+    return null;
+  }
+  const trimmed = posterPath.trim();
+  if (!trimmed) {
+    return null;
+  }
+  if (/^https?:\/\//i.test(trimmed)) {
+    return trimmed;
+  }
+  const normalizedPath = trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
+  return `https://image.tmdb.org/t/p/${size}${normalizedPath}`;
+}
+
+/**
  * Error thrown when TMDB cannot be reached, returns a non-OK status (e.g. 429/5xx),
  * or `TMDB_API_KEY` is missing on the server.
  */

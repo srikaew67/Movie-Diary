@@ -1,0 +1,322 @@
+// @vitest-environment node
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mockCreateClient = vi.fn();
+const mockUpsertCachedMovie = vi.fn();
+const mockGetTmdbMovieDetails = vi.fn();
+const mockRevalidatePath = vi.fn();
+const mockRedirect = vi.fn((url: string) => {
+  throw new Error(`NEXT_REDIRECT:${url}`);
+});
+
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: () => mockCreateClient(),
+}));
+
+vi.mock("@/lib/movies", () => ({
+  upsertCachedMovie: (...args: unknown[]) => mockUpsertCachedMovie(...args),
+}));
+
+vi.mock("@/lib/tmdb", () => ({
+  getTmdbMovieDetails: (...args: unknown[]) => mockGetTmdbMovieDetails(...args),
+}));
+
+vi.mock("next/cache", () => ({
+  revalidatePath: (path: string) => mockRevalidatePath(path),
+}));
+
+vi.mock("next/navigation", () => ({
+  redirect: (url: string) => mockRedirect(url),
+}));
+
+import {
+  createEntryAction,
+  deleteEntryAction,
+  updateEntryAction,
+  upsertMyRatingAction,
+} from "@/app/entries/actions";
+
+const USER_ID = "11111111-1111-4111-8111-111111111111";
+const ENTRY_ID = "33333333-3333-4333-8333-333333333333";
+const MOVIE_ID = "44444444-4444-4444-8444-444444444444";
+const WATCHLIST_ID = "77777777-7777-4777-8777-777777777777";
+
+describe("entry server actions", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    delete process.env.TMDB_API_KEY;
+  });
+
+  it("createEntryAction rejects unauthenticated requests", async () => {
+    mockCreateClient.mockResolvedValue({
+      auth: {
+        getUser: vi.fn().mockResolvedValue({
+          data: { user: null },
+          error: null,
+        }),
+      },
+    });
+
+    const result = await createEntryAction({
+      movie_id: MOVIE_ID,
+      watched_on: "2026-12-04",
+    });
+
+    expect(result.error).toMatch(/signed in/i);
+    expect(mockRedirect).not.toHaveBeenCalled();
+  });
+
+  it("createEntryAction rejects invalid watched_on date or rating note without score", async () => {
+    mockCreateClient.mockResolvedValue({
+      auth: {
+        getUser: vi.fn().mockResolvedValue({
+          data: { user: { id: USER_ID } },
+          error: null,
+        }),
+      },
+    });
+
+    const badDate = await createEntryAction({
+      movie_id: MOVIE_ID,
+      watched_on: "2026-02-30",
+    });
+    expect(badDate.error).toBeTruthy();
+
+    const noteWithoutScore = await createEntryAction({
+      movie_id: MOVIE_ID,
+      watched_on: "2026-12-04",
+      score: null,
+      rating_note: "Great movie",
+    });
+    expect(noteWithoutScore.error).toMatch(/score/i);
+  });
+
+  it("createEntryAction caches TMDB movie, inserts entry + rating, and redirects", async () => {
+    mockUpsertCachedMovie.mockResolvedValue(MOVIE_ID);
+
+    const entrySingle = vi.fn().mockResolvedValue({
+      data: { id: ENTRY_ID },
+      error: null,
+    });
+    const entrySelect = vi.fn(() => ({ single: entrySingle }));
+    const entryInsert = vi.fn(() => ({ select: entrySelect }));
+    const ratingInsert = vi.fn().mockResolvedValue({ error: null });
+
+    const from = vi.fn((table: string) => {
+      if (table === "entries") return { insert: entryInsert };
+      if (table === "ratings") return { insert: ratingInsert };
+      throw new Error(`Unexpected table: ${table}`);
+    });
+
+    mockCreateClient.mockResolvedValue({
+      auth: {
+        getUser: vi.fn().mockResolvedValue({
+          data: { user: { id: USER_ID } },
+          error: null,
+        }),
+      },
+      from,
+    });
+
+    await expect(
+      createEntryAction({
+        tmdbMovie: {
+          tmdbId: 550,
+          title: "Fight Club",
+          originalTitle: "Fight Club",
+          year: 1999,
+          genres: ["Drama"],
+          runtimeMin: 139,
+          overview: "Insomniac.",
+          posterPath: "/poster.jpg",
+        },
+        watched_on: "2026-12-04",
+        watched_where: "  Living room  ",
+        occasion: "Friday night",
+        shared_note: "Great popcorn",
+        blind_rating: true,
+        score: 8.5,
+        rating_note: "  Loved the soundtrack ",
+      }),
+    ).rejects.toThrow(`NEXT_REDIRECT:/entries/${ENTRY_ID}`);
+
+    expect(mockUpsertCachedMovie).toHaveBeenCalledTimes(1);
+    expect(entryInsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        movie_id: MOVIE_ID,
+        watched_on: "2026-12-04",
+        watched_where: "Living room",
+        occasion: "Friday night",
+        shared_note: "Great popcorn",
+        blind_rating: true,
+        created_by: USER_ID,
+        updated_at: expect.any(String),
+      }),
+    );
+    expect(ratingInsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entry_id: ENTRY_ID,
+        user_id: USER_ID,
+        score: 8.5,
+        note: "Loved the soundtrack",
+        updated_at: expect.any(String),
+      }),
+    );
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/");
+    expect(mockRevalidatePath).toHaveBeenCalledWith(`/entries/${ENTRY_ID}`);
+  });
+
+  it("createEntryAction links watchlist item when movie_id and watchlist_id are provided", async () => {
+    const entrySingle = vi.fn().mockResolvedValue({
+      data: { id: ENTRY_ID },
+      error: null,
+    });
+    const entrySelect = vi.fn(() => ({ single: entrySingle }));
+    const entryInsert = vi.fn(() => ({ select: entrySelect }));
+
+    const watchlistEq = vi.fn().mockResolvedValue({ error: null });
+    const watchlistUpdate = vi.fn(() => ({ eq: watchlistEq }));
+
+    const from = vi.fn((table: string) => {
+      if (table === "entries") return { insert: entryInsert };
+      if (table === "watchlist") return { update: watchlistUpdate };
+      throw new Error(`Unexpected table: ${table}`);
+    });
+
+    mockCreateClient.mockResolvedValue({
+      auth: {
+        getUser: vi.fn().mockResolvedValue({
+          data: { user: { id: USER_ID } },
+          error: null,
+        }),
+      },
+      from,
+    });
+
+    await expect(
+      createEntryAction({
+        movie_id: MOVIE_ID,
+        watchlist_id: WATCHLIST_ID,
+        watched_on: "2026-12-04",
+      }),
+    ).rejects.toThrow(`NEXT_REDIRECT:/entries/${ENTRY_ID}`);
+
+    expect(watchlistUpdate).toHaveBeenCalledWith({
+      watched_entry_id: ENTRY_ID,
+    });
+    expect(watchlistEq).toHaveBeenCalledWith("id", WATCHLIST_ID);
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/watchlist");
+  });
+
+  it("updateEntryAction updates metadata with explicit updated_at and redirects", async () => {
+    const maybeSingle = vi.fn().mockResolvedValue({
+      data: { id: ENTRY_ID },
+      error: null,
+    });
+    const select = vi.fn(() => ({ maybeSingle }));
+    const eq = vi.fn(() => ({ select }));
+    const update = vi.fn(() => ({ eq }));
+    const from = vi.fn(() => ({ update }));
+
+    mockCreateClient.mockResolvedValue({
+      auth: {
+        getUser: vi.fn().mockResolvedValue({
+          data: { user: { id: USER_ID } },
+          error: null,
+        }),
+      },
+      from,
+    });
+
+    await expect(
+      updateEntryAction({
+        entryId: ENTRY_ID,
+        watched_on: "2026-12-05",
+        watched_where: "Cinema",
+        occasion: "Anniversary",
+        shared_note: "Memorable",
+        blind_rating: false,
+      }),
+    ).rejects.toThrow(`NEXT_REDIRECT:/entries/${ENTRY_ID}`);
+
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        watched_on: "2026-12-05",
+        watched_where: "Cinema",
+        occasion: "Anniversary",
+        shared_note: "Memorable",
+        blind_rating: false,
+        updated_at: expect.any(String),
+      }),
+    );
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/");
+    expect(mockRevalidatePath).toHaveBeenCalledWith(`/entries/${ENTRY_ID}`);
+  });
+
+  it("deleteEntryAction deletes entry, revalidates, and redirects to /", async () => {
+    const eq = vi.fn().mockResolvedValue({ error: null });
+    const del = vi.fn(() => ({ eq }));
+    const from = vi.fn(() => ({ delete: del }));
+
+    mockCreateClient.mockResolvedValue({
+      auth: {
+        getUser: vi.fn().mockResolvedValue({
+          data: { user: { id: USER_ID } },
+          error: null,
+        }),
+      },
+      from,
+    });
+
+    await expect(deleteEntryAction(ENTRY_ID)).rejects.toThrow("NEXT_REDIRECT:/");
+
+    expect(from).toHaveBeenCalledWith("entries");
+    expect(eq).toHaveBeenCalledWith("id", ENTRY_ID);
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/");
+    expect(mockRevalidatePath).toHaveBeenCalledWith(`/entries/${ENTRY_ID}`);
+  });
+
+  it("upsertMyRatingAction validates score and upserts only for user.id", async () => {
+    const invalid = await upsertMyRatingAction({
+      entryId: ENTRY_ID,
+      score: 7.3,
+      note: "bad step",
+    });
+    expect(invalid.error).toMatch(/0\.5/);
+    expect(mockCreateClient).not.toHaveBeenCalled();
+
+    const upsert = vi.fn().mockResolvedValue({ error: null });
+    const from = vi.fn(() => ({ upsert }));
+
+    mockCreateClient.mockResolvedValue({
+      auth: {
+        getUser: vi.fn().mockResolvedValue({
+          data: { user: { id: USER_ID } },
+          error: null,
+        }),
+      },
+      from,
+    });
+
+    const result = await upsertMyRatingAction({
+      entryId: ENTRY_ID,
+      score: 9.0,
+      note: "  Still holds up! ",
+    });
+
+    expect(result).toEqual({ error: null, entryId: ENTRY_ID });
+    expect(upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entry_id: ENTRY_ID,
+        user_id: USER_ID,
+        score: 9.0,
+        note: "Still holds up!",
+        updated_at: expect.any(String),
+      }),
+      { onConflict: "entry_id,user_id" },
+    );
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/");
+    expect(mockRevalidatePath).toHaveBeenCalledWith(`/entries/${ENTRY_ID}`);
+  });
+});

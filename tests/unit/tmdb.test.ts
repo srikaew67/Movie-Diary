@@ -319,6 +319,37 @@ describe("TMDB search, caching, and API route", () => {
   });
 
   describe("GET /api/tmdb/search", () => {
+    function createAuthSupabaseMock({
+      allowlisted = true,
+      allowlistError = null,
+    }: {
+      allowlisted?: boolean;
+      allowlistError?: { message: string } | null;
+    } = {}) {
+      const maybeSingle = vi.fn().mockResolvedValue({
+        data: allowlisted ? { email: "owner@moviediary.test" } : null,
+        error: allowlistError,
+      });
+      const limit = vi.fn(() => ({ maybeSingle }));
+      const select = vi.fn(() => ({ limit }));
+      const from = vi.fn((table: string) => {
+        if (table === "allowed_users") {
+          return { select };
+        }
+        throw new Error(`Unexpected table: ${table}`);
+      });
+
+      return {
+        auth: {
+          getUser: vi.fn().mockResolvedValue({
+            data: { user: { id: "user-1" } },
+            error: null,
+          }),
+        },
+        from,
+      };
+    }
+
     it("returns 401 when request is unauthenticated", async () => {
       mockCreateClient.mockResolvedValue({
         auth: {
@@ -337,15 +368,43 @@ describe("TMDB search, caching, and API route", () => {
       expect(mockFetch).not.toHaveBeenCalled();
     });
 
-    it("returns 400 when q query param is missing", async () => {
-      mockCreateClient.mockResolvedValue({
-        auth: {
-          getUser: vi.fn().mockResolvedValue({
-            data: { user: { id: "user-1" } },
-            error: null,
-          }),
-        },
+    it("returns 403 when authenticated user is not allowlisted", async () => {
+      mockCreateClient.mockResolvedValue(
+        createAuthSupabaseMock({ allowlisted: false }),
+      );
+
+      const response = await GET(
+        new Request("http://localhost:3000/api/tmdb/search?q=Inception"),
+      );
+
+      expect(response.status).toBe(403);
+      await expect(response.json()).resolves.toEqual({
+        error: "Access restricted to allowlisted users.",
       });
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it("returns 403 when allowlist lookup fails", async () => {
+      mockCreateClient.mockResolvedValue(
+        createAuthSupabaseMock({
+          allowlisted: false,
+          allowlistError: { message: "RLS failure" },
+        }),
+      );
+
+      const response = await GET(
+        new Request("http://localhost:3000/api/tmdb/search?q=Inception"),
+      );
+
+      expect(response.status).toBe(403);
+      await expect(response.json()).resolves.toEqual({
+        error: "Access restricted to allowlisted users.",
+      });
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it("returns 400 when q query param is missing", async () => {
+      mockCreateClient.mockResolvedValue(createAuthSupabaseMock());
 
       const response = await GET(
         new Request("http://localhost:3000/api/tmdb/search"),
@@ -356,14 +415,7 @@ describe("TMDB search, caching, and API route", () => {
     });
 
     it("returns 200 with empty results when q is blank", async () => {
-      mockCreateClient.mockResolvedValue({
-        auth: {
-          getUser: vi.fn().mockResolvedValue({
-            data: { user: { id: "user-1" } },
-            error: null,
-          }),
-        },
-      });
+      mockCreateClient.mockResolvedValue(createAuthSupabaseMock());
 
       const response = await GET(
         new Request("http://localhost:3000/api/tmdb/search?q=%20%20"),
@@ -375,14 +427,7 @@ describe("TMDB search, caching, and API route", () => {
     });
 
     it("returns 200 with normalized TMDB results for authenticated users", async () => {
-      mockCreateClient.mockResolvedValue({
-        auth: {
-          getUser: vi.fn().mockResolvedValue({
-            data: { user: { id: "user-1" } },
-            error: null,
-          }),
-        },
-      });
+      mockCreateClient.mockResolvedValue(createAuthSupabaseMock());
 
       mockFetch.mockResolvedValueOnce(
         new Response(
@@ -425,14 +470,7 @@ describe("TMDB search, caching, and API route", () => {
     });
 
     it("returns 503 with fallbackToManual: true when TMDB is unavailable", async () => {
-      mockCreateClient.mockResolvedValue({
-        auth: {
-          getUser: vi.fn().mockResolvedValue({
-            data: { user: { id: "user-1" } },
-            error: null,
-          }),
-        },
-      });
+      mockCreateClient.mockResolvedValue(createAuthSupabaseMock());
 
       mockFetch.mockResolvedValueOnce(
         new Response("Too Many Requests", { status: 429 }),

@@ -86,6 +86,24 @@ function normalizeOptionalText(value?: string | null): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
+function revalidateEntryPaths(entryId: string): void {
+  revalidatePath("/");
+  revalidatePath(`/entries/${entryId}`);
+  revalidatePath("/stats");
+  revalidatePath("/recap", "layout");
+}
+
+async function rollbackCreatedEntry(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  entryId: string,
+): Promise<void> {
+  try {
+    await supabase.from("entries").delete().eq("id", entryId);
+  } catch {
+    // Best-effort cleanup so retrying entry creation stays idempotent.
+  }
+}
+
 async function resolveMovieIdForEntry(
   input: CreateEntryActionInput,
   parsedMovieId: string | undefined,
@@ -254,9 +272,9 @@ export async function createEntryAction(
     });
 
     if (ratingError) {
+      await rollbackCreatedEntry(supabase, insertedEntry.id);
       return {
-        error: `Entry saved, but failed to save your rating: ${ratingError.message}`,
-        entryId: insertedEntry.id,
+        error: `Failed to save your rating: ${ratingError.message}`,
       };
     }
   }
@@ -273,11 +291,9 @@ export async function createEntryAction(
       .insert(photoRows);
 
     if (photoError) {
-      revalidatePath("/");
-      revalidatePath(`/entries/${insertedEntry.id}`);
+      await rollbackCreatedEntry(supabase, insertedEntry.id);
       return {
-        error: `Entry saved, but failed to attach photos: ${photoError.message}`,
-        entryId: insertedEntry.id,
+        error: `Failed to attach photos: ${photoError.message}`,
       };
     }
   }
@@ -289,8 +305,7 @@ export async function createEntryAction(
       .eq("id", parsedEntry.data.watchlist_id);
 
     if (watchlistError) {
-      revalidatePath("/");
-      revalidatePath(`/entries/${insertedEntry.id}`);
+      revalidateEntryPaths(insertedEntry.id);
       return {
         error: `Entry saved, but failed to link the watchlist item: ${watchlistError.message}`,
         entryId: insertedEntry.id,
@@ -300,8 +315,7 @@ export async function createEntryAction(
     revalidatePath("/watchlist");
   }
 
-  revalidatePath("/");
-  revalidatePath(`/entries/${insertedEntry.id}`);
+  revalidateEntryPaths(insertedEntry.id);
   redirect(`/entries/${insertedEntry.id}`);
 }
 
@@ -426,8 +440,7 @@ export async function updateEntryAction(
     }
   }
 
-  revalidatePath("/");
-  revalidatePath(`/entries/${parsedId.data}`);
+  revalidateEntryPaths(parsedId.data);
   revalidatePath(`/entries/${parsedId.data}/edit`);
   redirect(`/entries/${parsedId.data}`);
 }
@@ -482,8 +495,7 @@ export async function deleteEntryAction(
 
   await removeDiaryMediaObjects(storagePathsToRemove, supabase);
 
-  revalidatePath("/");
-  revalidatePath(`/entries/${parsedId.data}`);
+  revalidateEntryPaths(parsedId.data);
   redirect("/");
 }
 

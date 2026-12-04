@@ -23,7 +23,7 @@ vi.mock("@/lib/tmdb", () => ({
 }));
 
 vi.mock("next/cache", () => ({
-  revalidatePath: (path: string) => mockRevalidatePath(path),
+  revalidatePath: (...args: unknown[]) => mockRevalidatePath(...args),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -165,6 +165,8 @@ describe("entry server actions", () => {
     );
     expect(mockRevalidatePath).toHaveBeenCalledWith("/");
     expect(mockRevalidatePath).toHaveBeenCalledWith(`/entries/${ENTRY_ID}`);
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/stats");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/recap", "layout");
   });
 
   it("createEntryAction links watchlist item when movie_id and watchlist_id are provided", async () => {
@@ -250,6 +252,113 @@ describe("entry server actions", () => {
     });
     expect(mockRevalidatePath).toHaveBeenCalledWith("/");
     expect(mockRevalidatePath).toHaveBeenCalledWith(`/entries/${ENTRY_ID}`);
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/stats");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/recap", "layout");
+    expect(mockRedirect).not.toHaveBeenCalled();
+  });
+
+  it("createEntryAction rolls back inserted entry when rating insert fails and preserves storage objects", async () => {
+    const entrySingle = vi.fn().mockResolvedValue({
+      data: { id: ENTRY_ID },
+      error: null,
+    });
+    const entrySelect = vi.fn(() => ({ single: entrySingle }));
+    const entryInsert = vi.fn(() => ({ select: entrySelect }));
+    const entryDeleteEq = vi.fn().mockResolvedValue({ error: null });
+    const entryDelete = vi.fn(() => ({ eq: entryDeleteEq }));
+    const ratingInsert = vi.fn().mockResolvedValue({
+      error: { message: "rating insert failed" },
+    });
+    const photoInsert = vi.fn();
+    const storageRemove = vi.fn();
+
+    const from = vi.fn((table: string) => {
+      if (table === "entries") return { insert: entryInsert, delete: entryDelete };
+      if (table === "ratings") return { insert: ratingInsert };
+      if (table === "entry_photos") return { insert: photoInsert };
+      throw new Error(`Unexpected table: ${table}`);
+    });
+
+    mockCreateClient.mockResolvedValue({
+      auth: {
+        getUser: vi.fn().mockResolvedValue({
+          data: { user: { id: USER_ID } },
+          error: null,
+        }),
+      },
+      from,
+      storage: {
+        from: vi.fn(() => ({ remove: storageRemove })),
+      },
+    });
+
+    const result = await createEntryAction({
+      movie_id: MOVIE_ID,
+      watched_on: "2026-12-04",
+      score: 8.5,
+      photos: [{ storage_path: `${USER_ID}/entries/preuploaded.jpg` }],
+    });
+
+    expect(result).toEqual({
+      error: expect.stringMatching(/rating insert failed/i),
+    });
+    expect(result.entryId).toBeUndefined();
+    expect(entryDeleteEq).toHaveBeenCalledWith("id", ENTRY_ID);
+    expect(photoInsert).not.toHaveBeenCalled();
+    expect(storageRemove).not.toHaveBeenCalled();
+    expect(mockRevalidatePath).not.toHaveBeenCalled();
+    expect(mockRedirect).not.toHaveBeenCalled();
+  });
+
+  it("createEntryAction rolls back inserted entry when entry_photos insert fails and preserves storage objects", async () => {
+    const entrySingle = vi.fn().mockResolvedValue({
+      data: { id: ENTRY_ID },
+      error: null,
+    });
+    const entrySelect = vi.fn(() => ({ single: entrySingle }));
+    const entryInsert = vi.fn(() => ({ select: entrySelect }));
+    const entryDeleteEq = vi.fn().mockResolvedValue({ error: null });
+    const entryDelete = vi.fn(() => ({ eq: entryDeleteEq }));
+    const ratingInsert = vi.fn().mockResolvedValue({ error: null });
+    const photoInsert = vi.fn().mockResolvedValue({
+      error: { message: "photo insert failed" },
+    });
+    const storageRemove = vi.fn();
+
+    const from = vi.fn((table: string) => {
+      if (table === "entries") return { insert: entryInsert, delete: entryDelete };
+      if (table === "ratings") return { insert: ratingInsert };
+      if (table === "entry_photos") return { insert: photoInsert };
+      throw new Error(`Unexpected table: ${table}`);
+    });
+
+    mockCreateClient.mockResolvedValue({
+      auth: {
+        getUser: vi.fn().mockResolvedValue({
+          data: { user: { id: USER_ID } },
+          error: null,
+        }),
+      },
+      from,
+      storage: {
+        from: vi.fn(() => ({ remove: storageRemove })),
+      },
+    });
+
+    const result = await createEntryAction({
+      movie_id: MOVIE_ID,
+      watched_on: "2026-12-04",
+      score: 8.5,
+      photos: [{ storage_path: `${USER_ID}/entries/preuploaded.jpg` }],
+    });
+
+    expect(result).toEqual({
+      error: expect.stringMatching(/photo insert failed/i),
+    });
+    expect(result.entryId).toBeUndefined();
+    expect(entryDeleteEq).toHaveBeenCalledWith("id", ENTRY_ID);
+    expect(storageRemove).not.toHaveBeenCalled();
+    expect(mockRevalidatePath).not.toHaveBeenCalled();
     expect(mockRedirect).not.toHaveBeenCalled();
   });
 
@@ -296,6 +405,8 @@ describe("entry server actions", () => {
     );
     expect(mockRevalidatePath).toHaveBeenCalledWith("/");
     expect(mockRevalidatePath).toHaveBeenCalledWith(`/entries/${ENTRY_ID}`);
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/stats");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/recap", "layout");
   });
 
   it("deleteEntryAction deletes entry, revalidates, and redirects to /", async () => {
@@ -319,6 +430,8 @@ describe("entry server actions", () => {
     expect(eq).toHaveBeenCalledWith("id", ENTRY_ID);
     expect(mockRevalidatePath).toHaveBeenCalledWith("/");
     expect(mockRevalidatePath).toHaveBeenCalledWith(`/entries/${ENTRY_ID}`);
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/stats");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/recap", "layout");
   });
 
   it("upsertMyRatingAction validates score and upserts only for user.id", async () => {

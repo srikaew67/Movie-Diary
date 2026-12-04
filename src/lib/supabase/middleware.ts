@@ -49,5 +49,11 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  return { supabase, response, user };
+  return {
+    supabase,
+    get response() {
+      return response;
+    },
+    user,
+  };
 }

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { isUserAllowlisted } from "@/lib/supabase/allowlist";
 import { updateSession } from "@/lib/supabase/middleware";
 
 const STATIC_ASSET_REGEX = /\.(?:svg|png|jpg|jpeg|gif|webp|ico)$/i;
@@ -42,18 +43,33 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     return NextResponse.next({ request });
   }
 
-  const { response, user } = await updateSession(request);
+  const session = await updateSession(request);
+  const { supabase, user } = session;
   const isLoginRoute = pathname === "/login" || pathname.startsWith("/login/");
 
   if (!user && !isLoginRoute) {
-    return redirectWithCookies(new URL("/login", request.url), response);
+    return redirectWithCookies(new URL("/login", request.url), session.response);
   }
 
-  if (user && isLoginRoute) {
-    return redirectWithCookies(new URL("/", request.url), response);
+  if (user) {
+    const allowlisted = await isUserAllowlisted(supabase);
+    if (!allowlisted) {
+      await supabase.auth.signOut();
+      if (!isLoginRoute) {
+        return redirectWithCookies(
+          new URL("/login", request.url),
+          session.response,
+        );
+      }
+      return session.response;
+    }
+
+    if (isLoginRoute) {
+      return redirectWithCookies(new URL("/", request.url), session.response);
+    }
   }
 
-  return response;
+  return session.response;
 }
 
 export const config = {

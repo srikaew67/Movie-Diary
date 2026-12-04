@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
+import { isUserAllowlisted } from "@/lib/supabase/allowlist";
 import { createClient } from "@/lib/supabase/server";
 import { TmdbUnavailableError, searchTmdbMovies } from "@/lib/tmdb";
 
@@ -22,6 +23,14 @@ export async function GET(request: Request) {
 
   if (authError || !user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const allowlisted = await isUserAllowlisted(supabase);
+  if (!allowlisted) {
+    return NextResponse.json(
+      { error: "Access restricted to allowlisted users." },
+      { status: 403 },
+    );
   }
 
   const { searchParams } = new URL(request.url);

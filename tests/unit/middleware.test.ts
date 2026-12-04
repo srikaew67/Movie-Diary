@@ -11,6 +11,34 @@ vi.mock("@/lib/supabase/middleware", () => ({
 
 import { middleware } from "@/middleware";
 
+function createSupabaseMock({
+  allowlisted = true,
+  allowlistError = null,
+  signOut = vi.fn().mockResolvedValue({ error: null }),
+}: {
+  allowlisted?: boolean;
+  allowlistError?: { message: string } | null;
+  signOut?: ReturnType<typeof vi.fn>;
+} = {}) {
+  const maybeSingle = vi.fn().mockResolvedValue({
+    data: allowlisted ? { email: "owner@moviediary.test" } : null,
+    error: allowlistError,
+  });
+  const limit = vi.fn(() => ({ maybeSingle }));
+  const select = vi.fn(() => ({ limit }));
+  const from = vi.fn((table: string) => {
+    if (table === "allowed_users") {
+      return { select };
+    }
+    throw new Error(`Unexpected table: ${table}`);
+  });
+
+  return {
+    auth: { signOut },
+    from,
+  };
+}
+
 describe("auth route protection middleware", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -82,7 +110,7 @@ describe("auth route protection middleware", () => {
     const sessionResponse = NextResponse.next();
     sessionResponse.cookies.set("sb-refresh", "updated");
     mockUpdateSession.mockResolvedValue({
-      supabase: {},
+      supabase: createSupabaseMock({ allowlisted: true }),
       response: sessionResponse,
       user: { id: "user-1", email: "owner@moviediary.test" },
     });
@@ -98,7 +126,7 @@ describe("auth route protection middleware", () => {
   it("passes authenticated requests on / through with the session response", async () => {
     const sessionResponse = NextResponse.next();
     mockUpdateSession.mockResolvedValue({
-      supabase: {},
+      supabase: createSupabaseMock({ allowlisted: true }),
       response: sessionResponse,
       user: { id: "user-1", email: "owner@moviediary.test" },
     });
@@ -108,5 +136,63 @@ describe("auth route protection middleware", () => {
 
     expect(response).toBe(sessionResponse);
     expect(response.status).toBe(200);
+  });
+
+  it("signs out and redirects non-allowlisted authenticated user on / to /login with cookies forwarded", async () => {
+    const sessionResponse = NextResponse.next();
+    sessionResponse.cookies.set("sb-access-token", "");
+    const signOut = vi.fn().mockResolvedValue({ error: null });
+    mockUpdateSession.mockResolvedValue({
+      supabase: createSupabaseMock({ allowlisted: false, signOut }),
+      response: sessionResponse,
+      user: { id: "stranger-1", email: "stranger@moviediary.test" },
+    });
+
+    const request = new NextRequest("http://localhost:3000/");
+    const response = await middleware(request);
+
+    expect(signOut).toHaveBeenCalledTimes(1);
+    expect(response.status).toBe(307);
+    expect(new URL(response.headers.get("location")!).pathname).toBe("/login");
+    expect(response.cookies.get("sb-access-token")?.value).toBe("");
+  });
+
+  it("signs out non-allowlisted authenticated user on /login without redirecting to /", async () => {
+    const sessionResponse = NextResponse.next();
+    const signOut = vi.fn().mockResolvedValue({ error: null });
+    mockUpdateSession.mockResolvedValue({
+      supabase: createSupabaseMock({ allowlisted: false, signOut }),
+      response: sessionResponse,
+      user: { id: "stranger-1", email: "stranger@moviediary.test" },
+    });
+
+    const request = new NextRequest("http://localhost:3000/login");
+    const response = await middleware(request);
+
+    expect(signOut).toHaveBeenCalledTimes(1);
+    expect(response).toBe(sessionResponse);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("location")).toBeNull();
+  });
+
+  it("signs out and redirects to /login when allowlist lookup errors", async () => {
+    const sessionResponse = NextResponse.next();
+    const signOut = vi.fn().mockResolvedValue({ error: null });
+    mockUpdateSession.mockResolvedValue({
+      supabase: createSupabaseMock({
+        allowlisted: false,
+        allowlistError: { message: "rls error" },
+        signOut,
+      }),
+      response: sessionResponse,
+      user: { id: "user-1", email: "owner@moviediary.test" },
+    });
+
+    const request = new NextRequest("http://localhost:3000/stats");
+    const response = await middleware(request);
+
+    expect(signOut).toHaveBeenCalledTimes(1);
+    expect(response.status).toBe(307);
+    expect(new URL(response.headers.get("location")!).pathname).toBe("/login");
   });
 });

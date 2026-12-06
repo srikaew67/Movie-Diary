@@ -4,6 +4,7 @@ import { z } from "zod";
 import { RATING_MAX, RATING_MIN } from "@/lib/config";
 import { parseIsoDate } from "@/lib/date";
 import { getSignedMediaUrls } from "@/lib/storage";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { getTmdbPosterUrl } from "@/lib/tmdb";
 import type { Database, Movie } from "@/types/database";
@@ -14,6 +15,7 @@ export interface EntryProfile {
   id: string;
   display_name: string | null;
   avatar_url: string | null;
+  avatarSignedUrl?: string | null;
   accent_color: string | null;
 }
 
@@ -92,6 +94,10 @@ export interface DiaryEntry {
   scoreDifference: number | null;
   photos?: DiaryEntryPhoto[];
   posterSignedUrl?: string | null;
+  ownerUserId?: string | null;
+  partnerUserId?: string | null;
+  ownerProfile?: EntryProfile | null;
+  partnerProfile?: EntryProfile | null;
 }
 
 export type HigherByFilter = "me" | "partner" | "tie";
@@ -143,6 +149,8 @@ const ENTRY_SELECT = `
     overview,
     poster_path,
     poster_storage_path,
+    imdb_id,
+    tmdb_rating,
     created_at
   ),
   ratings (
@@ -293,12 +301,37 @@ async function attachSignedMediaUrls(
         pathsToSign.push(photo.storage_path);
       }
     }
+    for (const rating of entry.ratings) {
+      if (rating.profile?.avatar_url) {
+        pathsToSign.push(rating.profile.avatar_url);
+      }
+    }
   }
 
   const signedUrls = await getSignedMediaUrls(pathsToSign, client);
 
+  const attachProfileAvatar = (
+    rating: DiaryRatingView | null,
+  ): DiaryRatingView | null => {
+    if (!rating || !rating.profile) {
+      return rating;
+    }
+    return {
+      ...rating,
+      profile: {
+        ...rating.profile,
+        avatarSignedUrl: rating.profile.avatar_url
+          ? (signedUrls[rating.profile.avatar_url] ?? null)
+          : null,
+      },
+    };
+  };
+
   return entries.map((entry) => ({
     ...entry,
+    myRating: attachProfileAvatar(entry.myRating),
+    partnerRating: attachProfileAvatar(entry.partnerRating),
+    ratings: entry.ratings.map((rating) => attachProfileAvatar(rating) ?? rating),
     posterSignedUrl:
       !entry.movie.poster_path && entry.movie.poster_storage_path
         ? (signedUrls[entry.movie.poster_storage_path] ?? null)
@@ -534,6 +567,52 @@ function matchesTimelineFilters(
   return true;
 }
 
+async function resolveRoleUserIds(): Promise<{
+  ownerUserId: string | null;
+  partnerUserId: string | null;
+}> {
+  try {
+    const admin = createAdminClient();
+    if (!admin) {
+      return { ownerUserId: null, partnerUserId: null };
+    }
+
+    const [{ data: allowedRows }, { data: usersData }] = await Promise.all([
+      admin.from("allowed_users").select("email, role"),
+      admin.auth.admin.listUsers({ page: 1, perPage: 200 }),
+    ]);
+
+    if (!allowedRows || !usersData?.users) {
+      return { ownerUserId: null, partnerUserId: null };
+    }
+
+    const emailToId = new Map<string, string>();
+    for (const user of usersData.users) {
+      if (user.email) {
+        emailToId.set(user.email.trim().toLowerCase(), user.id);
+      }
+    }
+
+    const ownerEmail = allowedRows
+      .find((row) => row.role === "owner")
+      ?.email.trim()
+      .toLowerCase();
+    const partnerEmail = allowedRows
+      .find((row) => row.role === "partner")
+      ?.email.trim()
+      .toLowerCase();
+
+    return {
+      ownerUserId: ownerEmail ? (emailToId.get(ownerEmail) ?? null) : null,
+      partnerUserId: partnerEmail
+        ? (emailToId.get(partnerEmail) ?? null)
+        : null,
+    };
+  } catch {
+    return { ownerUserId: null, partnerUserId: null };
+  }
+}
+
 /**
  * Fetches paginated, filtered diary entries joined with movies, ratings, and profiles,
  * ordered by `watched_on desc, created_at desc` with blind-rating protection applied
@@ -568,22 +647,47 @@ export async function getTimelineEntries(
     };
   }
 
-  const { data, error } = await supabase
-    .from("entries")
-    .select(ENTRY_SELECT)
-    .order("watched_on", { ascending: false })
-    .order("created_at", { ascending: false });
+  const [{ data, error }, roleIds, profiles] = await Promise.all([
+    supabase
+      .from("entries")
+      .select(ENTRY_SELECT)
+      .order("watched_on", { ascending: false })
+      .order("created_at", { ascending: false }),
+    resolveRoleUserIds(),
+    getDiaryProfiles(supabase),
+  ]);
 
   if (error) {
     throw new Error(`Failed to load timeline entries: ${error.message}`);
   }
 
+  const resolvedOwnerProfile =
+    (roleIds.ownerUserId
+      ? profiles.find((profile) => profile.id === roleIds.ownerUserId)
+      : undefined) ??
+    profiles.find((profile) => profile.id === user.id) ??
+    profiles[0] ??
+    null;
+
+  const resolvedPartnerProfile =
+    (roleIds.partnerUserId
+      ? profiles.find((profile) => profile.id === roleIds.partnerUserId)
+      : undefined) ??
+    profiles.find(
+      (profile) => profile.id !== (resolvedOwnerProfile?.id ?? user.id),
+    ) ??
+    null;
+
   const rows = (data ?? []) as unknown as RawEntryRecord[];
   // Critical privacy invariant: always redact blind partner ratings BEFORE
   // evaluating minScore, maxScore, or higherBy filters.
-  const redactedEntries = rows.map((row) =>
-    redactBlindPartnerRating(row, user.id),
-  );
+  const redactedEntries = rows.map((row) => ({
+    ...redactBlindPartnerRating(row, user.id),
+    ownerUserId: roleIds.ownerUserId,
+    partnerUserId: roleIds.partnerUserId,
+    ownerProfile: resolvedOwnerProfile,
+    partnerProfile: resolvedPartnerProfile,
+  }));
   const { availableYears, availableGenres } =
     extractTimelineFacets(redactedEntries);
   const filteredEntries = redactedEntries.filter((entry) =>
@@ -617,15 +721,34 @@ export async function getTimelineEntries(
 export async function getDiaryProfiles(
   client?: SupabaseClient<Database>,
 ): Promise<EntryProfile[]> {
-  const supabase = client ?? (await createClient());
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("id, display_name, avatar_url, accent_color")
-    .order("created_at", { ascending: true });
+  try {
+    const supabase = client ?? (await createClient());
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("id, display_name, avatar_url, accent_color")
+      .order("created_at", { ascending: true });
 
-  if (error) {
+    if (error) {
+      return [];
+    }
+
+    const profiles = (data ?? []) as EntryProfile[];
+    const avatarPaths = profiles
+      .map((profile) => profile.avatar_url)
+      .filter((path): path is string => Boolean(path));
+
+    if (avatarPaths.length === 0) {
+      return profiles;
+    }
+
+    const signedAvatars = await getSignedMediaUrls(avatarPaths, supabase);
+    return profiles.map((profile) => ({
+      ...profile,
+      avatarSignedUrl: profile.avatar_url
+        ? (signedAvatars[profile.avatar_url] ?? null)
+        : null,
+    }));
+  } catch {
     return [];
   }
-
-  return (data ?? []) as EntryProfile[];
 }

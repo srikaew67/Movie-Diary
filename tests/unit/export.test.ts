@@ -501,4 +501,71 @@ describe("updateProfileAction", () => {
     expect(mockRevalidatePath).toHaveBeenCalledWith("/stats");
     expect(mockRevalidatePath).toHaveBeenCalledWith("/watchlist");
   });
+
+  it("rejects unsafe avatar_url paths before touching the database", async () => {
+    const from = vi.fn();
+    mockCreateClient.mockResolvedValue({
+      auth: {
+        getUser: vi.fn().mockResolvedValue({
+          data: { user: { id: OWNER_ID } },
+          error: null,
+        }),
+      },
+      from,
+    });
+
+    const externalUrl = await updateProfileAction({
+      display_name: "Alex",
+      accent_color: "#A84B2F",
+      avatar_url: "https://evil.example.com/avatar.png",
+    });
+    expect(externalUrl.error).toMatch(/invalid avatar/i);
+
+    const traversal = await updateProfileAction({
+      display_name: "Alex",
+      accent_color: "#A84B2F",
+      avatar_url: "../secret/avatar.png",
+    });
+    expect(traversal.error).toMatch(/invalid avatar/i);
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it("saves valid avatar_url and removes the replaced avatar from diary-media", async () => {
+    const oldPath = `${OWNER_ID}/avatars/old.png`;
+    const newPath = `${OWNER_ID}/avatars/new.webp`;
+    const maybeSingle = vi.fn().mockResolvedValue({
+      data: { avatar_url: oldPath },
+      error: null,
+    });
+    const selectEq = vi.fn(() => ({ maybeSingle }));
+    const select = vi.fn(() => ({ eq: selectEq }));
+    const updateEq = vi.fn().mockResolvedValue({ error: null });
+    const update = vi.fn(() => ({ eq: updateEq }));
+    const remove = vi.fn().mockResolvedValue({ error: null });
+
+    mockCreateClient.mockResolvedValue({
+      auth: {
+        getUser: vi.fn().mockResolvedValue({
+          data: { user: { id: OWNER_ID } },
+          error: null,
+        }),
+      },
+      from: vi.fn(() => ({ select, update })),
+      storage: { from: vi.fn(() => ({ remove })) },
+    });
+
+    const result = await updateProfileAction({
+      display_name: "Alex",
+      accent_color: "#4A7C7C",
+      avatar_url: newPath,
+    });
+
+    expect(result).toEqual({ error: null, success: true });
+    expect(update).toHaveBeenCalledWith({
+      display_name: "Alex",
+      accent_color: "#4A7C7C",
+      avatar_url: newPath,
+    });
+    expect(remove).toHaveBeenCalledWith([oldPath]);
+  });
 });

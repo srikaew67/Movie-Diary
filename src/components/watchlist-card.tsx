@@ -7,6 +7,9 @@ import { useRouter } from "next/navigation";
 import { CheckCircle2, Clock, Film, Loader2, Trash2 } from "lucide-react";
 
 import { removeFromWatchlistAction } from "@/app/watchlist/actions";
+import { useI18n } from "@/components/i18n-provider";
+import { TmdbRatingBadge } from "@/components/imdb-badge";
+import { ProfileAvatar } from "@/components/profile-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getTmdbPosterUrl } from "@/lib/tmdb";
@@ -22,6 +25,7 @@ export interface WatchlistCardProps {
  * a one-tap link to mark the film as watched, and a remove action.
  */
 export function WatchlistCard({ item }: WatchlistCardProps) {
+  const { dict } = useI18n();
   const router = useRouter();
   const [error, setError] = React.useState<string | null>(null);
   const [isPending, startTransition] = React.useTransition();
@@ -90,24 +94,32 @@ export function WatchlistCard({ item }: WatchlistCardProps) {
                 ) : null}
               </div>
 
-              {item.movie.runtime_min ? (
-                <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                  <Clock className="size-3.5" aria-hidden="true" />
-                  <span>{item.movie.runtime_min} min</span>
-                </p>
-              ) : null}
+              <div className="flex flex-wrap items-center gap-2">
+                {item.movie.runtime_min ? (
+                  <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                    <Clock className="size-3.5" aria-hidden="true" />
+                    <span>
+                      {item.movie.runtime_min} {dict.entryDetail.min}
+                    </span>
+                  </p>
+                ) : null}
+                <TmdbRatingBadge rating={item.movie.tmdb_rating} size="xs" />
+              </div>
             </div>
 
             <span
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium text-foreground"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border py-1 pr-2.5 pl-1.5 text-xs font-medium text-foreground"
               style={{ borderColor: accentColor }}
             >
-              <span
-                aria-hidden="true"
-                className="size-2 rounded-full"
-                style={{ backgroundColor: accentColor }}
+              <ProfileAvatar
+                name={addedByName}
+                avatarUrl={item.addedByProfile?.avatarSignedUrl}
+                accentColor={accentColor}
+                size="xs"
               />
-              <span>Added by {addedByName}</span>
+              <span>
+                {dict.watchlist.addedBy} {addedByName}
+              </span>
             </span>
           </div>
 
@@ -119,6 +131,12 @@ export function WatchlistCard({ item }: WatchlistCardProps) {
                 </Badge>
               ))}
             </div>
+          ) : null}
+
+          {item.movie.overview ? (
+            <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+              {item.movie.overview}
+            </p>
           ) : null}
 
           {item.note ? (
@@ -140,7 +158,7 @@ export function WatchlistCard({ item }: WatchlistCardProps) {
               href={`/entries/new?movieId=${item.movie_id}&watchlistId=${item.id}`}
             >
               <CheckCircle2 className="size-4" aria-hidden="true" />
-              <span>Mark as watched</span>
+              <span>{dict.watchlist.markAsWatched}</span>
             </Link>
           </Button>
 
@@ -157,7 +175,7 @@ export function WatchlistCard({ item }: WatchlistCardProps) {
             ) : (
               <Trash2 className="size-3.5" aria-hidden="true" />
             )}
-            <span>Remove</span>
+            <span>{dict.watchlist.remove}</span>
           </Button>
         </div>
       </div>

@@ -15,30 +15,30 @@ beforeAll(() => {
 });
 
 describe("RatingInput", () => {
-  it("increments and decrements by 0.5 step and displays X.X / 10", async () => {
+  it("increments and decrements by 0.5 step and displays X.X / 5", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
 
-    render(<RatingInput value={8} onChange={onChange} />);
+    render(<RatingInput value={4} onChange={onChange} />);
 
-    expect(screen.getByText("8.0 / 10")).toBeInTheDocument();
+    expect(screen.getByText("4.0 / 5")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /increase|\+/i }));
-    expect(onChange).toHaveBeenCalledWith(8.5);
+    expect(onChange).toHaveBeenCalledWith(4.5);
 
     await user.click(screen.getByRole("button", { name: /decrease|-/i }));
-    expect(onChange).toHaveBeenCalledWith(7.5);
+    expect(onChange).toHaveBeenCalledWith(3.5);
   });
 
-  it("respects RATING_MIN (0) and RATING_MAX (10) bounds", () => {
+  it("respects RATING_MIN (0) and RATING_MAX (5) bounds", () => {
     const onChange = vi.fn();
     const { rerender } = render(<RatingInput value={0} onChange={onChange} />);
 
-    expect(screen.getByText("0.0 / 10")).toBeInTheDocument();
+    expect(screen.getByText("0.0 / 5")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /decrease|-/i })).toBeDisabled();
 
-    rerender(<RatingInput value={10} onChange={onChange} />);
-    expect(screen.getByText("10.0 / 10")).toBeInTheDocument();
+    rerender(<RatingInput value={5} onChange={onChange} />);
+    expect(screen.getByText("5.0 / 5")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /increase|\+/i })).toBeDisabled();
   });
 
@@ -46,13 +46,13 @@ describe("RatingInput", () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
 
-    render(<RatingInput value={7} onChange={onChange} />);
+    render(<RatingInput value={3} onChange={onChange} />);
 
     const input = screen.getByRole("spinbutton");
     await user.clear(input);
-    await user.type(input, "9.5");
+    await user.type(input, "4.5");
 
-    expect(onChange).toHaveBeenLastCalledWith(9.5);
+    expect(onChange).toHaveBeenLastCalledWith(4.5);
   });
 
   it("supports null value and optional clearing when allowClear is true", async () => {
@@ -63,13 +63,32 @@ describe("RatingInput", () => {
       <RatingInput value={null} onChange={onChange} allowClear />,
     );
 
-    expect(screen.getByText("— / 10")).toBeInTheDocument();
+    expect(screen.getByText("— / 5")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /increase|\+/i }));
     expect(onChange).toHaveBeenCalledWith(0.5);
 
-    rerender(<RatingInput value={8.5} onChange={onChange} allowClear />);
+    rerender(<RatingInput value={4.5} onChange={onChange} allowClear />);
     await user.click(screen.getByRole("button", { name: /clear/i }));
     expect(onChange).toHaveBeenCalledWith(null);
+  });
+
+  it("renders 5 stars starting at 0 and selects 0.5-star increments on click", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+
+    render(<RatingInput value={0} onChange={onChange} />);
+
+    expect(screen.getByTestId("star-rating-group")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /rate 0\.0/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /rate 0\.5/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /rate 5\.0/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /rate 5\.5/i })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /rate 4\.5/i }));
+    expect(onChange).toHaveBeenCalledWith(4.5);
+
+    await user.click(screen.getByRole("button", { name: /rate 0\.0/i }));
+    expect(onChange).toHaveBeenCalledWith(0);
   });
 });

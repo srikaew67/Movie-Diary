@@ -129,6 +129,12 @@ describe("PhotoUploader", () => {
 
     fireEvent.change(input, { target: { files: [photo] } });
 
+    const cropDialog = await screen.findByRole("dialog");
+    expect(cropDialog).toHaveTextContent(/crop & resize/i);
+    expect(upload).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: /upload original/i }));
+
     await waitFor(() => {
       expect(from).toHaveBeenCalledWith("diary-media");
       expect(upload).toHaveBeenCalledTimes(1);
@@ -185,6 +191,9 @@ describe("PhotoUploader", () => {
     const posterFile = makeFile("poster.webp", "image/webp", 2048);
     fireEvent.change(input, { target: { files: [posterFile] } });
 
+    await screen.findByRole("dialog");
+    fireEvent.click(screen.getByRole("button", { name: /upload original/i }));
+
     await waitFor(() => {
       expect(upload).toHaveBeenCalledTimes(1);
     });
@@ -192,5 +201,96 @@ describe("PhotoUploader", () => {
       /^user-abc\/posters\/[0-9a-f-]+\.webp$/,
     );
     expect(screen.queryByLabelText(/caption/i)).not.toBeInTheDocument();
+  });
+
+  it("exposes a direct interactive file input with mobile-compatible image/* accept", () => {
+    render(<StatefulUploader mode="entry" />);
+
+    const input = screen.getByLabelText(/upload photos/i) as HTMLInputElement;
+    expect(input.accept).toContain("image/*");
+    expect(input.className).not.toContain("sr-only");
+    expect(input.className).toContain("opacity-0");
+  });
+
+  it("resolves MIME type from filename when mobile picker provides empty file.type", async () => {
+    const upload = vi.fn().mockResolvedValue({ error: null });
+    const from = vi.fn(() => ({ upload, remove: vi.fn() }));
+
+    mockCreateClient.mockReturnValue({
+      auth: {
+        getUser: vi.fn().mockResolvedValue({
+          data: { user: { id: "user-abc" } },
+          error: null,
+        }),
+      },
+      storage: { from },
+    });
+
+    render(<StatefulUploader mode="entry" />);
+
+    const input = screen.getByLabelText(/upload photos/i) as HTMLInputElement;
+    const mobilePhoto = makeFile("IMG_001.JPG", "", 4096);
+
+    fireEvent.change(input, { target: { files: [mobilePhoto] } });
+
+    await screen.findByRole("dialog");
+    fireEvent.click(screen.getByRole("button", { name: /upload original/i }));
+
+    await waitFor(() => {
+      expect(upload).toHaveBeenCalledTimes(1);
+    });
+
+    const [uploadedPath, , uploadOpts] = upload.mock.calls[0]!;
+    expect(uploadedPath).toMatch(/^user-abc\/entries\/[0-9a-f-]+\.jpg$/);
+    expect(uploadOpts).toEqual({
+      contentType: "image/jpeg",
+      upsert: false,
+    });
+  });
+
+  it("keeps ImageCropDialog open on outside pointer events (Android picker dismissal) and uploads multiple files in sequence", async () => {
+    const upload = vi.fn().mockResolvedValue({ error: null });
+    const from = vi.fn(() => ({ upload, remove: vi.fn() }));
+    const onValueChange = vi.fn();
+
+    mockCreateClient.mockReturnValue({
+      auth: {
+        getUser: vi.fn().mockResolvedValue({
+          data: { user: { id: "user-abc" } },
+          error: null,
+        }),
+      },
+      storage: { from },
+    });
+
+    render(<StatefulUploader mode="entry" onValueChange={onValueChange} />);
+
+    const input = screen.getByLabelText(/upload photos/i) as HTMLInputElement;
+    const first = makeFile("first.jpg", "image/jpeg", 2048);
+    const second = makeFile("second.jpg", "image/jpeg", 2048);
+
+    fireEvent.change(input, { target: { files: [first, second] } });
+
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("first.jpg");
+
+    // Simulate stray outside pointerdown from Android OS picker closing
+    fireEvent.pointerDown(document.body);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /upload original/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("dialog")).toHaveTextContent("second.jpg");
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /upload original/i }));
+
+    await waitFor(() => {
+      expect(upload).toHaveBeenCalledTimes(2);
+    });
+
+    const lastItems = onValueChange.mock.calls.at(-1)?.[0] as UploadedPhotoItem[];
+    expect(lastItems).toHaveLength(2);
   });
 });

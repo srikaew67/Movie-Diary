@@ -1,10 +1,16 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
 import { Calendar, Film, Lock, MapPin, Sparkles } from "lucide-react";
 
+import { useI18n } from "@/components/i18n-provider";
+import { TmdbRatingBadge } from "@/components/imdb-badge";
+import { ProfileAvatar } from "@/components/profile-avatar";
+import { StarRatingDisplay } from "@/components/star-rating-display";
 import { Badge } from "@/components/ui/badge";
 import { formatWatchedDate } from "@/lib/date";
-import type { DiaryEntry, DiaryRatingView } from "@/lib/entries";
+import type { DiaryEntry, DiaryRatingView, EntryProfile } from "@/lib/entries";
 import { getTmdbPosterUrl } from "@/lib/tmdb";
 import { cn, resolveAccentColor } from "@/lib/utils";
 
@@ -14,19 +20,25 @@ export interface EntryCardProps {
 }
 
 interface RatingBadgeProps {
+  testId?: string;
   label: string;
   rating: DiaryRatingView | null;
+  fallbackProfile?: EntryProfile | null;
   fallbackColor: string;
   variantClassName: string;
   scoreClassName: string;
+  hiddenLabel: string;
 }
 
 function RatingBadge({
+  testId,
   label,
   rating,
+  fallbackProfile,
   fallbackColor,
   variantClassName,
   scoreClassName,
+  hiddenLabel,
 }: RatingBadgeProps) {
   const isHidden = Boolean(rating?.isHidden);
   const visibleScore =
@@ -36,44 +48,51 @@ function RatingBadge({
     rating.score !== undefined
       ? rating.score
       : null;
+  const resolvedProfile = rating?.profile ?? fallbackProfile;
   const dotColor = resolveAccentColor(
-    rating?.profile?.accent_color,
+    resolvedProfile?.accent_color,
     fallbackColor,
   );
 
   return (
     <div
+      data-testid={testId}
       className={cn(
         "flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-xs",
         variantClassName,
       )}
     >
       <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
-        <span
-          aria-hidden="true"
-          className="size-2 shrink-0 rounded-full"
-          style={{ backgroundColor: dotColor }}
+        <ProfileAvatar
+          name={label}
+          avatarUrl={resolvedProfile?.avatarSignedUrl}
+          accentColor={dotColor}
+          fallbackColor={fallbackColor}
+          size="xs"
         />
         <span className="truncate font-medium">{label}</span>
       </span>
 
-      {isHidden ? (
-        <span className="inline-flex shrink-0 items-center gap-1 font-medium text-muted-foreground">
-          <Lock className="size-3" aria-hidden="true" />
-          <span>Hidden</span>
-        </span>
-      ) : visibleScore !== null ? (
-        <span
-          className={cn(
-            "shrink-0 font-heading text-sm font-semibold tabular-nums",
-            scoreClassName,
-          )}
-        >
-          {visibleScore.toFixed(1)}
-        </span>
-      ) : (
-        <span className="shrink-0 font-medium text-muted-foreground">—</span>
-      )}
+      <span className="flex shrink-0 items-center gap-1.5">
+        <StarRatingDisplay score={visibleScore} size="xs" />
+        {isHidden ? (
+          <span className="inline-flex items-center gap-1 font-medium text-muted-foreground">
+            <Lock className="size-3" aria-hidden="true" />
+            <span>{hiddenLabel}</span>
+          </span>
+        ) : visibleScore !== null ? (
+          <span
+            className={cn(
+              "font-heading text-xs font-semibold tabular-nums",
+              scoreClassName,
+            )}
+          >
+            {visibleScore.toFixed(1)}
+          </span>
+        ) : (
+          <span className="font-medium text-muted-foreground">—</span>
+        )}
+      </span>
     </div>
   );
 }
@@ -148,19 +167,53 @@ function PosterMedia({
   );
 }
 
+function resolveOwnerPartnerRatings(entry: DiaryEntry): {
+  ownerRating: DiaryRatingView | null;
+  partnerRoleRating: DiaryRatingView | null;
+} {
+  if (entry.ownerUserId) {
+    const candidates = [
+      entry.myRating,
+      entry.partnerRating,
+      ...entry.ratings,
+    ].filter((r): r is DiaryRatingView => r !== null);
+
+    const ownerRating =
+      candidates.find((r) => r.user_id === entry.ownerUserId) ?? null;
+    const partnerRoleRating =
+      (entry.partnerUserId
+        ? candidates.find((r) => r.user_id === entry.partnerUserId)
+        : candidates.find((r) => r.user_id !== entry.ownerUserId)) ?? null;
+
+    return { ownerRating, partnerRoleRating };
+  }
+
+  return {
+    ownerRating: entry.myRating,
+    partnerRoleRating: entry.partnerRating,
+  };
+}
+
 /**
  * Diary timeline card displaying a watched film's poster, watch metadata,
- * and side-by-side owner/partner ratings (respecting blind-rating hiding).
+ * and 2-line owner/partner star ratings (respecting blind-rating hiding).
  */
 export function EntryCard({ entry, view = "grid" }: EntryCardProps) {
+  const { locale, dict } = useI18n();
   const isList = view === "list";
   const tmdbPosterUrl = getTmdbPosterUrl(entry.movie.poster_path, "w342");
   const posterUrl = tmdbPosterUrl ?? entry.posterSignedUrl ?? null;
   const isSignedPoster = !tmdbPosterUrl && Boolean(entry.posterSignedUrl);
-  const formattedDate = formatWatchedDate(entry.watched_on);
-  const myLabel = entry.myRating?.profile?.display_name?.trim() || "You";
+  const formattedDate = formatWatchedDate(entry.watched_on, locale);
+  const { ownerRating, partnerRoleRating } = resolveOwnerPartnerRatings(entry);
+  const ownerLabel =
+    ownerRating?.profile?.display_name?.trim() ||
+    entry.ownerProfile?.display_name?.trim() ||
+    dict.entryCard.member1;
   const partnerLabel =
-    entry.partnerRating?.profile?.display_name?.trim() || "Partner";
+    partnerRoleRating?.profile?.display_name?.trim() ||
+    entry.partnerProfile?.display_name?.trim() ||
+    dict.entryCard.member2;
 
   return (
     <Link
@@ -198,10 +251,13 @@ export function EntryCard({ entry, view = "grid" }: EntryCardProps) {
             ) : null}
           </div>
 
-          <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Calendar className="size-3.5 shrink-0" aria-hidden="true" />
-            <span>{formattedDate}</span>
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Calendar className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>{formattedDate}</span>
+            </p>
+            <TmdbRatingBadge rating={entry.movie.tmdb_rating} size="xs" />
+          </div>
 
           {entry.watched_where || entry.occasion ? (
             <div className="flex flex-wrap gap-1.5 pt-0.5">
@@ -222,27 +278,39 @@ export function EntryCard({ entry, view = "grid" }: EntryCardProps) {
               ) : null}
             </div>
           ) : null}
+
+          {isList && entry.movie.overview ? (
+            <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+              {entry.movie.overview}
+            </p>
+          ) : null}
         </div>
 
         <div
           className={cn(
-            "grid gap-2 pt-1",
-            isList ? "max-w-sm grid-cols-2" : "grid-cols-2",
+            "flex flex-col gap-1.5 pt-1",
+            isList ? "max-w-sm" : "w-full",
           )}
         >
           <RatingBadge
-            label={myLabel}
-            rating={entry.myRating}
+            testId="owner-rating-row"
+            label={ownerLabel}
+            rating={ownerRating}
+            fallbackProfile={entry.ownerProfile}
             fallbackColor="#a84b2f"
             variantClassName="border-primary/25 bg-primary/5"
             scoreClassName="text-primary"
+            hiddenLabel={dict.entryCard.hidden}
           />
           <RatingBadge
+            testId="partner-rating-row"
             label={partnerLabel}
-            rating={entry.partnerRating}
+            rating={partnerRoleRating}
+            fallbackProfile={entry.partnerProfile}
             fallbackColor="#4A7C7C"
             variantClassName="border-teal-700/20 bg-teal-700/5 dark:border-teal-400/20 dark:bg-teal-400/5"
             scoreClassName="text-teal-800 dark:text-teal-300"
+            hiddenLabel={dict.entryCard.hidden}
           />
         </div>
       </div>

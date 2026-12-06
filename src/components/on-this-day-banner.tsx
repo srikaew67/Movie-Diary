@@ -5,26 +5,33 @@ import { Calendar, Film, Lock, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { formatWatchedDate } from "@/lib/date";
 import type { DiaryRatingView } from "@/lib/entries";
+import { getDictionary, type Locale } from "@/lib/i18n";
 import type { OnThisDayEntry } from "@/lib/recap";
 import { getTmdbPosterUrl } from "@/lib/tmdb";
 import { resolveAccentColor } from "@/lib/utils";
 
 export interface OnThisDayBannerProps {
   entries: OnThisDayEntry[];
+  locale?: Locale;
 }
 
-function formatYearsAgo(yearsAgo: number): string {
-  return yearsAgo === 1 ? "1 year ago" : `${yearsAgo} years ago`;
+function formatYearsAgo(yearsAgo: number, locale: Locale): string {
+  const dict = getDictionary(locale);
+  return yearsAgo === 1
+    ? dict.home.yearAgo
+    : `${yearsAgo} ${dict.home.yearsAgo}`;
 }
 
 function MemoryRatingPill({
   label,
   rating,
   fallbackColor,
+  hiddenLabel,
 }: {
   label: string;
   rating: DiaryRatingView | null;
   fallbackColor: string;
+  hiddenLabel: string;
 }) {
   if (!rating) {
     return null;
@@ -56,7 +63,7 @@ function MemoryRatingPill({
       {isHidden ? (
         <span className="inline-flex items-center gap-1 font-medium text-muted-foreground">
           <Lock className="size-3" aria-hidden="true" />
-          <span>Hidden</span>
+          <span>{hiddenLabel}</span>
         </span>
       ) : (
         <strong className="font-heading font-semibold text-foreground tabular-nums">
@@ -71,10 +78,15 @@ function MemoryRatingPill({
  * Displays prior-year cinema memories watched on today's calendar month and day.
  * Returns `null` when no matching memories exist and strictly hides blind scores.
  */
-export function OnThisDayBanner({ entries }: OnThisDayBannerProps) {
+export function OnThisDayBanner({
+  entries,
+  locale = "en",
+}: OnThisDayBannerProps) {
   if (entries.length === 0) {
     return null;
   }
+
+  const dict = getDictionary(locale);
 
   return (
     <section
@@ -88,10 +100,12 @@ export function OnThisDayBanner({ entries }: OnThisDayBannerProps) {
           </span>
           <div>
             <h2 className="font-heading text-base font-semibold tracking-tight text-foreground sm:text-lg">
-              On this day
+              {dict.home.onThisDay}
             </h2>
             <p className="text-xs text-muted-foreground">
-              Screenings from this date in years past
+              {locale === "th"
+                ? "ความทรงจำจากวันนี้ในปีที่ผ่านมา"
+                : "Screenings from this date in years past"}
             </p>
           </div>
         </div>
@@ -103,9 +117,11 @@ export function OnThisDayBanner({ entries }: OnThisDayBannerProps) {
           const posterUrl = tmdbPosterUrl ?? entry.posterSignedUrl ?? null;
           const isSignedPoster = !tmdbPosterUrl && Boolean(entry.posterSignedUrl);
           const myLabel =
-            entry.myRating?.profile?.display_name?.trim() || "You";
+            entry.myRating?.profile?.display_name?.trim() ||
+            dict.entryDetail.youFallback;
           const partnerLabel =
-            entry.partnerRating?.profile?.display_name?.trim() || "Partner";
+            entry.partnerRating?.profile?.display_name?.trim() ||
+            dict.entryDetail.coViewerFallback;
 
           return (
             <Link
@@ -136,11 +152,11 @@ export function OnThisDayBanner({ entries }: OnThisDayBannerProps) {
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant="secondary" className="text-[11px] font-semibold">
-                    {formatYearsAgo(yearsAgo)}
+                    {formatYearsAgo(yearsAgo, locale)}
                   </Badge>
                   <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                     <Calendar className="size-3" aria-hidden="true" />
-                    <span>{formatWatchedDate(entry.watched_on)}</span>
+                    <span>{formatWatchedDate(entry.watched_on, locale)}</span>
                   </span>
                 </div>
 
@@ -158,11 +174,13 @@ export function OnThisDayBanner({ entries }: OnThisDayBannerProps) {
                     label={myLabel}
                     rating={entry.myRating}
                     fallbackColor="#a84b2f"
+                    hiddenLabel={dict.entryCard.hidden}
                   />
                   <MemoryRatingPill
                     label={partnerLabel}
                     rating={entry.partnerRating}
                     fallbackColor="#4A7C7C"
+                    hiddenLabel={dict.entryCard.hidden}
                   />
                 </div>
               </div>

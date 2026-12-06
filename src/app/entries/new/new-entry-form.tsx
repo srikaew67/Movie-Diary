@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 
 import { createEntryAction } from "@/app/entries/actions";
+import { useI18n } from "@/components/i18n-provider";
+import { TmdbRatingBadge } from "@/components/imdb-badge";
 import {
   PhotoUploader,
   type UploadedPhotoItem,
@@ -40,7 +42,10 @@ export interface NewEntryFormProps {
   initialWatchedOn: string;
   preselectedMovie?: Movie | null;
   preselectedPosterSignedUrl?: string | null;
+  initialTmdbMovie?: TmdbMovieResult | null;
   watchlistId?: string | null;
+  inDialog?: boolean;
+  onCancel?: () => void;
 }
 
 type MovieSelectionMode = "preselected" | "tmdb" | "manual";
@@ -94,8 +99,12 @@ export function NewEntryForm({
   initialWatchedOn,
   preselectedMovie = null,
   preselectedPosterSignedUrl = null,
+  initialTmdbMovie = null,
   watchlistId = null,
+  inDialog = false,
+  onCancel,
 }: NewEntryFormProps) {
+  const { locale, dict } = useI18n();
   const [mode, setMode] = React.useState<MovieSelectionMode>(
     preselectedMovie ? "preselected" : "tmdb",
   );
@@ -112,7 +121,7 @@ export function NewEntryForm({
     null,
   );
   const [selectedTmdbMovie, setSelectedTmdbMovie] =
-    React.useState<TmdbMovieResult | null>(null);
+    React.useState<TmdbMovieResult | null>(initialTmdbMovie);
 
   // Manual movie state
   const [manualTitle, setManualTitle] = React.useState("");
@@ -160,7 +169,7 @@ export function NewEntryForm({
 
     try {
       const response = await fetch(
-        `/api/tmdb/search?q=${encodeURIComponent(trimmed)}`,
+        `/api/tmdb/search?q=${encodeURIComponent(trimmed)}&lang=${locale}`,
       );
       const data = (await response.json().catch(() => ({}))) as {
         results?: TmdbMovieResult[];
@@ -284,34 +293,34 @@ export function NewEntryForm({
         : null;
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <ArrowLeft className="size-4" aria-hidden="true" />
-            <span>Back to diary</span>
-          </Link>
-          <h1 className="mt-2 font-heading text-3xl font-semibold tracking-tight">
-            Log a Movie
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Record when you watched it, where you were, and your ratings.
-          </p>
+    <div className={inDialog ? "space-y-6" : "mx-auto max-w-2xl space-y-6"}>
+      {!inDialog ? (
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              <span>{dict.entryDetail.backToDiary}</span>
+            </Link>
+            <h1 className="mt-2 font-heading text-3xl font-semibold tracking-tight">
+              {dict.entryForm.logTitle}
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              {dict.entryForm.logSubtitle}
+            </p>
+          </div>
         </div>
-      </div>
+      ) : null}
 
       {/* Step 1: Movie selection */}
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <CardTitle>1. Choose the film</CardTitle>
-              <CardDescription>
-                Search TMDB or enter movie details manually.
-              </CardDescription>
+              <CardTitle>{dict.entryForm.step1Title}</CardTitle>
+              <CardDescription>{dict.entryForm.step1Desc}</CardDescription>
             </div>
             {mode !== "manual" ? (
               <Button
@@ -324,7 +333,7 @@ export function NewEntryForm({
                 }}
               >
                 <PenLine className="size-3.5" aria-hidden="true" />
-                <span>Enter manually</span>
+                <span>{dict.entryForm.enterManually}</span>
               </Button>
             ) : (
               <Button
@@ -337,7 +346,7 @@ export function NewEntryForm({
                 }}
               >
                 <Search className="size-3.5" aria-hidden="true" />
-                <span>Search TMDB</span>
+                <span>{dict.entryForm.searchBtn} TMDB</span>
               </Button>
             )}
           </div>
@@ -385,7 +394,7 @@ export function NewEntryForm({
                       setMode("tmdb");
                     }}
                   >
-                    Change
+                    {dict.entryForm.changeFilm}
                   </Button>
                 </div>
                 {activeMovieCard.genres.length > 0 ? (
@@ -411,7 +420,7 @@ export function NewEntryForm({
                   type="search"
                   value={searchQuery}
                   onChange={(event) => setSearchQuery(event.target.value)}
-                  placeholder="Search by movie title..."
+                  placeholder={dict.entryForm.searchPlaceholder}
                   aria-label="Search TMDB movies"
                   className="h-10"
                 />
@@ -428,7 +437,7 @@ export function NewEntryForm({
                   ) : (
                     <Search className="size-4" aria-hidden="true" />
                   )}
-                  <span>Search</span>
+                  <span>{dict.entryForm.searchBtn}</span>
                 </Button>
               </form>
 
@@ -455,7 +464,7 @@ export function NewEntryForm({
                           title={movie.title}
                         />
                         <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex items-baseline gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span className="font-heading text-base font-medium text-foreground">
                               {movie.title}
                             </span>
@@ -464,6 +473,10 @@ export function NewEntryForm({
                                 {movie.year}
                               </span>
                             ) : null}
+                            <TmdbRatingBadge
+                              rating={movie.tmdbRating}
+                              size="xs"
+                            />
                           </div>
                           {movie.genres.length > 0 ? (
                             <p className="text-xs text-muted-foreground">
@@ -482,15 +495,16 @@ export function NewEntryForm({
                 </ul>
               ) : hasSearched && !isSearching ? (
                 <p className="rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
-                  No matching movies found on TMDB. Try another search or enter
-                  the details manually.
+                  {dict.entryForm.noTmdbResults}
                 </p>
               ) : null}
             </div>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="manual-title">Movie title *</Label>
+                <Label htmlFor="manual-title">
+                  {dict.entryForm.movieTitleLabel} *
+                </Label>
                 <Input
                   id="manual-title"
                   value={manualTitle}
@@ -501,7 +515,7 @@ export function NewEntryForm({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="manual-year">Release year</Label>
+                <Label htmlFor="manual-year">{dict.entryForm.yearLabel}</Label>
                 <Input
                   id="manual-year"
                   type="number"
@@ -514,7 +528,9 @@ export function NewEntryForm({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="manual-runtime">Runtime (minutes)</Label>
+                <Label htmlFor="manual-runtime">
+                  {dict.entryForm.runtimeLabel}
+                </Label>
                 <Input
                   id="manual-runtime"
                   type="number"
@@ -527,7 +543,9 @@ export function NewEntryForm({
               </div>
 
               <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="manual-genres">Genres (comma-separated)</Label>
+                <Label htmlFor="manual-genres">
+                  {dict.entryForm.genresLabel}
+                </Label>
                 <Input
                   id="manual-genres"
                   value={manualGenres}
@@ -537,13 +555,15 @@ export function NewEntryForm({
               </div>
 
               <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="manual-overview">Synopsis / notes</Label>
+                <Label htmlFor="manual-overview">
+                  {dict.entryForm.overviewLabel}
+                </Label>
                 <Textarea
                   id="manual-overview"
                   rows={2}
                   value={manualOverview}
                   onChange={(event) => setManualOverview(event.target.value)}
-                  placeholder="Optional short synopsis..."
+                  placeholder={dict.entryForm.overviewPlaceholder}
                 />
               </div>
 
@@ -566,10 +586,8 @@ export function NewEntryForm({
       <form onSubmit={handleEntrySubmit} className="space-y-6">
         <Card>
           <CardHeader>
-            <CardTitle>2. Watching details</CardTitle>
-            <CardDescription>
-              Capture the date, setting, and shared memory.
-            </CardDescription>
+            <CardTitle>{dict.entryForm.step2Title}</CardTitle>
+            <CardDescription>{dict.entryForm.logSubtitle}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
@@ -579,7 +597,7 @@ export function NewEntryForm({
                   className="inline-flex items-center gap-1.5"
                 >
                   <Calendar className="size-3.5" aria-hidden="true" />
-                  <span>Watched on *</span>
+                  <span>{dict.entryForm.watchedOnLabel} *</span>
                 </Label>
                 <Input
                   id="watched-on"
@@ -597,14 +615,14 @@ export function NewEntryForm({
                   className="inline-flex items-center gap-1.5"
                 >
                   <MapPin className="size-3.5" aria-hidden="true" />
-                  <span>Where</span>
+                  <span>{dict.entryForm.watchedWhereLabel}</span>
                 </Label>
                 <Input
                   id="watched-where"
                   name="watched_where"
                   value={watchedWhere}
                   onChange={(event) => setWatchedWhere(event.target.value)}
-                  placeholder="Living room, cinema..."
+                  placeholder={dict.entryForm.watchedWherePlaceholder}
                 />
               </div>
             </div>
@@ -615,26 +633,28 @@ export function NewEntryForm({
                 className="inline-flex items-center gap-1.5"
               >
                 <Sparkles className="size-3.5" aria-hidden="true" />
-                <span>Occasion</span>
+                <span>{dict.entryForm.occasionLabel}</span>
               </Label>
               <Input
                 id="occasion"
                 name="occasion"
                 value={occasion}
                 onChange={(event) => setOccasion(event.target.value)}
-                placeholder="Friday movie night, rainy Sunday..."
+                placeholder={dict.entryForm.occasionPlaceholder}
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="shared-note">Shared memory</Label>
+              <Label htmlFor="shared-note">
+                {dict.entryForm.sharedNoteLabel}
+              </Label>
               <Textarea
                 id="shared-note"
                 name="shared_note"
                 rows={3}
                 value={sharedNote}
                 onChange={(event) => setSharedNote(event.target.value)}
-                placeholder="Snacks, jokes, or moments you both want to remember..."
+                placeholder={dict.entryForm.sharedNotePlaceholder}
               />
             </div>
 
@@ -653,11 +673,10 @@ export function NewEntryForm({
               <div className="space-y-0.5">
                 <span className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground">
                   <EyeOff className="size-3.5 text-primary" aria-hidden="true" />
-                  <span>Blind rating</span>
+                  <span>{dict.entryForm.blindRatingLabel}</span>
                 </span>
                 <p className="text-xs text-muted-foreground">
-                  Hide your partner&apos;s score and note until you both submit
-                  a rating.
+                  {dict.entryForm.blindRatingDesc}
                 </p>
               </div>
             </label>
@@ -666,10 +685,8 @@ export function NewEntryForm({
 
         <Card>
           <CardHeader>
-            <CardTitle>3. Memories &amp; photos (optional)</CardTitle>
-            <CardDescription>
-              Attach up to 5 private photos from your movie night.
-            </CardDescription>
+            <CardTitle>{dict.entryForm.step3Title}</CardTitle>
+            <CardDescription>{dict.entryForm.step3Desc}</CardDescription>
           </CardHeader>
           <CardContent>
             <PhotoUploader
@@ -685,10 +702,8 @@ export function NewEntryForm({
 
         <Card>
           <CardHeader>
-            <CardTitle>4. Your rating (optional)</CardTitle>
-            <CardDescription>
-              Rate now or leave blank and score it after discussing.
-            </CardDescription>
+            <CardTitle>{dict.entryForm.step4Title}</CardTitle>
+            <CardDescription>{dict.entryForm.step4Desc}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <RatingInput
@@ -696,18 +711,20 @@ export function NewEntryForm({
               onChange={setScore}
               allowClear
               name="score"
-              label="Your score"
+              label={dict.ratingForm.yourScore}
             />
 
             <div className="space-y-1.5">
-              <Label htmlFor="rating-note">Your personal note</Label>
+              <Label htmlFor="rating-note">
+                {dict.ratingForm.yourPersonalNote}
+              </Label>
               <Textarea
                 id="rating-note"
                 name="rating_note"
                 rows={3}
                 value={ratingNote}
                 onChange={(event) => setRatingNote(event.target.value)}
-                placeholder="What stood out to you?"
+                placeholder={dict.ratingForm.notePlaceholder}
               />
             </div>
           </CardContent>
@@ -723,9 +740,15 @@ export function NewEntryForm({
         ) : null}
 
         <div className="flex items-center justify-end gap-3">
-          <Button type="button" variant="outline" asChild>
-            <Link href="/">Cancel</Link>
-          </Button>
+          {onCancel ? (
+            <Button type="button" variant="outline" onClick={onCancel}>
+              {dict.entryForm.cancel}
+            </Button>
+          ) : (
+            <Button type="button" variant="outline" asChild>
+              <Link href="/">{dict.entryForm.cancel}</Link>
+            </Button>
+          )}
           <Button
             type="submit"
             disabled={isPending || isUploadingPoster || isUploadingPhotos}
@@ -734,10 +757,10 @@ export function NewEntryForm({
             {isPending ? (
               <>
                 <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                <span>Saving...</span>
+                <span>{dict.entryForm.saving}</span>
               </>
             ) : (
-              <span>Save entry</span>
+              <span>{dict.entryForm.saveEntry}</span>
             )}
           </Button>
         </div>

@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 const mockUseSearchParams = vi.fn(() => new URLSearchParams("q=mood"));
@@ -114,6 +114,48 @@ describe("TimelineList", () => {
     expect(listLink).not.toHaveAttribute("aria-current", "true");
     expect(listLink.getAttribute("href")).toContain("q=mood");
     expect(listLink.getAttribute("href")).toContain("view=list");
+  });
+
+  it("toggles between grid and list immediately via shallow URL update without server navigation", () => {
+    mockUseSearchParams.mockReturnValue(new URLSearchParams("q=mood&page=2"));
+    const replaceStateSpy = vi.spyOn(window.history, "replaceState");
+    const entries = [makeEntry("e1", "Past Lives", "2026-12-04")];
+
+    try {
+      const { container } = render(
+        <TimelineList
+          entries={entries}
+          page={2}
+          totalPages={3}
+          totalCount={45}
+          view="grid"
+        />,
+      );
+
+      expect(
+        container.querySelector(".grid.grid-cols-2.gap-4"),
+      ).not.toBeNull();
+
+      const listLink = screen.getByRole("link", { name: /list view/i });
+      fireEvent.click(listLink);
+
+      expect(listLink).toHaveAttribute("aria-current", "true");
+      expect(
+        screen.getByRole("link", { name: /grid view/i }),
+      ).not.toHaveAttribute("aria-current", "true");
+      expect(container.querySelector(".grid.grid-cols-2.gap-4")).toBeNull();
+      expect(container.querySelector(".flex.flex-col.gap-3")).not.toBeNull();
+      expect(replaceStateSpy).toHaveBeenCalledWith(
+        window.history.state,
+        "",
+        "/?q=mood&page=2&view=list",
+      );
+      expect(
+        screen.getByRole("link", { name: /next/i }).getAttribute("href"),
+      ).toContain("view=list");
+    } finally {
+      replaceStateSpy.mockRestore();
+    }
   });
 
   it("renders pagination controls when totalPages > 1 and preserves view param", () => {

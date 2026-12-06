@@ -1,13 +1,15 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { PlusCircle } from "lucide-react";
 
+import { LogMovieTrigger } from "@/components/log-movie-dialog";
 import { NavShell } from "@/components/nav-shell";
 import { OnThisDayBanner } from "@/components/on-this-day-banner";
 import { TimelineFilters } from "@/components/timeline-filters";
 import { TimelineList } from "@/components/timeline-list";
 import { Button } from "@/components/ui/button";
 import { getTimelineEntries, parseTimelineSearchParams } from "@/lib/entries";
+import { getDictionary } from "@/lib/i18n";
+import { getServerLocale } from "@/lib/i18n-server";
 import { getOnThisDayEntries } from "@/lib/recap";
 
 export const dynamic = "force-dynamic";
@@ -29,13 +31,15 @@ export default async function Home({ searchParams }: HomePageProps) {
       queryParams.higherBy,
   );
 
-  const [timeline, onThisDayEntries] = await Promise.all([
+  const [locale, timeline, onThisDayEntries] = await Promise.all([
+    getServerLocale(),
     getTimelineEntries({
       ...queryParams,
       pageSize: 20,
     }),
     getOnThisDayEntries(),
   ]);
+  const dict = getDictionary(locale);
 
   return (
     <NavShell>
@@ -43,22 +47,22 @@ export default async function Home({ searchParams }: HomePageProps) {
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-1">
             <h1 className="font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
-              Movie Diary
+              {dict.home.title}
             </h1>
             <p className="text-sm text-muted-foreground">
-              A private cinema journal for the films we watch together.
+              {dict.home.subtitle}
             </p>
           </div>
 
           <Button asChild className="gap-2">
-            <Link href="/entries/new">
+            <LogMovieTrigger>
               <PlusCircle className="size-4" aria-hidden="true" />
-              <span>+ Log a movie</span>
-            </Link>
+              <span>{dict.home.logMovie}</span>
+            </LogMovieTrigger>
           </Button>
         </header>
 
-        <OnThisDayBanner entries={onThisDayEntries} />
+        <OnThisDayBanner entries={onThisDayEntries} locale={locale} />
 
         <Suspense fallback={null}>
           <TimelineFilters

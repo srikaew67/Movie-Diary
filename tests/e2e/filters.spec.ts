@@ -64,7 +64,7 @@ test.describe("Timeline Search & Filters E2E", () => {
         year: "2024",
         genres: "Drama, Romance",
         watchedOn: "2026-12-04",
-        score: "9.0",
+        score: "4.5",
       });
 
       const scifiEntryId = await createManualEntry(ownerPage, {
@@ -72,7 +72,7 @@ test.describe("Timeline Search & Filters E2E", () => {
         year: "2025",
         genres: "Sci-Fi, Action",
         watchedOn: "2025-11-15",
-        score: "6.5",
+        score: "3.0",
       });
 
       // Partner submits contrasting ratings on both entries
@@ -80,14 +80,14 @@ test.describe("Timeline Search & Filters E2E", () => {
       await signInAs(partnerPage, TEST_USERS.partner.email);
 
       await partnerPage.goto(`/entries/${dramaEntryId}`);
-      await partnerPage.getByLabel(/your score numeric input/i).fill("7.0");
+      await partnerPage.getByLabel(/your score numeric input/i).fill("3.5");
       await partnerPage.getByRole("button", { name: /save my rating/i }).click();
-      await expect(partnerPage.getByText("7.0 / 10")).toBeVisible();
+      await expect(partnerPage.getByText("3.5 / 5")).toBeVisible();
 
       await partnerPage.goto(`/entries/${scifiEntryId}`);
-      await partnerPage.getByLabel(/your score numeric input/i).fill("9.5");
+      await partnerPage.getByLabel(/your score numeric input/i).fill("5.0");
       await partnerPage.getByRole("button", { name: /save my rating/i }).click();
-      await expect(partnerPage.getByText("9.5 / 10")).toBeVisible();
+      await expect(partnerPage.getByText("5.0 / 5")).toBeVisible();
 
       // Owner filters on timeline
       await ownerPage.goto("/");

@@ -4,18 +4,22 @@ import { z } from "zod";
 import { NewEntryForm } from "@/app/entries/new/new-entry-form";
 import { NavShell } from "@/components/nav-shell";
 import { getTodayDateString } from "@/lib/date";
+import { getServerLocale } from "@/lib/i18n-server";
 import { getSignedMediaUrls } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
+import { getTmdbMovieDetails, type TmdbMovieResult } from "@/lib/tmdb";
 import type { Movie } from "@/types/database";
 
 export const dynamic = "force-dynamic";
 
 const uuidSchema = z.string().uuid();
+const tmdbIdSchema = z.coerce.number().int().positive();
 
 interface NewEntryPageProps {
   searchParams: Promise<{
     movieId?: string;
     watchlistId?: string;
+    tmdbId?: string;
   }>;
 }
 
@@ -39,6 +43,9 @@ export default async function NewEntryPage({
   const watchlistId = uuidSchema.safeParse(resolvedParams.watchlistId).success
     ? resolvedParams.watchlistId
     : null;
+  const tmdbId = tmdbIdSchema.safeParse(resolvedParams.tmdbId).success
+    ? Number(resolvedParams.tmdbId)
+    : null;
 
   let resolvedMovieId = movieId;
   if (!resolvedMovieId && watchlistId) {
@@ -55,6 +62,8 @@ export default async function NewEntryPage({
 
   let preselectedMovie: Movie | null = null;
   let preselectedPosterSignedUrl: string | null = null;
+  let initialTmdbMovie: TmdbMovieResult | null = null;
+
   if (resolvedMovieId) {
     const { data } = await supabase
       .from("movies")
@@ -75,6 +84,23 @@ export default async function NewEntryPage({
       preselectedPosterSignedUrl =
         signed[preselectedMovie.poster_storage_path] ?? null;
     }
+  } else if (tmdbId) {
+    const { data: existingMovie } = await supabase
+      .from("movies")
+      .select("*")
+      .eq("tmdb_id", tmdbId)
+      .maybeSingle();
+
+    if (existingMovie) {
+      preselectedMovie = existingMovie;
+    } else if (process.env.TMDB_API_KEY?.trim()) {
+      try {
+        const locale = await getServerLocale();
+        initialTmdbMovie = await getTmdbMovieDetails(tmdbId, locale);
+      } catch {
+        // Fall back gracefully to regular search mode if TMDB lookup fails.
+      }
+    }
   }
 
   return (
@@ -83,6 +109,7 @@ export default async function NewEntryPage({
         initialWatchedOn={getTodayDateString()}
         preselectedMovie={preselectedMovie}
         preselectedPosterSignedUrl={preselectedPosterSignedUrl}
+        initialTmdbMovie={initialTmdbMovie}
         watchlistId={watchlistId}
       />
     </NavShell>

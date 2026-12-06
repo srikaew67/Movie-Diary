@@ -40,6 +40,8 @@ export const tmdbMovieInputSchema = z.object({
   runtimeMin: z.number().int().min(1).max(2000).nullable(),
   overview: z.string().trim().max(4000).nullable(),
   posterPath: z.string().trim().max(500).nullable(),
+  imdbId: z.string().trim().max(32).nullable().optional(),
+  tmdbRating: z.number().min(0).max(10).nullable().optional(),
 });
 
 /**

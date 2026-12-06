@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, type MouseEvent } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
@@ -12,25 +13,13 @@ import {
 } from "lucide-react";
 
 import { EntryCard } from "@/components/entry-card";
+import { useI18n } from "@/components/i18n-provider";
+import { LogMovieTrigger } from "@/components/log-movie-dialog";
 import { Button } from "@/components/ui/button";
-import { parseIsoDate } from "@/lib/date";
+import { formatMonthYearLabel, parseIsoDate } from "@/lib/date";
 import type { DiaryEntry } from "@/lib/entries";
+import type { Locale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-
-const FULL_MONTHS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-] as const;
 
 export interface TimelineListProps {
   entries: DiaryEntry[];
@@ -47,7 +36,11 @@ interface MonthGroup {
   entries: DiaryEntry[];
 }
 
-function groupEntriesByMonth(entries: DiaryEntry[]): MonthGroup[] {
+function groupEntriesByMonth(
+  entries: DiaryEntry[],
+  locale: Locale,
+  unknownDateLabel: string,
+): MonthGroup[] {
   const groups = new Map<string, MonthGroup>();
 
   for (const entry of entries) {
@@ -56,8 +49,8 @@ function groupEntriesByMonth(entries: DiaryEntry[]): MonthGroup[] {
       ? `${parts.year}-${String(parts.month).padStart(2, "0")}`
       : "unknown";
     const label = parts
-      ? `${FULL_MONTHS[parts.month - 1]} ${parts.year}`
-      : "Unknown Date";
+      ? formatMonthYearLabel(parts.year, parts.month, locale)
+      : unknownDateLabel;
 
     const existing = groups.get(key);
     if (existing) {
@@ -101,13 +94,49 @@ export function TimelineList({
   view = "grid",
   hasActiveFilters = false,
 }: TimelineListProps) {
+  const { locale, dict } = useI18n();
   const pathname = usePathname() ?? "/";
   const searchParams = useSearchParams();
+  const urlViewParam = searchParams?.get("view");
+  const syncedView: "grid" | "list" =
+    urlViewParam === "list" ? "list" : urlViewParam === "grid" ? "grid" : view;
+
+  const [prevSyncedView, setPrevSyncedView] = useState<"grid" | "list">(syncedView);
+  const [activeView, setActiveView] = useState<"grid" | "list">(syncedView);
+
+  if (syncedView !== prevSyncedView) {
+    setPrevSyncedView(syncedView);
+    setActiveView(syncedView);
+  }
+
   const resolvedTotal = totalCount ?? entries.length;
-  const groups = groupEntriesByMonth(entries);
+  const groups = groupEntriesByMonth(entries, locale, dict.home.unknownDate);
 
   const gridHref = buildTimelineHref(pathname, searchParams, { view: "grid" });
   const listHref = buildTimelineHref(pathname, searchParams, { view: "list" });
+
+  function handleViewToggle(
+    event: MouseEvent<HTMLAnchorElement>,
+    nextView: "grid" | "list",
+    nextHref: string,
+  ) {
+    if (
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+
+    event.preventDefault();
+    setActiveView(nextView);
+
+    if (typeof window !== "undefined") {
+      window.history.replaceState(window.history.state, "", nextHref);
+    }
+  }
 
   if (entries.length === 0) {
     if (resolvedTotal > 0 && page > 1) {
@@ -115,14 +144,16 @@ export function TimelineList({
         <section className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 px-6 py-14 text-center">
           <Film className="size-9 text-primary/70" aria-hidden="true" />
           <h2 className="mt-4 font-heading text-2xl font-semibold tracking-tight">
-            Nothing on this page
+            {locale === "th" ? "ไม่มีข้อมูลในหน้านี้" : "Nothing on this page"}
           </h2>
           <p className="mt-1.5 max-w-md text-sm text-muted-foreground">
-            You&apos;ve reached beyond the last screening in your diary.
+            {locale === "th"
+              ? "คุณเลื่อนเกินหน้าสุดท้ายของบันทึกแล้ว"
+              : "You've reached beyond the last screening in your diary."}
           </p>
           <Button asChild className="mt-6">
             <Link href={buildTimelineHref(pathname, searchParams, { page: "1" })}>
-              Back to page 1
+              {locale === "th" ? "กลับไปหน้า 1" : "Back to page 1"}
             </Link>
           </Button>
         </section>
@@ -144,13 +175,15 @@ export function TimelineList({
         <section className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 px-6 py-14 text-center">
           <Film className="size-9 text-primary/70" aria-hidden="true" />
           <h2 className="mt-4 font-heading text-2xl font-semibold tracking-tight">
-            No matching movies found
+            {dict.home.noEntriesFilteredTitle}
           </h2>
           <p className="mt-1.5 max-w-md text-sm text-muted-foreground">
-            No screenings match your active search or filters.
+            {dict.home.noEntriesFilteredDesc}
           </p>
           <Button asChild variant="outline" className="mt-6">
-            <Link href={clearFiltersHref}>Show all movies</Link>
+            <Link href={clearFiltersHref}>
+              {locale === "th" ? "แสดงหนังทั้งหมด" : "Show all movies"}
+            </Link>
           </Button>
         </section>
       );
@@ -162,17 +195,16 @@ export function TimelineList({
           <Film className="size-7" aria-hidden="true" />
         </div>
         <h2 className="mt-5 font-heading text-2xl font-semibold tracking-tight">
-          No movies logged yet
+          {dict.home.noEntriesEmptyTitle}
         </h2>
         <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
-          Start your private cinema journal by logging the next film you watch
-          together, along with where you watched it and your ratings.
+          {dict.home.noEntriesEmptyDesc}
         </p>
         <Button asChild className="mt-6 gap-2">
-          <Link href="/entries/new">
+          <LogMovieTrigger>
             <PlusCircle className="size-4" aria-hidden="true" />
-            <span>Log your first movie</span>
-          </Link>
+            <span>{dict.home.emptyCta}</span>
+          </LogMovieTrigger>
         </Button>
       </section>
     );
@@ -180,20 +212,18 @@ export function TimelineList({
 
   const prevHref = buildTimelineHref(pathname, searchParams, {
     page: String(Math.max(1, page - 1)),
+    view: activeView,
   });
   const nextHref = buildTimelineHref(pathname, searchParams, {
     page: String(page + 1),
+    view: activeView,
   });
 
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-3">
         <p className="text-sm text-muted-foreground">
-          <span className="font-medium text-foreground tabular-nums">
-            {resolvedTotal}
-          </span>{" "}
-          {resolvedTotal === 1 ? "screening" : "screenings"}{" "}
-          {hasActiveFilters ? "matching filters" : "logged"}
+          {dict.home.showingFilms(entries.length, resolvedTotal)}
         </p>
 
         <div
@@ -203,31 +233,33 @@ export function TimelineList({
         >
           <Link
             href={gridHref}
-            aria-label="Grid view"
-            aria-current={view === "grid" ? "true" : undefined}
+            onClick={(event) => handleViewToggle(event, "grid", gridHref)}
+            aria-label={dict.home.gridView}
+            aria-current={activeView === "grid" ? "true" : undefined}
             className={cn(
               "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
-              view === "grid"
+              activeView === "grid"
                 ? "bg-secondary text-foreground shadow-2xs"
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
             <LayoutGrid className="size-3.5" aria-hidden="true" />
-            <span>Grid</span>
+            <span>{locale === "th" ? "ตาราง" : "Grid"}</span>
           </Link>
           <Link
             href={listHref}
-            aria-label="List view"
-            aria-current={view === "list" ? "true" : undefined}
+            onClick={(event) => handleViewToggle(event, "list", listHref)}
+            aria-label={dict.home.listView}
+            aria-current={activeView === "list" ? "true" : undefined}
             className={cn(
               "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
-              view === "list"
+              activeView === "list"
                 ? "bg-secondary text-foreground shadow-2xs"
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
             <List className="size-3.5" aria-hidden="true" />
-            <span>List</span>
+            <span>{locale === "th" ? "รายการ" : "List"}</span>
           </Link>
         </div>
       </div>
@@ -249,20 +281,21 @@ export function TimelineList({
                   {group.label}
                 </h2>
                 <span className="text-xs font-medium text-muted-foreground tabular-nums">
-                  {group.entries.length}{" "}
-                  {group.entries.length === 1 ? "film" : "films"}
+                  {locale === "th"
+                    ? `${group.entries.length} เรื่อง`
+                    : `${group.entries.length} ${group.entries.length === 1 ? "film" : "films"}`}
                 </span>
               </div>
 
               <div
                 className={cn(
-                  view === "list"
+                  activeView === "list"
                     ? "flex flex-col gap-3"
                     : "grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4",
                 )}
               >
                 {group.entries.map((entry) => (
-                  <EntryCard key={entry.id} entry={entry} view={view} />
+                  <EntryCard key={entry.id} entry={entry} view={activeView} />
                 ))}
               </div>
             </section>
@@ -279,30 +312,30 @@ export function TimelineList({
             <Button variant="outline" size="sm" asChild>
               <Link href={prevHref}>
                 <ChevronLeft className="size-4" aria-hidden="true" />
-                <span>Previous</span>
+                <span>{dict.home.previous}</span>
               </Link>
             </Button>
           ) : (
             <Button variant="outline" size="sm" disabled>
               <ChevronLeft className="size-4" aria-hidden="true" />
-              <span>Previous</span>
+              <span>{dict.home.previous}</span>
             </Button>
           )}
 
           <p className="text-sm font-medium text-muted-foreground tabular-nums">
-            Page {page} of {totalPages}
+            {dict.home.pageOf(page, totalPages)}
           </p>
 
           {page < totalPages ? (
             <Button variant="outline" size="sm" asChild>
               <Link href={nextHref}>
-                <span>Next</span>
+                <span>{dict.home.next}</span>
                 <ChevronRight className="size-4" aria-hidden="true" />
               </Link>
             </Button>
           ) : (
             <Button variant="outline" size="sm" disabled>
-              <span>Next</span>
+              <span>{dict.home.next}</span>
               <ChevronRight className="size-4" aria-hidden="true" />
             </Button>
           )}

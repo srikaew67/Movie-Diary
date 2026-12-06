@@ -13,6 +13,7 @@ import {
   Trophy,
 } from "lucide-react";
 
+import { LogMovieTrigger } from "@/components/log-movie-dialog";
 import { NavShell } from "@/components/nav-shell";
 import { StatsCharts } from "@/components/stats-charts";
 import { Badge } from "@/components/ui/badge";
@@ -25,6 +26,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { formatWatchedDate } from "@/lib/date";
+import { getDictionary } from "@/lib/i18n";
+import { getServerLocale } from "@/lib/i18n-server";
 import { formatTotalRuntime, getDiaryStatsData } from "@/lib/stats";
 
 export const dynamic = "force-dynamic";
@@ -34,11 +37,16 @@ function formatScore(score: number | null): string {
 }
 
 export default async function StatsPage() {
-  const data = await getDiaryStatsData();
+  const [locale, data] = await Promise.all([
+    getServerLocale(),
+    getDiaryStatsData(),
+  ]);
 
   if (!data) {
     redirect("/login");
   }
+
+  const dict = getDictionary(locale);
 
   const {
     ownerName,
@@ -55,11 +63,10 @@ export default async function StatsPage() {
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-1">
             <h1 className="font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
-              Diary Stats
+              {dict.stats.title}
             </h1>
             <p className="text-sm text-muted-foreground">
-              Taste match, shared favorites, and watching habits across your
-              cinema journal.
+              {dict.stats.subtitle}
             </p>
           </div>
 
@@ -70,7 +77,7 @@ export default async function StatsPage() {
             >
               <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                 <Sparkles className="size-3.5 text-primary" aria-hidden="true" />
-                <span>Yearly Recap:</span>
+                <span>{locale === "th" ? "สรุปประจำปี:" : "Yearly Recap:"}</span>
               </span>
               {availableYears.map((year) => (
                 <Button key={year} asChild variant="outline" size="sm">
@@ -88,18 +95,17 @@ export default async function StatsPage() {
             </div>
             <div className="space-y-1.5">
               <h2 className="font-heading text-xl font-semibold text-foreground">
-                Your screening stats start with film #1
+                {dict.stats.emptyTitle}
               </h2>
               <p className="max-w-md text-sm text-muted-foreground">
-                Log a movie night together to unlock taste match, monthly
-                cadence charts, and your shared top 10.
+                {dict.stats.emptyDesc}
               </p>
             </div>
             <Button asChild className="gap-2">
-              <Link href="/entries/new">
+              <LogMovieTrigger>
                 <PlusCircle className="size-4" aria-hidden="true" />
-                <span>Log your first movie</span>
-              </Link>
+                <span>{dict.home.logMovie}</span>
+              </LogMovieTrigger>
             </Button>
           </div>
         ) : (
@@ -112,14 +118,14 @@ export default async function StatsPage() {
                 <CardHeader className="pb-1">
                   <CardDescription className="flex items-center gap-1.5">
                     <Film className="size-4 text-primary" aria-hidden="true" />
-                    <span>Movies Watched</span>
+                    <span>{dict.stats.totalMovies}</span>
                   </CardDescription>
                   <CardTitle className="text-3xl font-semibold tabular-nums">
                     {stats.totalMovies}
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="text-xs text-muted-foreground">
-                  Logged in your shared diary
+                  {dict.stats.filmsCount(stats.totalMovies)}
                 </CardContent>
               </Card>
 
@@ -127,14 +133,16 @@ export default async function StatsPage() {
                 <CardHeader className="pb-1">
                   <CardDescription className="flex items-center gap-1.5">
                     <Clock className="size-4 text-primary" aria-hidden="true" />
-                    <span>Time Watching</span>
+                    <span>{dict.stats.hoursWatched}</span>
                   </CardDescription>
                   <CardTitle className="text-3xl font-semibold tabular-nums">
                     {formatTotalRuntime(stats.totalRuntimeMin)}
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="text-xs text-muted-foreground tabular-nums">
-                  {stats.totalRuntimeMin.toLocaleString()} total minutes
+                  {dict.stats.totalMinutes(
+                    stats.totalRuntimeMin.toLocaleString(),
+                  )}
                 </CardContent>
               </Card>
 
@@ -145,7 +153,7 @@ export default async function StatsPage() {
                       className="size-4 text-primary"
                       aria-hidden="true"
                     />
-                    <span>Taste Match</span>
+                    <span>{dict.stats.tasteMatch}</span>
                   </CardDescription>
                   <CardTitle className="text-3xl font-semibold tabular-nums">
                     {stats.tasteMatchPct !== null
@@ -155,8 +163,8 @@ export default async function StatsPage() {
                 </CardHeader>
                 <CardContent className="text-xs text-muted-foreground">
                   {stats.tasteMatchPct !== null
-                    ? "Both scores within 1.0 point"
-                    : "Rate the same film together to calculate"}
+                    ? dict.stats.withinOnePt
+                    : dict.stats.rateSameToCalc}
                 </CardContent>
               </Card>
 
@@ -164,7 +172,7 @@ export default async function StatsPage() {
                 <CardHeader className="pb-1">
                   <CardDescription className="flex items-center gap-1.5">
                     <Star className="size-4 text-primary" aria-hidden="true" />
-                    <span>Average Scores</span>
+                    <span>{dict.stats.averageScores}</span>
                   </CardDescription>
                   <CardTitle className="text-3xl font-semibold tabular-nums">
                     {formatScore(stats.combinedAvg)}
@@ -210,10 +218,10 @@ export default async function StatsPage() {
                       className="size-4 text-primary"
                       aria-hidden="true"
                     />
-                    <span>Top 10 Together</span>
+                    <span>{dict.stats.topTogether}</span>
                   </CardTitle>
                   <CardDescription>
-                    Highest-rated films by combined visible score
+                    {dict.stats.topTogetherDesc}
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -249,7 +257,7 @@ export default async function StatsPage() {
                                       aria-hidden="true"
                                     />
                                     <span>
-                                      {formatWatchedDate(item.watchedOn)}
+                                      {formatWatchedDate(item.watchedOn, locale)}
                                     </span>
                                   </span>
                                   <span>•</span>
@@ -283,10 +291,10 @@ export default async function StatsPage() {
                       className="size-4 text-primary"
                       aria-hidden="true"
                     />
-                    <span>Biggest Disagreements</span>
+                    <span>{dict.stats.biggestDisagreements}</span>
                   </CardTitle>
                   <CardDescription>
-                    Films where your ratings drifted furthest apart
+                    {dict.stats.biggestDisagreementsDesc}
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -316,7 +324,9 @@ export default async function StatsPage() {
                                 ) : null}
                               </p>
                               <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-                                <span>{formatWatchedDate(item.watchedOn)}</span>
+                                <span>
+                                  {formatWatchedDate(item.watchedOn, locale)}
+                                </span>
                                 <span>•</span>
                                 <span className="tabular-nums">
                                   {ownerName} {item.ownerScore.toFixed(1)} vs{" "}
@@ -343,15 +353,17 @@ export default async function StatsPage() {
             <div className="grid gap-5 lg:grid-cols-2">
               <Card className="border-border/90">
                 <CardHeader>
-                  <CardTitle className="text-lg">Favorite Genres</CardTitle>
+                  <CardTitle className="text-lg">
+                    {dict.stats.favoriteGenres}
+                  </CardTitle>
                   <CardDescription>
-                    Count and average score across all logged genres
+                    {dict.stats.mostWatchedGenres}
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
                   {stats.favoriteGenres.length === 0 ? (
                     <p className="rounded-lg border border-dashed border-border/80 bg-muted/30 px-4 py-6 text-center text-sm text-muted-foreground">
-                      No genres recorded yet.
+                      —
                     </p>
                   ) : (
                     <ul className="divide-y divide-border/70">
@@ -364,14 +376,11 @@ export default async function StatsPage() {
                             {genre.genre}
                           </span>
                           <div className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
-                            <span>
-                              {genre.count}{" "}
-                              {genre.count === 1 ? "film" : "films"}
-                            </span>
+                            <span>{dict.stats.filmsCount(genre.count)}</span>
                             <Badge variant="secondary" className="tabular-nums">
                               {genre.avgScore !== null
-                                ? `Avg ${genre.avgScore.toFixed(1)}`
-                                : "Unrated"}
+                                ? `${dict.stats.avgPrefix} ${genre.avgScore.toFixed(1)}`
+                                : dict.entryDetail.noScoresYet}
                             </Badge>
                           </div>
                         </li>
@@ -388,17 +397,16 @@ export default async function StatsPage() {
                       className="size-4 text-primary"
                       aria-hidden="true"
                     />
-                    <span>Most-Watched Places</span>
+                    <span>{dict.stats.favoritePlaces}</span>
                   </CardTitle>
                   <CardDescription>
-                    Your favorite spots for movie night
+                    {dict.stats.favoritePlacesDesc}
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
                   {stats.topPlaces.length === 0 ? (
                     <p className="rounded-lg border border-dashed border-border/80 bg-muted/30 px-4 py-6 text-center text-sm text-muted-foreground">
-                      Add a &ldquo;Watched where&rdquo; location when logging a
-                      film to track your favorite spots.
+                      —
                     </p>
                   ) : (
                     <ul className="divide-y divide-border/70">
@@ -411,8 +419,7 @@ export default async function StatsPage() {
                             {place.place}
                           </span>
                           <Badge variant="secondary" className="tabular-nums">
-                            {place.count}{" "}
-                            {place.count === 1 ? "film" : "films"}
+                            {dict.stats.filmsCount(place.count)}
                           </Badge>
                         </li>
                       ))}

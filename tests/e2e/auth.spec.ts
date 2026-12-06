@@ -47,10 +47,8 @@ test.describe("Auth flow & route protection", () => {
       ),
     ).toBeVisible();
 
-    await page
-      .getByRole("button", { name: /sign out/i })
-      .first()
-      .click();
+    await page.getByRole("button", { name: /profile menu/i }).click();
+    await page.getByRole("menuitem", { name: /sign out/i }).click();
     await expect(page).toHaveURL(/\/login$/);
 
     await page.goto("/");

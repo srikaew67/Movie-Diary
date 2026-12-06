@@ -11,6 +11,7 @@ import type { Database } from "@/types/database";
 
 const PROJECT_ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const MIGRATION_PATH = `${PROJECT_ROOT}supabase/migrations/0001_initial_schema.sql`;
+const RATING_SCALE_MIGRATION_PATH = `${PROJECT_ROOT}supabase/migrations/0003_rating_scale_0_to_5.sql`;
 const SEED_PATH = `${PROJECT_ROOT}supabase/seed.sql`;
 
 const PUBLIC_TABLES = [
@@ -32,10 +33,12 @@ const CRUD_OPERATIONS = ["select", "insert", "update", "delete"] as const;
 
 describe("Supabase SQL contract (static)", () => {
   let migration = "";
+  let ratingScaleMigration = "";
   let seed = "";
 
   beforeAll(() => {
     migration = readFileSync(MIGRATION_PATH, "utf8");
+    ratingScaleMigration = readFileSync(RATING_SCALE_MIGRATION_PATH, "utf8");
     seed = readFileSync(SEED_PATH, "utf8");
   });
 
@@ -56,6 +59,9 @@ describe("Supabase SQL contract (static)", () => {
   it("defines the score CHECK, date column, defaults, and unique rating", () => {
     expect(migration).toMatch(
       /check\s*\(\s*score\s*>=\s*0\s+and\s+score\s*<=\s*10\s+and\s+mod\s*\(\s*score\s*\*\s*10\s*,\s*5\s*\)\s*=\s*0\s*\)/i,
+    );
+    expect(ratingScaleMigration).toMatch(
+      /check\s*\(\s*score\s*>=\s*0\s+and\s+score\s*<=\s*5\s+and\s+mod\s*\(\s*score\s*\*\s*10\s*,\s*5\s*\)\s*=\s*0\s*\)/i,
     );
     expect(migration).toMatch(/watched_on\s+date\s+not null/i);
     expect(migration).toMatch(
@@ -275,7 +281,7 @@ describe.skipIf(!LIVE_SUITE_ENABLED)(
         .insert({
           entry_id: entry.id,
           user_id: ownerId,
-          score: 8,
+          score: 4,
           note: "fixture rating",
         })
         .select("id")
@@ -492,25 +498,25 @@ describe.skipIf(!LIVE_SUITE_ENABLED)(
         .insert({
           entry_id: entryId,
           user_id: fixtures.ownerId,
-          score: 8.5,
+          score: 4.5,
           note: "own rating",
         })
         .select("id, score, note")
         .single();
 
       expect(error).toBeNull();
-      expect(inserted?.score).toBe(8.5);
+      expect(inserted?.score).toBe(4.5);
       expect(inserted?.note).toBe("own rating");
 
       const { data: updated, error: updateError } = await owner
         .from("ratings")
-        .update({ score: 9, note: "updated" })
+        .update({ score: 5, note: "updated" })
         .eq("id", inserted!.id)
         .select("score, note")
         .single();
 
       expect(updateError).toBeNull();
-      expect(updated?.score).toBe(9);
+      expect(updated?.score).toBe(5);
       expect(updated?.note).toBe("updated");
     }, 60_000);
 
@@ -537,7 +543,7 @@ describe.skipIf(!LIVE_SUITE_ENABLED)(
         .insert({
           entry_id: entryId,
           user_id: fixtures.partnerId,
-          score: 7,
+          score: 3.5,
           note: "partner rating",
         })
         .select("id")
@@ -570,13 +576,13 @@ describe.skipIf(!LIVE_SUITE_ENABLED)(
         .single();
 
       expect(readError).toBeNull();
-      expect(unchanged?.score).toBe(7);
+      expect(unchanged?.score).toBe(3.5);
       expect(unchanged?.note).toBe("partner rating");
 
       const { error: impersonationError } = await owner.from("ratings").insert({
         entry_id: entryId,
         user_id: fixtures.partnerId,
-        score: 6,
+        score: 3,
       });
 
       expect(impersonationError?.code).toBe("42501");
@@ -637,8 +643,8 @@ describe.skipIf(!LIVE_SUITE_ENABLED)(
       expect(restoreError).toBeNull();
     }, 60_000);
 
-    it("accepts 0, 0.5, 8.5 and 10 while rejecting -0.5, 7.3 and 10.5", async () => {
-      for (const score of [0, 0.5, 8.5, 10]) {
+    it("accepts 0, 0.5, 4.5 and 5 while rejecting -0.5, 3.3 and 5.5", async () => {
+      for (const score of [0, 0.5, 4.5, 5]) {
         const entryId = await createEntry("2026-12-04", fixtures.ownerId);
 
         const { data, error } = await owner
@@ -655,7 +661,7 @@ describe.skipIf(!LIVE_SUITE_ENABLED)(
         expect(data?.score).toBe(score);
       }
 
-      for (const score of [-0.5, 7.3, 10.5]) {
+      for (const score of [-0.5, 3.3, 5.5]) {
         const entryId = await createEntry("2026-12-04", fixtures.ownerId);
 
         const { error } = await owner.from("ratings").insert({

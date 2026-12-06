@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { getServerLocale } from "@/lib/i18n-server";
 import { upsertCachedMovie } from "@/lib/movies";
 import { MAX_ENTRY_PHOTOS, removeDiaryMediaObjects } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
@@ -125,11 +126,15 @@ async function resolveMovieIdForEntry(
 
     let movieToCache: TmdbMovieResult = parsedTmdb.data;
     if (
-      movieToCache.runtimeMin === null &&
+      (movieToCache.runtimeMin === null ||
+        !movieToCache.overview ||
+        !movieToCache.imdbId ||
+        movieToCache.tmdbRating == null) &&
       process.env.TMDB_API_KEY?.trim()
     ) {
       try {
-        movieToCache = await getTmdbMovieDetails(movieToCache.tmdbId);
+        const locale = await getServerLocale();
+        movieToCache = await getTmdbMovieDetails(movieToCache.tmdbId, locale);
       } catch {
         // Fall back gracefully to the search payload if TMDB details fail.
       }

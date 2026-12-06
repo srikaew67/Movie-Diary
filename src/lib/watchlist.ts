@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { upsertCachedMovie } from "@/lib/movies";
+import { getSignedMediaUrls } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
 import type { TmdbMovieResult } from "@/lib/tmdb";
 import type { ManualMovieInput } from "@/lib/validation/entry";
@@ -10,6 +11,7 @@ export interface WatchlistProfile {
   id: string;
   display_name: string | null;
   avatar_url: string | null;
+  avatarSignedUrl?: string | null;
   accent_color: string | null;
 }
 
@@ -70,6 +72,8 @@ const WATCHLIST_SELECT = `
     overview,
     poster_path,
     poster_storage_path,
+    imdb_id,
+    tmdb_rating,
     created_at
   ),
   profile:profiles (
@@ -130,7 +134,29 @@ export async function getActiveWatchlist(
   }
 
   const rows = (data ?? []) as unknown as RawWatchlistRecord[];
-  return rows.map(projectWatchlistRow);
+  const items = rows.map(projectWatchlistRow);
+  const avatarPaths = items
+    .map((item) => item.addedByProfile?.avatar_url)
+    .filter((path): path is string => Boolean(path));
+
+  if (avatarPaths.length === 0) {
+    return items;
+  }
+
+  const signedAvatars = await getSignedMediaUrls(avatarPaths, supabase);
+  return items.map((item) =>
+    item.addedByProfile
+      ? {
+          ...item,
+          addedByProfile: {
+            ...item.addedByProfile,
+            avatarSignedUrl: item.addedByProfile.avatar_url
+              ? (signedAvatars[item.addedByProfile.avatar_url] ?? null)
+              : null,
+          },
+        }
+      : item,
+  );
 }
 
 /**

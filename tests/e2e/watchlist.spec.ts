@@ -66,7 +66,7 @@ test.describe("Watchlist & One-Tap Mark as Watched E2E Flow", () => {
     await expect(page.getByText(movieTitle)).toBeVisible();
 
     await page.getByLabel(/watched on/i).fill("2026-12-04");
-    await page.getByLabel(/your score numeric input/i).fill("9.0");
+    await page.getByLabel(/your score numeric input/i).fill("4.5");
     await page.getByRole("button", { name: /save entry/i }).click();
 
     await expect(page).toHaveURL(/\/entries\/[0-9a-f-]+$/);

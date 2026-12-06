@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { BookmarkPlus, Film, Loader2, PenLine, Search } from "lucide-react";
 
 import { addToWatchlistAction } from "@/app/watchlist/actions";
+import { useI18n } from "@/components/i18n-provider";
+import { TmdbRatingBadge } from "@/components/imdb-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -56,6 +58,7 @@ function SearchPosterThumb({
  * manual movie fallback, and an optional recommendation note.
  */
 export function AddToWatchlistForm() {
+  const { locale, dict } = useI18n();
   const router = useRouter();
   const [mode, setMode] = React.useState<AddMode>("tmdb");
 
@@ -101,7 +104,7 @@ export function AddToWatchlistForm() {
 
     try {
       const response = await fetch(
-        `/api/tmdb/search?q=${encodeURIComponent(trimmed)}`,
+        `/api/tmdb/search?q=${encodeURIComponent(trimmed)}&lang=${locale}`,
       );
       const data = (await response.json().catch(() => ({}))) as {
         results?: TmdbMovieResult[];
@@ -304,6 +307,11 @@ export function AddToWatchlistForm() {
                   ))}
                 </div>
               ) : null}
+              {selectedTmdbMovie.overview ? (
+                <p className="line-clamp-3 text-xs leading-relaxed text-muted-foreground">
+                  {selectedTmdbMovie.overview}
+                </p>
+              ) : null}
             </div>
           </div>
         ) : mode === "tmdb" ? (
@@ -313,7 +321,7 @@ export function AddToWatchlistForm() {
                 type="search"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Search by movie title..."
+                placeholder={dict.watchlist.searchPlaceholder}
                 aria-label="Search TMDB movies"
                 className="h-10"
               />
@@ -330,7 +338,7 @@ export function AddToWatchlistForm() {
                 ) : (
                   <Search className="size-4" aria-hidden="true" />
                 )}
-                <span>Search</span>
+                <span>{dict.entryForm.searchBtn}</span>
               </Button>
             </form>
 
@@ -360,7 +368,7 @@ export function AddToWatchlistForm() {
                         title={movie.title}
                       />
                       <div className="min-w-0 flex-1 space-y-1">
-                        <div className="flex items-baseline gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="font-heading text-base font-medium text-foreground">
                             {movie.title}
                           </span>
@@ -369,6 +377,10 @@ export function AddToWatchlistForm() {
                               {movie.year}
                             </span>
                           ) : null}
+                          <TmdbRatingBadge
+                            rating={movie.tmdbRating}
+                            size="xs"
+                          />
                         </div>
                         {movie.genres.length > 0 ? (
                           <p className="text-xs text-muted-foreground">
@@ -434,13 +446,13 @@ export function AddToWatchlistForm() {
         {(mode === "manual" || selectedTmdbMovie) && (
           <form onSubmit={handleSubmit} className="space-y-3 border-t border-border/70 pt-3">
             <div className="space-y-1.5">
-              <Label htmlFor="watchlist-note">Why watch this? (optional)</Label>
+              <Label htmlFor="watchlist-note">{dict.watchlist.noteLabel}</Label>
               <Textarea
                 id="watchlist-note"
                 rows={2}
                 value={note}
                 onChange={(event) => setNote(event.target.value)}
-                placeholder="Festival pick, rainy Sunday idea, friend recommendation..."
+                placeholder={dict.watchlist.notePlaceholder}
               />
             </div>
 
@@ -460,7 +472,11 @@ export function AddToWatchlistForm() {
                 ) : (
                   <BookmarkPlus className="size-4" aria-hidden="true" />
                 )}
-                <span>Add to watchlist</span>
+                <span>
+                  {isPending
+                    ? dict.watchlist.adding
+                    : dict.watchlist.addToWatchlist}
+                </span>
               </Button>
             </div>
           </form>

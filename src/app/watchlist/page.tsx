@@ -5,6 +5,8 @@ import { AddToWatchlistForm } from "@/app/watchlist/add-to-watchlist-form";
 import { NavShell } from "@/components/nav-shell";
 import { Badge } from "@/components/ui/badge";
 import { WatchlistCard } from "@/components/watchlist-card";
+import { getDictionary } from "@/lib/i18n";
+import { getServerLocale } from "@/lib/i18n-server";
 import { createClient } from "@/lib/supabase/server";
 import { getActiveWatchlist } from "@/lib/watchlist";
 
@@ -21,7 +23,11 @@ export default async function WatchlistPage() {
     redirect("/login");
   }
 
-  const items = await getActiveWatchlist(supabase);
+  const [locale, items] = await Promise.all([
+    getServerLocale(),
+    getActiveWatchlist(supabase),
+  ]);
+  const dict = getDictionary(locale);
 
   return (
     <NavShell>
@@ -30,17 +36,19 @@ export default async function WatchlistPage() {
           <div className="space-y-1">
             <div className="flex items-center gap-2.5">
               <h1 className="font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
-                Watchlist
+                {dict.watchlist.title}
               </h1>
               {items.length > 0 ? (
                 <Badge variant="secondary" className="tabular-nums">
-                  {items.length} {items.length === 1 ? "film" : "films"}
+                  {items.length}{" "}
+                  {items.length === 1
+                    ? dict.watchlist.filmSingular
+                    : dict.watchlist.filmPlural}
                 </Badge>
               ) : null}
             </div>
             <p className="text-sm text-muted-foreground">
-              Films you both want to watch next — mark any item watched in one
-              tap.
+              {dict.watchlist.subtitle}
             </p>
           </div>
         </header>
@@ -54,11 +62,10 @@ export default async function WatchlistPage() {
             </div>
             <div className="space-y-1">
               <h2 className="font-heading text-xl font-semibold text-foreground">
-                Your shared watchlist is empty
+                {dict.watchlist.emptyTitle}
               </h2>
               <p className="max-w-md text-sm text-muted-foreground">
-                Search for a film above or add one manually to queue it up for
-                your next movie night.
+                {dict.watchlist.emptyDesc}
               </p>
             </div>
           </div>

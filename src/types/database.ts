@@ -24,16 +24,19 @@ export type Database = {
           created_at: string;
           email: string;
           role: AllowedUserRole;
+          username: string | null;
         };
         Insert: {
           created_at?: string;
           email: string;
           role: AllowedUserRole;
+          username?: string | null;
         };
         Update: {
           created_at?: string;
           email?: string;
           role?: AllowedUserRole;
+          username?: string | null;
         };
         Relationships: [];
       };
@@ -66,6 +69,7 @@ export type Database = {
           created_at: string;
           genres: string[] | null;
           id: string;
+          imdb_id?: string | null;
           original_title: string | null;
           overview: string | null;
           poster_path: string | null;
@@ -73,12 +77,14 @@ export type Database = {
           runtime_min: number | null;
           title: string;
           tmdb_id: number | null;
+          tmdb_rating?: number | null;
           year: number | null;
         };
         Insert: {
           created_at?: string;
           genres?: string[] | null;
           id?: string;
+          imdb_id?: string | null;
           original_title?: string | null;
           overview?: string | null;
           poster_path?: string | null;
@@ -86,12 +92,14 @@ export type Database = {
           runtime_min?: number | null;
           title: string;
           tmdb_id?: number | null;
+          tmdb_rating?: number | null;
           year?: number | null;
         };
         Update: {
           created_at?: string;
           genres?: string[] | null;
           id?: string;
+          imdb_id?: string | null;
           original_title?: string | null;
           overview?: string | null;
           poster_path?: string | null;
@@ -99,6 +107,7 @@ export type Database = {
           runtime_min?: number | null;
           title?: string;
           tmdb_id?: number | null;
+          tmdb_rating?: number | null;
           year?: number | null;
         };
         Relationships: [];

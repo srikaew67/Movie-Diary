@@ -121,22 +121,22 @@ const SAMPLE_ROWS: RawEntryRecord[] = [
     originalTitle: "花樣年華",
     watchedOn: "2026-12-04",
     genres: ["Drama", "Romance"],
-    ownerScore: 9.5,
-    partnerScore: 8.5, // avg 9.0, higherBy: me
+    ownerScore: 4.5,
+    partnerScore: 3.5, // avg 4.0, higherBy: me
   }),
   makeRawEntry("e-dune", {
     title: "Dune: Part Two",
     watchedOn: "2026-06-15",
     genres: ["Sci-Fi", "Adventure"],
-    ownerScore: 7.0,
-    partnerScore: 9.0, // avg 8.0, higherBy: partner
+    ownerScore: 3.0,
+    partnerScore: 4.0, // avg 3.5, higherBy: partner
   }),
   makeRawEntry("e-past", {
     title: "Past Lives",
     watchedOn: "2025-11-20",
     genres: ["Drama", "Romance"],
-    ownerScore: 8.0,
-    partnerScore: 8.0, // avg 8.0, higherBy: tie
+    ownerScore: 3.5,
+    partnerScore: 3.5, // avg 3.5, higherBy: tie
   }),
   makeRawEntry("e-blind-unrated", {
     title: "Blind Secret Film",
@@ -144,7 +144,7 @@ const SAMPLE_ROWS: RawEntryRecord[] = [
     genres: ["Mystery"],
     blindRating: true,
     ownerScore: null,
-    partnerScore: 9.5, // hidden to owner! averageScore must be null
+    partnerScore: 4.5, // hidden to owner! averageScore must be null
   }),
   makeRawEntry("e-blind-self-only", {
     title: "Blind Partner High",
@@ -152,7 +152,7 @@ const SAMPLE_ROWS: RawEntryRecord[] = [
     genres: ["Thriller"],
     blindRating: true,
     ownerScore: null,
-    partnerScore: 2.0, // hidden to owner! higherBy: partner must NOT match
+    partnerScore: 1.0, // hidden to owner! higherBy: partner must NOT match
   }),
 ];
 
@@ -189,17 +189,17 @@ describe("getTimelineEntries filtering and blind-rating protection", () => {
   it("filters by minScore and maxScore against visible averageScore without leaking hidden blind ratings", async () => {
     const client = makeMockSupabase(SAMPLE_ROWS);
 
-    // Blind Secret Film has partnerScore 9.5 (hidden to owner), so visible averageScore is null.
-    // Filtering minScore: 8.5 must return ONLY In the Mood for Love (9.0), NEVER Blind Secret Film!
-    const highScores = await getTimelineEntries({ minScore: 8.5 }, client);
+    // Blind Secret Film has partnerScore 4.5 (hidden to owner), so visible averageScore is null.
+    // Filtering minScore: 4.0 must return ONLY In the Mood for Love (4.0), NEVER Blind Secret Film!
+    const highScores = await getTimelineEntries({ minScore: 4.0 }, client);
     expect(highScores.entries.map((e) => e.id)).toEqual(["e-mood"]);
 
-    // Filtering maxScore: 5.0 must NOT return Blind Partner High (partnerScore 2.0 is hidden)
-    const lowScores = await getTimelineEntries({ maxScore: 5.0 }, client);
+    // Filtering maxScore: 2.0 must NOT return Blind Partner High (partnerScore 1.0 is hidden)
+    const lowScores = await getTimelineEntries({ maxScore: 2.0 }, client);
     expect(lowScores.entries).toEqual([]);
 
     const bandScores = await getTimelineEntries(
-      { minScore: 8.0, maxScore: 8.0 },
+      { minScore: 3.5, maxScore: 3.5 },
       client,
     );
     expect(bandScores.entries.map((e) => e.id)).toEqual(["e-dune", "e-past"]);
@@ -254,8 +254,8 @@ describe("parseTimelineSearchParams", () => {
         q: "  mood  ",
         year: "2026",
         genre: "Drama",
-        minScore: "7.5",
-        maxScore: "9.5",
+        minScore: "3.5",
+        maxScore: "4.5",
         higherBy: "partner",
       }),
     ).toEqual({
@@ -263,8 +263,8 @@ describe("parseTimelineSearchParams", () => {
       q: "mood",
       year: 2026,
       genre: "Drama",
-      minScore: 7.5,
-      maxScore: 9.5,
+      minScore: 3.5,
+      maxScore: 4.5,
       higherBy: "partner",
     });
 

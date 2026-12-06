@@ -108,6 +108,21 @@ describe("validatePhotoBatch", () => {
     }
   });
 
+  it("accepts mobile camera/gallery files with image/jpg or empty MIME when image extension is valid", () => {
+    const mobileFiles = [
+      makeMockFile({ name: "camera.JPG", type: "" }),
+      makeMockFile({ name: "iphone.HEIC", type: "" }),
+      makeMockFile({ name: "android.jpg", type: "image/jpg" }),
+      makeMockFile({ name: "android-pjpeg.jpg", type: "image/pjpeg" }),
+      makeMockFile({ name: "param.jpg", type: "image/jpeg; charset=binary" }),
+    ];
+
+    expect(validatePhotoBatch(mobileFiles)).toEqual({
+      valid: true,
+      files: mobileFiles,
+    });
+  });
+
   it("rejects empty files (size <= 0)", () => {
     const zeroByte = validatePhotoBatch([
       makeMockFile({ name: "empty.jpg", size: 0 }),
@@ -158,6 +173,22 @@ describe("buildDiaryStoragePath and isSafeDiaryStoragePath", () => {
     expect(() =>
       buildDiaryStoragePath("entry", "user-123", "image/svg+xml"),
     ).toThrow();
+  });
+
+  it("falls back to crypto.getRandomValues when crypto.randomUUID is unavailable (e.g. HTTP LAN dev)", () => {
+    const originalCrypto = globalThis.crypto;
+    vi.stubGlobal("crypto", {
+      getRandomValues: (arr: Uint8Array) => originalCrypto.getRandomValues(arr),
+    });
+
+    try {
+      const path = buildDiaryStoragePath("entry", "user-1", "image/jpeg");
+      expect(path).toMatch(
+        /^user-1\/entries\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.jpg$/,
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("validates safe relative image paths and rejects traversal, URLs, and SVGs", () => {

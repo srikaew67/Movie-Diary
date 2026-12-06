@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 import { updateEntryAction } from "@/app/entries/actions";
+import { useI18n } from "@/components/i18n-provider";
 import {
   PhotoUploader,
   type UploadedPhotoItem,
@@ -60,6 +61,7 @@ export function EditEntryForm({
   initialBlindRating,
   initialPhotos = [],
 }: EditEntryFormProps) {
+  const { dict } = useI18n();
   const [watchedOn, setWatchedOn] = React.useState(initialWatchedOn);
   const [watchedWhere, setWatchedWhere] = React.useState(
     initialWatchedWhere ?? "",
@@ -122,10 +124,10 @@ export function EditEntryForm({
           className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
-          <span>Back to entry</span>
+          <span>{dict.entryDetail.backToDiary}</span>
         </Link>
         <h1 className="mt-2 font-heading text-3xl font-semibold tracking-tight">
-          Edit Entry
+          {dict.entryForm.editTitle}
         </h1>
         <p className="text-sm text-muted-foreground">
           {movieTitle}
@@ -136,11 +138,8 @@ export function EditEntryForm({
       <form onSubmit={handleSubmit} className="space-y-6">
         <Card>
           <CardHeader>
-            <CardTitle>Watching details</CardTitle>
-            <CardDescription>
-              Update when and where you watched it, the shared memory, or blind
-              rating mode.
-            </CardDescription>
+            <CardTitle>{dict.entryForm.step2Title}</CardTitle>
+            <CardDescription>{dict.entryForm.editSubtitle}</CardDescription>
           </CardHeader>
 
           <CardContent className="space-y-4">
@@ -151,7 +150,7 @@ export function EditEntryForm({
                   className="inline-flex items-center gap-1.5"
                 >
                   <Calendar className="size-3.5" aria-hidden="true" />
-                  <span>Watched on *</span>
+                  <span>{dict.entryForm.watchedOnLabel} *</span>
                 </Label>
                 <Input
                   id="edit-watched-on"
@@ -169,14 +168,14 @@ export function EditEntryForm({
                   className="inline-flex items-center gap-1.5"
                 >
                   <MapPin className="size-3.5" aria-hidden="true" />
-                  <span>Where</span>
+                  <span>{dict.entryForm.watchedWhereLabel}</span>
                 </Label>
                 <Input
                   id="edit-watched-where"
                   name="watched_where"
                   value={watchedWhere}
                   onChange={(event) => setWatchedWhere(event.target.value)}
-                  placeholder="Living room, cinema..."
+                  placeholder={dict.entryForm.watchedWherePlaceholder}
                 />
               </div>
             </div>
@@ -187,26 +186,28 @@ export function EditEntryForm({
                 className="inline-flex items-center gap-1.5"
               >
                 <Sparkles className="size-3.5" aria-hidden="true" />
-                <span>Occasion</span>
+                <span>{dict.entryForm.occasionLabel}</span>
               </Label>
               <Input
                 id="edit-occasion"
                 name="occasion"
                 value={occasion}
                 onChange={(event) => setOccasion(event.target.value)}
-                placeholder="Friday movie night, anniversary..."
+                placeholder={dict.entryForm.occasionPlaceholder}
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="edit-shared-note">Shared memory</Label>
+              <Label htmlFor="edit-shared-note">
+                {dict.entryForm.sharedNoteLabel}
+              </Label>
               <Textarea
                 id="edit-shared-note"
                 name="shared_note"
                 rows={4}
                 value={sharedNote}
                 onChange={(event) => setSharedNote(event.target.value)}
-                placeholder="Shared memories from watching together..."
+                placeholder={dict.entryForm.sharedNotePlaceholder}
               />
             </div>
 
@@ -225,11 +226,10 @@ export function EditEntryForm({
               <div className="space-y-0.5">
                 <span className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground">
                   <EyeOff className="size-3.5 text-primary" aria-hidden="true" />
-                  <span>Blind rating</span>
+                  <span>{dict.entryForm.blindRatingLabel}</span>
                 </span>
                 <p className="text-xs text-muted-foreground">
-                  Hide partner&apos;s score and note until both ratings are
-                  submitted.
+                  {dict.entryForm.blindRatingDesc}
                 </p>
               </div>
             </label>
@@ -238,11 +238,8 @@ export function EditEntryForm({
 
         <Card>
           <CardHeader>
-            <CardTitle>Memories &amp; photos</CardTitle>
-            <CardDescription>
-              Keep, remove, or add up to {MAX_ENTRY_PHOTOS} private photos for
-              this entry.
-            </CardDescription>
+            <CardTitle>{dict.entryDetail.memoriesAndPhotos}</CardTitle>
+            <CardDescription>{dict.entryForm.step3Desc}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {initialPhotos.length > 0 ? (
@@ -342,7 +339,7 @@ export function EditEntryForm({
 
         <div className="flex items-center justify-end gap-3">
           <Button type="button" variant="outline" asChild>
-            <Link href={`/entries/${entryId}`}>Cancel</Link>
+            <Link href={`/entries/${entryId}`}>{dict.entryForm.cancel}</Link>
           </Button>
           <Button
             type="submit"
@@ -352,10 +349,10 @@ export function EditEntryForm({
             {isPending ? (
               <>
                 <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                <span>Saving...</span>
+                <span>{dict.entryForm.saving}</span>
               </>
             ) : (
-              <span>Save changes</span>
+              <span>{dict.entryForm.saveChanges}</span>
             )}
           </Button>
         </div>

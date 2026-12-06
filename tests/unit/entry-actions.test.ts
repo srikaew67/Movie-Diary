@@ -136,7 +136,7 @@ describe("entry server actions", () => {
         occasion: "Friday night",
         shared_note: "Great popcorn",
         blind_rating: true,
-        score: 8.5,
+        score: 4.5,
         rating_note: "  Loved the soundtrack ",
       }),
     ).rejects.toThrow(`NEXT_REDIRECT:/entries/${ENTRY_ID}`);
@@ -158,7 +158,7 @@ describe("entry server actions", () => {
       expect.objectContaining({
         entry_id: ENTRY_ID,
         user_id: USER_ID,
-        score: 8.5,
+        score: 4.5,
         note: "Loved the soundtrack",
         updated_at: expect.any(String),
       }),
@@ -295,7 +295,7 @@ describe("entry server actions", () => {
     const result = await createEntryAction({
       movie_id: MOVIE_ID,
       watched_on: "2026-12-04",
-      score: 8.5,
+      score: 4.5,
       photos: [{ storage_path: `${USER_ID}/entries/preuploaded.jpg` }],
     });
 
@@ -348,7 +348,7 @@ describe("entry server actions", () => {
     const result = await createEntryAction({
       movie_id: MOVIE_ID,
       watched_on: "2026-12-04",
-      score: 8.5,
+      score: 4.5,
       photos: [{ storage_path: `${USER_ID}/entries/preuploaded.jpg` }],
     });
 
@@ -437,7 +437,7 @@ describe("entry server actions", () => {
   it("upsertMyRatingAction validates score and upserts only for user.id", async () => {
     const invalid = await upsertMyRatingAction({
       entryId: ENTRY_ID,
-      score: 7.3,
+      score: 3.3,
       note: "bad step",
     });
     expect(invalid.error).toMatch(/0\.5/);
@@ -458,7 +458,7 @@ describe("entry server actions", () => {
 
     const result = await upsertMyRatingAction({
       entryId: ENTRY_ID,
-      score: 9.0,
+      score: 4.5,
       note: "  Still holds up! ",
     });
 
@@ -467,7 +467,7 @@ describe("entry server actions", () => {
       expect.objectContaining({
         entry_id: ENTRY_ID,
         user_id: USER_ID,
-        score: 9.0,
+        score: 4.5,
         note: "Still holds up!",
         updated_at: expect.any(String),
       }),

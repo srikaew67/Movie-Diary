@@ -1,5 +1,10 @@
 import { createBrowserClient } from "@supabase/ssr";
 
+import {
+  parseBrowserCookies,
+  serializeBrowserCookie,
+  withSessionCookieOptions,
+} from "@/lib/supabase/session-cookie";
 import type { Database } from "@/types/database";
 
 /**
@@ -17,5 +22,23 @@ export function createClient() {
     );
   }
 
-  return createBrowserClient<Database>(url, anonKey);
+  return createBrowserClient<Database>(url, anonKey, {
+    cookies:
+      typeof document !== "undefined"
+        ? {
+            getAll() {
+              return parseBrowserCookies(document.cookie);
+            },
+            setAll(cookiesToSet) {
+              cookiesToSet.forEach(({ name, value, options }) => {
+                document.cookie = serializeBrowserCookie(
+                  name,
+                  value,
+                  withSessionCookieOptions(options),
+                );
+              });
+            },
+          }
+        : undefined,
+  });
 }

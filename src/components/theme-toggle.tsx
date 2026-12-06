@@ -4,18 +4,19 @@ import { useSyncExternalStore } from "react";
 import { Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 
+import { useI18n } from "@/components/i18n-provider";
 import { Button } from "@/components/ui/button";
 
 type ThemeOption = {
   value: "light" | "dark" | "system";
-  label: string;
+  labelKey: "light" | "dark" | "system";
   icon: LucideIcon;
 };
 
 const THEME_OPTIONS: readonly ThemeOption[] = [
-  { value: "light", label: "Light", icon: Sun },
-  { value: "dark", label: "Dark", icon: Moon },
-  { value: "system", label: "System", icon: Monitor },
+  { value: "light", labelKey: "light", icon: Sun },
+  { value: "dark", labelKey: "dark", icon: Moon },
+  { value: "system", labelKey: "system", icon: Monitor },
 ];
 
 const emptySubscribe = () => () => {};
@@ -25,6 +26,7 @@ const emptySubscribe = () => () => {};
  */
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
+  const { dict } = useI18n();
   const mounted = useSyncExternalStore(
     emptySubscribe,
     () => true,
@@ -38,7 +40,7 @@ export function ThemeToggle() {
       aria-label="Color theme"
       className="inline-flex flex-wrap items-center gap-2"
     >
-      {THEME_OPTIONS.map(({ value, label, icon: Icon }) => {
+      {THEME_OPTIONS.map(({ value, labelKey, icon: Icon }) => {
         const isActive = mounted && activeTheme === value;
         return (
           <Button
@@ -51,7 +53,7 @@ export function ThemeToggle() {
             className="gap-2"
           >
             <Icon className="size-4" aria-hidden="true" />
-            <span>{label}</span>
+            <span>{dict.settings[labelKey]}</span>
           </Button>
         );
       })}

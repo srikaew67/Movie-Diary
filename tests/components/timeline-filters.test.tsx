@@ -86,26 +86,26 @@ describe("TimelineFilters", () => {
     expect(mockPush).toHaveBeenLastCalledWith("/?view=list&higherBy=partner");
 
     const minScoreInput = screen.getByLabelText(/min score/i);
-    fireEvent.change(minScoreInput, { target: { value: "7.5" } });
+    fireEvent.change(minScoreInput, { target: { value: "3.5" } });
     fireEvent.blur(minScoreInput);
 
     await waitFor(() => {
-      expect(mockPush).toHaveBeenLastCalledWith("/?view=list&minScore=7.5");
+      expect(mockPush).toHaveBeenLastCalledWith("/?view=list&minScore=3.5");
     });
 
     const maxScoreInput = screen.getByLabelText(/max score/i);
-    fireEvent.change(maxScoreInput, { target: { value: "9" } });
+    fireEvent.change(maxScoreInput, { target: { value: "4.5" } });
     fireEvent.blur(maxScoreInput);
 
     await waitFor(() => {
-      expect(mockPush).toHaveBeenLastCalledWith("/?view=list&maxScore=9");
+      expect(mockPush).toHaveBeenLastCalledWith("/?view=list&maxScore=4.5");
     });
   });
 
   it("shows Clear filters button when filters are active and clears all filters while preserving view", async () => {
     mockUseSearchParams.mockReturnValue(
       new URLSearchParams(
-        "view=list&page=2&q=mood&year=2026&genre=Drama&minScore=7&maxScore=9&higherBy=me",
+        "view=list&page=2&q=mood&year=2026&genre=Drama&minScore=3&maxScore=5&higherBy=me",
       ),
     );
     const user = userEvent.setup();
@@ -138,10 +138,10 @@ describe("TimelineFilters", () => {
     expect(mockPush).toHaveBeenLastCalledWith("/");
 
     const minScoreInput = screen.getByLabelText(/min score/i);
-    await user.type(minScoreInput, "8");
+    await user.type(minScoreInput, "4");
 
     await waitFor(() => {
-      expect(mockPush).toHaveBeenCalledWith("/?genre=Drama&minScore=8");
+      expect(mockPush).toHaveBeenCalledWith("/?genre=Drama&minScore=4");
     });
 
     const searchInput = screen.getByLabelText(/search movies/i);
@@ -154,7 +154,7 @@ describe("TimelineFilters", () => {
 
   it("does not schedule spurious stale debounce updates after Clear filters when q and minScore were non-empty, and still debounces subsequent input", async () => {
     mockUseSearchParams.mockReturnValue(
-      new URLSearchParams("q=dune&genre=Drama&minScore=7"),
+      new URLSearchParams("q=dune&genre=Drama&minScore=3"),
     );
     const user = userEvent.setup();
 
@@ -175,12 +175,12 @@ describe("TimelineFilters", () => {
 
     // Typing a new score afterward must still trigger a debounced update
     const minScoreInput = screen.getByLabelText(/min score/i);
-    await user.type(minScoreInput, "8");
+    await user.type(minScoreInput, "4");
 
     await waitFor(() => {
       expect(mockPush).toHaveBeenCalledTimes(2);
       expect(mockPush).toHaveBeenLastCalledWith(
-        "/?q=dune&genre=Drama&minScore=8",
+        "/?q=dune&genre=Drama&minScore=4",
       );
     });
   });

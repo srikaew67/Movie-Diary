@@ -88,6 +88,16 @@ describe("WatchlistCard", () => {
       "href",
       "/entries/new?movieId=44444444-4444-4444-8444-444444444444&watchlistId=77777777-7777-4777-8777-777777777777",
     );
+
+    const itemWithTmdbRating = makeWatchlistItem({
+      movie: {
+        ...makeWatchlistItem().movie,
+        imdb_id: "tt13238346",
+        tmdb_rating: 7.8,
+      },
+    });
+    render(<WatchlistCard item={itemWithTmdbRating} />);
+    expect(screen.getByTestId("tmdb-rating-badge")).toHaveTextContent("7.8");
   });
 
   it("renders fallback poster when poster_path is missing", () => {

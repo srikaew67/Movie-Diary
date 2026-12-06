@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
+import { withSessionCookieOptions } from "@/lib/supabase/session-cookie";
 import type { Database } from "@/types/database";
 
 /**
@@ -30,7 +31,7 @@ export async function createClient() {
       setAll(cookiesToSet) {
         try {
           cookiesToSet.forEach(({ name, value, options }) => {
-            cookieStore.set(name, value, options);
+            cookieStore.set(name, value, withSessionCookieOptions(options));
           });
         } catch {
           // Called from a Server Component, where cookies are read-only.

@@ -3,17 +3,19 @@
 import * as React from "react";
 import { ImagePlus, Loader2, Trash2, UploadCloud } from "lucide-react";
 
+import { ImageCropDialog } from "@/components/image-crop-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  ALLOWED_PHOTO_MIME_TYPES,
   DIARY_MEDIA_BUCKET,
   MAX_ENTRY_PHOTOS,
   buildDiaryStoragePath,
+  resolvePhotoMimeType,
   validatePhotoBatch,
 } from "@/lib/storage-shared";
 import { createClient } from "@/lib/supabase/client";
+import { cn } from "@/lib/utils";
 
 export interface UploadedPhotoItem {
   storage_path: string;
@@ -23,7 +25,7 @@ export interface UploadedPhotoItem {
 }
 
 export interface PhotoUploaderProps {
-  mode: "poster" | "entry";
+  mode: "poster" | "entry" | "avatar";
   maxFiles?: number;
   existingCount?: number;
   value: UploadedPhotoItem[];
@@ -34,7 +36,7 @@ export interface PhotoUploaderProps {
   description?: string;
 }
 
-const ACCEPT_ATTRIBUTE = ALLOWED_PHOTO_MIME_TYPES.join(",");
+const ACCEPT_ATTRIBUTE = "image/*";
 
 function createPreviewUrl(file: File): string {
   if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
@@ -71,6 +73,11 @@ export function PhotoUploader({
 }: PhotoUploaderProps) {
   const inputId = React.useId();
   const inputRef = React.useRef<HTMLInputElement>(null);
+  const valueRef = React.useRef(value);
+  React.useEffect(() => {
+    valueRef.current = value;
+  }, [value]);
+  const [cropQueue, setCropQueue] = React.useState<File[]>([]);
   const [error, setError] = React.useState<string | null>(null);
   const [progress, setProgress] = React.useState<{
     completed: number;
@@ -78,7 +85,8 @@ export function PhotoUploader({
   } | null>(null);
 
   const effectiveMaxFiles =
-    maxFiles ?? (mode === "poster" ? 1 : MAX_ENTRY_PHOTOS);
+    maxFiles ??
+    (mode === "poster" || mode === "avatar" ? 1 : MAX_ENTRY_PHOTOS);
   const currentTotal = Math.max(0, existingCount) + value.length;
   const remainingSlots = Math.max(0, effectiveMaxFiles - currentTotal);
   const isUploading = progress !== null;
@@ -91,7 +99,61 @@ export function PhotoUploader({
     [onUploadingChange],
   );
 
-  const handleFilesSelected = async (
+  const uploadConfirmedFile = async (file: File) => {
+    setError(null);
+
+    try {
+      const supabase = createClient();
+      const {
+        data: { user },
+        error: authError,
+      } = await supabase.auth.getUser();
+
+      if (authError || !user) {
+        setError("You must be signed in to upload photos.");
+        return;
+      }
+
+      setUploadingState({ completed: 0, total: 1 });
+      const contentType = resolvePhotoMimeType(file) ?? file.type;
+      const storagePath = buildDiaryStoragePath(mode, user.id, contentType);
+
+      const { error: uploadError } = await supabase.storage
+        .from(DIARY_MEDIA_BUCKET)
+        .upload(storagePath, file, {
+          contentType,
+          upsert: false,
+        });
+
+      if (uploadError) {
+        setError(`Failed to upload "${file.name}": ${uploadError.message}`);
+        return;
+      }
+
+      const uploadedItem: UploadedPhotoItem = {
+        storage_path: storagePath,
+        caption: "",
+        previewUrl: createPreviewUrl(file),
+        fileName: file.name,
+      };
+
+      setUploadingState({ completed: 1, total: 1 });
+      const nextItems = [...valueRef.current, uploadedItem];
+      valueRef.current = nextItems;
+      onChange(nextItems);
+    } catch (uploadException) {
+      setError(
+        uploadException instanceof Error
+          ? uploadException.message
+          : "Could not upload image right now.",
+      );
+    } finally {
+      setUploadingState(null);
+      setCropQueue((prev) => prev.slice(1));
+    }
+  };
+
+  const handleFilesSelected = (
     event: React.ChangeEvent<HTMLInputElement>,
   ) => {
     const fileList = event.target.files;
@@ -109,68 +171,24 @@ export function PhotoUploader({
 
     if (!validation.valid) {
       setError(validation.error);
-      event.target.value = "";
+      setTimeout(() => {
+        if (inputRef.current) {
+          inputRef.current.value = "";
+        }
+      }, 0);
       return;
     }
 
-    try {
-      const supabase = createClient();
-      const {
-        data: { user },
-        error: authError,
-      } = await supabase.auth.getUser();
-
-      if (authError || !user) {
-        setError("You must be signed in to upload photos.");
-        event.target.value = "";
-        return;
+    setCropQueue((prev) => [...prev, ...validation.files]);
+    setTimeout(() => {
+      if (inputRef.current) {
+        inputRef.current.value = "";
       }
+    }, 0);
+  };
 
-      const uploadedItems: UploadedPhotoItem[] = [];
-      const total = validation.files.length;
-      setUploadingState({ completed: 0, total });
-
-      for (let index = 0; index < validation.files.length; index++) {
-        const file = validation.files[index];
-        const storagePath = buildDiaryStoragePath(mode, user.id, file.type);
-
-        const { error: uploadError } = await supabase.storage
-          .from(DIARY_MEDIA_BUCKET)
-          .upload(storagePath, file, {
-            contentType: file.type,
-            upsert: false,
-          });
-
-        if (uploadError) {
-          setError(
-            `Failed to upload "${file.name}": ${uploadError.message}`,
-          );
-          break;
-        }
-
-        uploadedItems.push({
-          storage_path: storagePath,
-          caption: "",
-          previewUrl: createPreviewUrl(file),
-          fileName: file.name,
-        });
-
-        setUploadingState({ completed: index + 1, total });
-      }
-
-      if (uploadedItems.length > 0) {
-        onChange([...value, ...uploadedItems]);
-      }
-    } catch (uploadException) {
-      setError(
-        uploadException instanceof Error
-          ? uploadException.message
-          : "Could not upload image right now.",
-      );
-    } finally {
-      setUploadingState(null);
-      event.target.value = "";
-    }
+  const handleCropCancel = () => {
+    setCropQueue((prev) => prev.slice(1));
   };
 
   const handleCaptionChange = (index: number, caption: string) => {
@@ -200,11 +218,17 @@ export function PhotoUploader({
   };
 
   const defaultLabel =
-    mode === "poster" ? "Upload poster image" : "Upload photos";
+    mode === "poster"
+      ? "Upload poster image"
+      : mode === "avatar"
+        ? "Upload profile picture"
+        : "Upload photos";
   const defaultDescription =
     mode === "poster"
       ? "Optional private poster image (JPEG, PNG, WebP, GIF, HEIC up to 10 MB)."
-      : `Add up to ${effectiveMaxFiles} private memories (JPEG, PNG, WebP, GIF, HEIC up to 10 MB each).`;
+      : mode === "avatar"
+        ? "Private profile photo (JPEG, PNG, WebP, GIF, HEIC up to 10 MB)."
+        : `Add up to ${effectiveMaxFiles} private memories (JPEG, PNG, WebP, GIF, HEIC up to 10 MB each).`;
 
   return (
     <div className="space-y-3">
@@ -226,46 +250,58 @@ export function PhotoUploader({
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <input
-          ref={inputRef}
-          id={inputId}
-          type="file"
-          accept={ACCEPT_ATTRIBUTE}
-          multiple={mode === "entry" && effectiveMaxFiles > 1}
-          disabled={disabled || isUploading || remainingSlots === 0}
-          onChange={handleFilesSelected}
-          aria-label={label ?? defaultLabel}
-          className="sr-only"
-        />
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={disabled || isUploading || remainingSlots === 0}
-          onClick={() => inputRef.current?.click()}
-        >
-          {isUploading ? (
-            <>
-              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-              <span>
-                Uploading {progress.completed} of {progress.total}...
-              </span>
-            </>
-          ) : (
-            <>
-              <UploadCloud className="size-4" aria-hidden="true" />
-              <span>
-                {mode === "poster"
-                  ? value.length > 0
-                    ? "Poster uploaded"
-                    : "Choose poster"
-                  : remainingSlots === 0
-                    ? "Photo limit reached"
-                    : "Choose photos"}
-              </span>
-            </>
-          )}
-        </Button>
+        <div className="relative inline-flex items-center">
+          <input
+            ref={inputRef}
+            id={inputId}
+            type="file"
+            accept={ACCEPT_ATTRIBUTE}
+            multiple={mode === "entry" && effectiveMaxFiles > 1}
+            disabled={disabled || isUploading || remainingSlots === 0}
+            onChange={handleFilesSelected}
+            aria-label={label ?? defaultLabel}
+            className={cn(
+              "peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0 file:cursor-pointer",
+              (disabled || isUploading || remainingSlots === 0) &&
+                "pointer-events-none cursor-not-allowed",
+            )}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            tabIndex={-1}
+            disabled={disabled || isUploading || remainingSlots === 0}
+            onClick={() => inputRef.current?.click()}
+            className="peer-focus-visible:border-ring peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50"
+          >
+            {isUploading ? (
+              <>
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                <span>
+                  Uploading {progress.completed} of {progress.total}...
+                </span>
+              </>
+            ) : (
+              <>
+                <UploadCloud className="size-4" aria-hidden="true" />
+                <span>
+                  {mode === "poster"
+                    ? value.length > 0
+                      ? "Poster uploaded"
+                      : "Choose poster"
+                    : mode === "avatar"
+                      ? value.length > 0
+                        ? "Avatar uploaded"
+                        : "Choose profile photo"
+                      : remainingSlots === 0
+                        ? "Photo limit reached"
+                        : "Choose photos"}
+                </span>
+              </>
+            )}
+          </Button>
+        </div>
       </div>
 
       {error ? (
@@ -280,7 +316,7 @@ export function PhotoUploader({
       {value.length > 0 ? (
         <ul
           className={
-            mode === "poster"
+            mode === "poster" || mode === "avatar"
               ? "grid grid-cols-1 gap-3"
               : "grid gap-3 sm:grid-cols-2"
           }
@@ -295,7 +331,9 @@ export function PhotoUploader({
                   className={
                     mode === "poster"
                       ? "relative h-28 w-20 shrink-0 overflow-hidden rounded-lg border border-border bg-muted"
-                      : "relative h-20 w-24 shrink-0 overflow-hidden rounded-lg border border-border bg-muted"
+                      : mode === "avatar"
+                        ? "relative size-16 shrink-0 overflow-hidden rounded-full border border-border bg-muted"
+                        : "relative h-20 w-24 shrink-0 overflow-hidden rounded-lg border border-border bg-muted"
                   }
                 >
                   {item.previewUrl ? (
@@ -307,7 +345,9 @@ export function PhotoUploader({
                         item.fileName ||
                         (mode === "poster"
                           ? "Uploaded poster preview"
-                          : `Uploaded photo ${index + 1}`)
+                          : mode === "avatar"
+                            ? "Uploaded avatar preview"
+                            : `Uploaded photo ${index + 1}`)
                       }
                       className="h-full w-full object-cover"
                     />
@@ -362,6 +402,17 @@ export function PhotoUploader({
           ))}
         </ul>
       ) : null}
+
+      <ImageCropDialog
+        file={cropQueue[0] ?? null}
+        defaultAspect={
+          mode === "avatar" ? "1:1" : mode === "poster" ? "2:3" : "free"
+        }
+        defaultMaxDimension={mode === "avatar" ? 512 : 1200}
+        circularMask={mode === "avatar"}
+        onConfirm={uploadConfirmedFile}
+        onCancel={handleCropCancel}
+      />
     </div>
   );
 }

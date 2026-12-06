@@ -57,7 +57,7 @@ test.describe("Core Diary E2E Flow", () => {
       .getByLabel(/shared memory/i)
       .fill("Shared jasmine tea during the final scene.");
 
-    await page.getByLabel(/your score numeric input/i).fill("8.5");
+    await page.getByLabel(/your score numeric input/i).fill("4.0");
     await page.getByLabel(/your personal note/i).fill("Initial thought.");
     await page.getByRole("button", { name: /save entry/i }).click();
 
@@ -90,15 +90,15 @@ test.describe("Core Diary E2E Flow", () => {
     await expect(page).toHaveURL(new RegExp(`/entries/${entryId}$`));
 
     await page.getByRole("button", { name: /edit my rating/i }).click();
-    await page.getByLabel(/your score numeric input/i).fill("9.5");
+    await page.getByLabel(/your score numeric input/i).fill("4.5");
     await page
       .getByLabel(/your personal note/i)
       .fill("Even better on reflection.");
     await page.getByRole("button", { name: /update my rating/i }).click();
 
-    await expect(page.getByText("9.5 / 10")).toBeVisible();
+    await expect(page.getByText("4.5 / 5")).toBeVisible();
     await page.reload();
-    await expect(page.getByText("9.5 / 10")).toBeVisible();
+    await expect(page.getByText("4.5 / 5")).toBeVisible();
     await expect(page.getByText("Even better on reflection.")).toBeVisible();
 
     // Verify partner rating card is strictly read-only (no edit controls)
@@ -180,7 +180,7 @@ test.describe("Core Diary E2E Flow", () => {
       await partnerPage.getByLabel(/movie title/i).fill(blindTitle);
       await partnerPage.getByLabel(/watched on/i).fill("2026-12-03");
       await partnerPage.getByLabel(/blind rating/i).check();
-      await partnerPage.getByLabel(/your score numeric input/i).fill("9.0");
+      await partnerPage.getByLabel(/your score numeric input/i).fill("4.5");
       await partnerPage.getByLabel(/your personal note/i).fill(partnerNote);
       await partnerPage.getByRole("button", { name: /save entry/i }).click();
 
@@ -196,7 +196,7 @@ test.describe("Core Diary E2E Flow", () => {
       });
       await expect(timelineCard).toBeVisible();
       await expect(timelineCard).toContainText(/hidden/i);
-      await expect(timelineCard).not.toContainText("9.0");
+      await expect(timelineCard).not.toContainText("4.5");
 
       await timelineCard.click();
       await expect(ownerPage).toHaveURL(new RegExp(`/entries/${entryId}$`));
@@ -205,16 +205,16 @@ test.describe("Core Diary E2E Flow", () => {
         ownerPage.getByText(/hidden until you submit your own rating/i),
       ).toBeVisible();
       await expect(ownerPage.getByText(partnerNote)).toHaveCount(0);
-      await expect(ownerPage.getByText("9.0")).toHaveCount(0);
+      await expect(ownerPage.getByText("4.5")).toHaveCount(0);
 
       // Owner submits rating -> partner's rating and note are revealed
-      await ownerPage.getByLabel(/your score numeric input/i).fill("8.0");
+      await ownerPage.getByLabel(/your score numeric input/i).fill("4.0");
       await ownerPage
         .getByLabel(/your personal note/i)
         .fill("Owner reveal note.");
       await ownerPage.getByRole("button", { name: /save my rating/i }).click();
 
-      await expect(ownerPage.getByText("9.0 / 10")).toBeVisible();
+      await expect(ownerPage.getByText("4.5 / 5")).toBeVisible();
       await expect(ownerPage.getByText(partnerNote)).toBeVisible();
     } finally {
       await partnerContext.close();

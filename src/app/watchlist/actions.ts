@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
+import { getServerLocale } from "@/lib/i18n-server";
 import { createClient } from "@/lib/supabase/server";
 import { getTmdbMovieDetails, type TmdbMovieResult } from "@/lib/tmdb";
 import {
@@ -75,9 +76,16 @@ export async function addToWatchlistAction(
     }
 
     let tmdbMovie: TmdbMovieResult = parsedTmdb.data;
-    if (tmdbMovie.runtimeMin === null && process.env.TMDB_API_KEY?.trim()) {
+    if (
+      (tmdbMovie.runtimeMin === null ||
+        !tmdbMovie.overview ||
+        !tmdbMovie.imdbId ||
+        tmdbMovie.tmdbRating == null) &&
+      process.env.TMDB_API_KEY?.trim()
+    ) {
       try {
-        tmdbMovie = await getTmdbMovieDetails(tmdbMovie.tmdbId);
+        const locale = await getServerLocale();
+        tmdbMovie = await getTmdbMovieDetails(tmdbMovie.tmdbId, locale);
       } catch {
         // Fall back gracefully to the search payload if TMDB details fail.
       }

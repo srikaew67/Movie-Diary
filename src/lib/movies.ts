@@ -49,6 +49,10 @@ export async function upsertCachedMovie(
       genres: movie.genres.length > 0 ? movie.genres : null,
       overview: movie.overview?.trim() || null,
       poster_path: movie.posterPath?.trim() || null,
+      ...(movie.imdbId ? { imdb_id: movie.imdbId } : {}),
+      ...(typeof movie.tmdbRating === "number"
+        ? { tmdb_rating: movie.tmdbRating }
+        : {}),
     };
 
     const { data: inserted, error: upsertError } = await supabase

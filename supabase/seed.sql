@@ -7,8 +7,10 @@
 --
 -- The third (unauthorized) test user is intentionally absent from allowed_users.
 
-insert into public.allowed_users (email, role)
+insert into public.allowed_users (email, role, username)
 values
-  ('owner@moviediary.test', 'owner'),
-  ('partner@moviediary.test', 'partner')
-on conflict (email) do update set role = excluded.role;
+  ('owner@moviediary.test', 'owner', 'owner'),
+  ('partner@moviediary.test', 'partner', 'partner')
+on conflict (email) do update
+set role = excluded.role,
+    username = excluded.username;

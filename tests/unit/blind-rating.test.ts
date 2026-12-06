@@ -25,7 +25,7 @@ const partnerRatingRow = {
   id: "55555555-5555-4555-8555-555555555555",
   entry_id: ENTRY_ID,
   user_id: PARTNER_ID,
-  score: 9.0,
+  score: 4.5,
   note: "Loved the twist and sound design.",
   updated_at: "2026-12-04T20:00:00Z",
   profile: {
@@ -40,7 +40,7 @@ const ownerRatingRow = {
   id: "66666666-6666-4666-8666-666666666666",
   entry_id: ENTRY_ID,
   user_id: OWNER_ID,
-  score: 7.5,
+  score: 3.5,
   note: "Sharp editing, a bit cynical.",
   updated_at: "2026-12-04T20:10:00Z",
   profile: {
@@ -101,15 +101,15 @@ describe("redactBlindPartnerRating", () => {
 
     const result = redactBlindPartnerRating(entry, OWNER_ID);
 
-    expect(result.myRating?.score).toBe(7.5);
+    expect(result.myRating?.score).toBe(3.5);
     expect(result.myRating?.isHidden).toBe(false);
     expect(result.partnerRating?.isHidden).toBe(false);
-    expect(result.partnerRating?.score).toBe(9.0);
+    expect(result.partnerRating?.score).toBe(4.5);
     expect(result.partnerRating?.note).toBe(
       "Loved the twist and sound design.",
     );
-    expect(result.averageScore).toBe(8.25);
-    expect(result.scoreDifference).toBe(1.5);
+    expect(result.averageScore).toBe(4.0);
+    expect(result.scoreDifference).toBe(1.0);
   });
 
   it("reveals partner score and note when blind_rating is false even if current user has not rated", () => {
@@ -122,11 +122,11 @@ describe("redactBlindPartnerRating", () => {
 
     expect(result.myRating).toBeNull();
     expect(result.partnerRating?.isHidden).toBe(false);
-    expect(result.partnerRating?.score).toBe(9.0);
+    expect(result.partnerRating?.score).toBe(4.5);
     expect(result.partnerRating?.note).toBe(
       "Loved the twist and sound design.",
     );
-    expect(result.averageScore).toBe(9.0);
+    expect(result.averageScore).toBe(4.5);
     expect(result.scoreDifference).toBeNull();
   });
 
@@ -145,9 +145,9 @@ describe("redactBlindPartnerRating", () => {
     });
     const selfOnlyResult = redactBlindPartnerRating(selfOnlyEntry, OWNER_ID);
 
-    expect(selfOnlyResult.myRating?.score).toBe(7.5);
+    expect(selfOnlyResult.myRating?.score).toBe(3.5);
     expect(selfOnlyResult.partnerRating).toBeNull();
-    expect(selfOnlyResult.averageScore).toBe(7.5);
+    expect(selfOnlyResult.averageScore).toBe(3.5);
     expect(selfOnlyResult.scoreDifference).toBeNull();
   });
 });

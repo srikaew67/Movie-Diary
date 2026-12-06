@@ -4,6 +4,7 @@ import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Search, SlidersHorizontal, X } from "lucide-react";
 
+import { useI18n } from "@/components/i18n-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -106,6 +107,7 @@ function FilterFields({
   onMaxScoreBlur,
   className,
 }: FilterFieldsProps) {
+  const { dict } = useI18n();
   const yearOptions = React.useMemo(() => {
     const years = new Set(availableYears);
     if (currentYear && /^\d{4}$/.test(currentYear)) {
@@ -129,16 +131,16 @@ function FilterFields({
     <div className={cn("grid gap-3", className)}>
       <div className="space-y-1.5">
         <Label htmlFor="filter-year" className="text-xs text-muted-foreground">
-          Watched year
+          {dict.home.yearLabel}
         </Label>
         <select
           id="filter-year"
-          aria-label="Watched year"
+          aria-label={dict.home.yearLabel}
           value={currentYear}
           onChange={(event) => onYearChange(event.target.value)}
           className={SELECT_CLASS_NAME}
         >
-          <option value="">All years</option>
+          <option value="">{dict.home.allYears}</option>
           {yearOptions.map((year) => (
             <option key={year} value={String(year)}>
               {year}
@@ -149,16 +151,16 @@ function FilterFields({
 
       <div className="space-y-1.5">
         <Label htmlFor="filter-genre" className="text-xs text-muted-foreground">
-          Genre
+          {dict.home.genreLabel}
         </Label>
         <select
           id="filter-genre"
-          aria-label="Genre"
+          aria-label={dict.home.genreLabel}
           value={currentGenre}
           onChange={(event) => onGenreChange(event.target.value)}
           className={SELECT_CLASS_NAME}
         >
-          <option value="">All genres</option>
+          <option value="">{dict.home.allGenres}</option>
           {genreOptions.map((genre) => (
             <option key={genre} value={genre}>
               {genre}
@@ -172,7 +174,7 @@ function FilterFields({
           htmlFor="filter-min-score"
           className="text-xs text-muted-foreground"
         >
-          Min score
+          {dict.home.minScore}
         </Label>
         <Input
           id="filter-min-score"
@@ -181,8 +183,8 @@ function FilterFields({
           min={RATING_MIN}
           max={RATING_MAX}
           step={RATING_STEP}
-          placeholder="0.0"
-          aria-label="Min score"
+          placeholder={RATING_MIN.toFixed(1)}
+          aria-label={dict.home.minScore}
           value={minScoreDraft}
           onChange={(event) => onMinScoreChange(event.target.value)}
           onBlur={onMinScoreBlur}
@@ -195,7 +197,7 @@ function FilterFields({
           htmlFor="filter-max-score"
           className="text-xs text-muted-foreground"
         >
-          Max score
+          {dict.home.maxScore}
         </Label>
         <Input
           id="filter-max-score"
@@ -204,8 +206,8 @@ function FilterFields({
           min={RATING_MIN}
           max={RATING_MAX}
           step={RATING_STEP}
-          placeholder="10.0"
-          aria-label="Max score"
+          placeholder={RATING_MAX.toFixed(1)}
+          aria-label={dict.home.maxScore}
           value={maxScoreDraft}
           onChange={(event) => onMaxScoreChange(event.target.value)}
           onBlur={onMaxScoreBlur}
@@ -218,19 +220,19 @@ function FilterFields({
           htmlFor="filter-higher-by"
           className="text-xs text-muted-foreground"
         >
-          Who rated higher
+          {dict.home.higherBy}
         </Label>
         <select
           id="filter-higher-by"
-          aria-label="Who rated higher"
+          aria-label={dict.home.higherBy}
           value={currentHigherBy}
           onChange={(event) => onHigherByChange(event.target.value)}
           className={SELECT_CLASS_NAME}
         >
-          <option value="">Anyone</option>
-          <option value="me">Me</option>
-          <option value="partner">Partner</option>
-          <option value="tie">Tied</option>
+          <option value="">{dict.home.anyone}</option>
+          <option value="me">{dict.home.me}</option>
+          <option value="partner">{dict.home.otherMember}</option>
+          <option value="tie">{dict.home.tie}</option>
         </select>
       </div>
     </div>
@@ -312,6 +314,7 @@ export function TimelineFilters({
   availableGenres,
 }: TimelineFiltersProps) {
   const pathname = usePathname() ?? "/";
+  const { dict } = useI18n();
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -442,7 +445,7 @@ export function TimelineFilters({
           role="search"
         >
           <Label htmlFor="timeline-search" className="sr-only">
-            Search movies
+            {dict.home.searchLabel}
           </Label>
           <Search
             className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -453,8 +456,8 @@ export function TimelineFilters({
             type="search"
             value={searchText}
             onChange={(event) => handleSearchChange(event.target.value)}
-            placeholder="Search movies by title..."
-            aria-label="Search movies"
+            placeholder={dict.home.searchPlaceholder}
+            aria-label={dict.home.searchLabel}
             className="h-9 pl-9"
           />
         </form>
@@ -469,7 +472,7 @@ export function TimelineFilters({
                 className="h-9 gap-1.5 md:hidden"
               >
                 <SlidersHorizontal className="size-4" aria-hidden="true" />
-                <span>Filters</span>
+                <span>{dict.home.filtersButton}</span>
                 {drawerActiveCount > 0 ? (
                   <Badge variant="secondary" className="ml-0.5 px-1.5 text-xs">
                     {drawerActiveCount}
@@ -480,10 +483,9 @@ export function TimelineFilters({
 
             <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-2xl">
               <SheetHeader>
-                <SheetTitle>Filter diary</SheetTitle>
+                <SheetTitle>{dict.home.filtersHeading}</SheetTitle>
                 <SheetDescription>
-                  Narrow screenings by watch year, genre, score range, or who
-                  rated higher.
+                  {dict.home.subtitle}
                 </SheetDescription>
               </SheetHeader>
 
@@ -494,7 +496,7 @@ export function TimelineFilters({
               <SheetFooter>
                 <SheetClose asChild>
                   <Button type="button" className="w-full">
-                    Done
+                    OK
                   </Button>
                 </SheetClose>
               </SheetFooter>
@@ -510,7 +512,7 @@ export function TimelineFilters({
               className="h-9 gap-1 text-muted-foreground hover:text-foreground"
             >
               <X className="size-3.5" aria-hidden="true" />
-              <span>Clear filters</span>
+              <span>{dict.home.clearFilters}</span>
             </Button>
           ) : null}
         </div>

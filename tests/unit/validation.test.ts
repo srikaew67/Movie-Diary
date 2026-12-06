@@ -8,26 +8,26 @@ import {
 } from "@/lib/validation/entry";
 
 describe("rating config constants", () => {
-  it("defines 0..10 range with 0.5 step", () => {
+  it("defines 0..5 range with 0.5 step", () => {
     expect(RATING_MIN).toBe(0);
-    expect(RATING_MAX).toBe(10);
+    expect(RATING_MAX).toBe(5);
     expect(RATING_STEP).toBe(0.5);
   });
 });
 
 describe("ratingScoreSchema", () => {
-  it("accepts 0, 0.5, 8.5, 10 and rejects -0.5, 10.5, 7.3", () => {
+  it("accepts 0, 0.5, 4.5, 5 and rejects -0.5, 5.5, 3.3", () => {
     expect(ratingScoreSchema.safeParse(0).success).toBe(true);
     expect(ratingScoreSchema.safeParse(0.5).success).toBe(true);
-    expect(ratingScoreSchema.safeParse(8.5).success).toBe(true);
-    expect(ratingScoreSchema.safeParse(10).success).toBe(true);
+    expect(ratingScoreSchema.safeParse(4.5).success).toBe(true);
+    expect(ratingScoreSchema.safeParse(5).success).toBe(true);
 
-    expect(ratingScoreSchema.safeParse(7.3).success).toBe(false);
+    expect(ratingScoreSchema.safeParse(3.3).success).toBe(false);
     expect(ratingScoreSchema.safeParse(-0.5).success).toBe(false);
-    expect(ratingScoreSchema.safeParse(10.5).success).toBe(false);
+    expect(ratingScoreSchema.safeParse(5.5).success).toBe(false);
   });
 
-  it("accepts every 0.5 increment from 0 to 10", () => {
+  it("accepts every 0.5 increment from 0 to 5", () => {
     for (let value = RATING_MIN; value <= RATING_MAX; value += RATING_STEP) {
       expect(ratingScoreSchema.safeParse(value).success).toBe(true);
     }
@@ -41,7 +41,7 @@ describe("ratingScoreSchema", () => {
     expect(ratingScoreSchema.safeParse(Number.NEGATIVE_INFINITY).success).toBe(
       false,
     );
-    expect(ratingScoreSchema.safeParse("8.5").success).toBe(false);
+    expect(ratingScoreSchema.safeParse("4.5").success).toBe(false);
     expect(ratingScoreSchema.safeParse(null).success).toBe(false);
     expect(ratingScoreSchema.safeParse(undefined).success).toBe(false);
   });
@@ -90,20 +90,20 @@ describe("entryFormSchema", () => {
       watched_where: "Living room",
       occasion: "Friday movie night",
       shared_note: "Great cinematography",
-      score: 9.5,
+      score: 4.5,
     });
 
     expect(result.success).toBe(true);
     if (result.success) {
       expect(result.data.blind_rating).toBe(false);
-      expect(result.data.score).toBe(9.5);
+      expect(result.data.score).toBe(4.5);
     }
   });
 
   it("rejects invalid rating scores inside entryFormSchema", () => {
     const result = entryFormSchema.safeParse({
       watched_on: "2026-12-04",
-      score: 7.3,
+      score: 3.3,
     });
     expect(result.success).toBe(false);
   });

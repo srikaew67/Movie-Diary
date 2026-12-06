@@ -10,6 +10,7 @@ import {
   YAxis,
 } from "recharts";
 
+import { useI18n } from "@/components/i18n-provider";
 import {
   Card,
   CardContent,
@@ -81,6 +82,7 @@ export function StatsCharts({
   moviesPerMonth,
   favoriteGenres,
 }: StatsChartsProps) {
+  const { dict } = useI18n();
   const topGenres = favoriteGenres.slice(0, 8);
 
   return (
@@ -90,10 +92,8 @@ export function StatsCharts({
     >
       <Card className="border-border/90">
         <CardHeader>
-          <CardTitle className="text-lg">Movies per Month</CardTitle>
-          <CardDescription>
-            Your screening rhythm over time
-          </CardDescription>
+          <CardTitle className="text-lg">{dict.stats.moviesPerMonth}</CardTitle>
+          <CardDescription>{dict.stats.monthlyRhythm}</CardDescription>
         </CardHeader>
         <CardContent>
           {moviesPerMonth.length === 0 ? (
@@ -150,10 +150,8 @@ export function StatsCharts({
 
       <Card className="border-border/90">
         <CardHeader>
-          <CardTitle className="text-lg">Favorite Genres</CardTitle>
-          <CardDescription>
-            Most-watched genres in your shared diary
-          </CardDescription>
+          <CardTitle className="text-lg">{dict.stats.favoriteGenres}</CardTitle>
+          <CardDescription>{dict.stats.mostWatchedGenres}</CardDescription>
         </CardHeader>
         <CardContent>
           {topGenres.length === 0 ? (

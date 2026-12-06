@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({
@@ -13,16 +14,22 @@ import { NavShell } from "@/components/nav-shell";
 
 const EXPECTED_PATHS = [
   "/",
-  "/entries/new",
+  "/explore",
   "/watchlist",
   "/stats",
   "/settings",
 ] as const;
 
 describe("NavShell", () => {
-  it("renders desktop and mobile navigation links, sign-out action, and TMDB attribution", () => {
+  it("renders desktop and mobile navigation links, profile menu toggle with sign-out, and TMDB attribution", async () => {
+    const user = userEvent.setup();
     render(
-      <NavShell>
+      <NavShell
+        initialUser={{
+          displayName: "Tonkhao",
+          email: "srikaew@gmail.com",
+        }}
+      >
         <div>Diary content</div>
       </NavShell>,
     );
@@ -44,13 +51,16 @@ describe("NavShell", () => {
       for (const expectedPath of EXPECTED_PATHS) {
         expect(hrefs).toContain(expectedPath);
       }
+      expect(hrefs).not.toContain("/entries/new");
     }
 
-    const signOutButtons = screen.getAllByRole("button", {
-      name: /sign out/i,
+    const profileTrigger = screen.getByRole("button", {
+      name: /profile menu/i,
     });
-    expect(signOutButtons.length).toBeGreaterThanOrEqual(1);
-    expect(signOutButtons[0]?.closest("form")).not.toBeNull();
+    await user.click(profileTrigger);
+
+    const signOutItem = screen.getByRole("menuitem", { name: /sign out/i });
+    expect(signOutItem.closest("form")).not.toBeNull();
 
     expect(screen.getByLabelText(/tmdb/i)).toBeInTheDocument();
     expect(

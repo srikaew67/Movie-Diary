@@ -33,12 +33,12 @@ function makeEntry(overrides: Partial<DiaryEntry> = {}): DiaryEntry {
       id: "rating-owner",
       entry_id: "entry-123",
       user_id: "user-owner",
-      score: 9.0,
+      score: 4.5,
       note: "Unforgettable score and framing.",
       updated_at: "2026-12-04T21:00:00.000Z",
       profile: {
         id: "user-owner",
-        display_name: "Owner",
+        display_name: "Tonkhao",
         avatar_url: null,
         accent_color: "#C26B4A",
       },
@@ -48,19 +48,19 @@ function makeEntry(overrides: Partial<DiaryEntry> = {}): DiaryEntry {
       id: "rating-partner",
       entry_id: "entry-123",
       user_id: "user-partner",
-      score: 8.5,
+      score: 4.0,
       note: "Gorgeous colors.",
       updated_at: "2026-12-04T21:05:00.000Z",
       profile: {
         id: "user-partner",
-        display_name: "Partner",
+        display_name: "Mint",
         avatar_url: null,
         accent_color: "#4A7C7C",
       },
       isHidden: false,
     },
     ratings: [],
-    averageScore: 8.75,
+    averageScore: 4.25,
     scoreDifference: 0.5,
     ...overrides,
   };
@@ -84,10 +84,23 @@ describe("EntryCard", () => {
     expect(screen.getByText("Living Room")).toBeInTheDocument();
     expect(screen.getByText("Friday Movie Night")).toBeInTheDocument();
 
-    expect(screen.getByText("Owner")).toBeInTheDocument();
-    expect(screen.getByText("9.0")).toBeInTheDocument();
-    expect(screen.getByText("Partner")).toBeInTheDocument();
-    expect(screen.getByText("8.5")).toBeInTheDocument();
+    expect(screen.getByText("Tonkhao")).toBeInTheDocument();
+    expect(screen.getByText("4.5")).toBeInTheDocument();
+    expect(screen.getByText("Mint")).toBeInTheDocument();
+    expect(screen.getByText("4.0")).toBeInTheDocument();
+
+    const ownerRow = screen.getByTestId("owner-rating-row");
+    const partnerRow = screen.getByTestId("partner-rating-row");
+    expect(ownerRow).toHaveTextContent("Tonkhao");
+    expect(ownerRow).toHaveTextContent("4.5");
+    expect(partnerRow).toHaveTextContent("Mint");
+    expect(partnerRow).toHaveTextContent("4.0");
+    expect(
+      ownerRow.compareDocumentPosition(partnerRow) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(ownerRow.querySelectorAll("[data-star-index]").length).toBe(5);
+    expect(partnerRow.querySelectorAll("[data-star-index]").length).toBe(5);
 
     const poster = screen.getByAltText("In the Mood for Love poster");
     expect(poster).toBeInTheDocument();
@@ -109,7 +122,7 @@ describe("EntryCard", () => {
         updated_at: "2026-12-04T21:00:00.000Z",
         profile: {
           id: "user-owner",
-          display_name: "Owner",
+          display_name: "Tonkhao",
           avatar_url: null,
           accent_color: "#C26B4A",
         },
@@ -122,6 +135,7 @@ describe("EntryCard", () => {
 
     expect(screen.getByText("0.0")).toBeInTheDocument();
     expect(screen.getByText("—")).toBeInTheDocument();
+    expect(screen.queryByText(/\b(owner|partner)\b/i)).not.toBeInTheDocument();
   });
 
   it("renders blind-rating hidden indicator and never leaks hidden partner score", () => {
@@ -133,12 +147,12 @@ describe("EntryCard", () => {
         entry_id: "entry-123",
         user_id: "user-partner",
         // Even if a caller accidentally left a score on a hidden rating, EntryCard must not reveal it
-        score: 9.5,
+        score: 4.5,
         note: "Secret note",
         updated_at: "2026-12-04T21:05:00.000Z",
         profile: {
           id: "user-partner",
-          display_name: "Partner",
+          display_name: "Mint",
           avatar_url: null,
           accent_color: "#4A7C7C",
         },
@@ -149,7 +163,7 @@ describe("EntryCard", () => {
     render(<EntryCard entry={entry} />);
 
     expect(screen.getByText(/hidden/i)).toBeInTheDocument();
-    expect(screen.queryByText("9.5")).not.toBeInTheDocument();
+    expect(screen.queryByText("4.5")).not.toBeInTheDocument();
     expect(screen.queryByText(/secret note/i)).not.toBeInTheDocument();
   });
 
@@ -202,5 +216,69 @@ describe("EntryCard", () => {
       "data-view",
       "list",
     );
+  });
+
+  it("places owner rating on row 1 and partner rating on row 2 even when partner is logged in", () => {
+    const entry = makeEntry({
+      ownerUserId: "user-owner",
+      partnerUserId: "user-partner",
+      myRating: {
+        id: "rating-partner",
+        entry_id: "entry-123",
+        user_id: "user-partner",
+        score: 3.5,
+        note: null,
+        updated_at: "2026-12-04T21:05:00.000Z",
+        profile: {
+          id: "user-partner",
+          display_name: "Mint",
+          avatar_url: null,
+          accent_color: "#4A7C7C",
+        },
+        isHidden: false,
+      },
+      partnerRating: {
+        id: "rating-owner",
+        entry_id: "entry-123",
+        user_id: "user-owner",
+        score: 5.0,
+        note: null,
+        updated_at: "2026-12-04T21:00:00.000Z",
+        profile: {
+          id: "user-owner",
+          display_name: "Tonkhao",
+          avatar_url: null,
+          accent_color: "#C26B4A",
+        },
+        isHidden: false,
+      },
+    });
+    entry.ratings = [entry.myRating!, entry.partnerRating!];
+
+    render(<EntryCard entry={entry} />);
+
+    const ownerRow = screen.getByTestId("owner-rating-row");
+    const partnerRow = screen.getByTestId("partner-rating-row");
+
+    expect(ownerRow).toHaveTextContent("Tonkhao");
+    expect(ownerRow).toHaveTextContent("5.0");
+    expect(partnerRow).toHaveTextContent("Mint");
+    expect(partnerRow).toHaveTextContent("3.5");
+  });
+
+  it("renders cached TMDB rating badge when movie.tmdb_rating is present", () => {
+    const entry = makeEntry({
+      movie: {
+        ...makeEntry().movie,
+        imdb_id: "tt0118694",
+        tmdb_rating: 8.1,
+      },
+    });
+
+    render(<EntryCard entry={entry} />);
+
+    const tmdbBadge = screen.getByTestId("tmdb-rating-badge");
+    expect(tmdbBadge).toHaveTextContent("TMDB");
+    expect(tmdbBadge).toHaveTextContent("8.1");
   });
 });

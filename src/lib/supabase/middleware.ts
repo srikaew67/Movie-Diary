@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+import { withSessionCookieOptions } from "@/lib/supabase/session-cookie";
 import type { Database } from "@/types/database";
 
 /**
@@ -34,7 +35,7 @@ export async function updateSession(request: NextRequest) {
         response = NextResponse.next({ request });
 
         cookiesToSet.forEach(({ name, value, options }) => {
-          response.cookies.set(name, value, options);
+          response.cookies.set(name, value, withSessionCookieOptions(options));
         });
 
         // Auth responses must never be cached by a CDN or reverse proxy.

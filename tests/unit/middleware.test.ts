@@ -195,4 +195,42 @@ describe("auth route protection middleware", () => {
     expect(response.status).toBe(307);
     expect(new URL(response.headers.get("location")!).pathname).toBe("/login");
   });
+
+  it("allows unauthenticated requests on /forgot-password and /auth/callback through", async () => {
+    const forgotSessionResponse = NextResponse.next();
+    mockUpdateSession.mockResolvedValue({
+      supabase: {},
+      response: forgotSessionResponse,
+      user: null,
+    });
+
+    const forgotResponse = await middleware(
+      new NextRequest("http://localhost:3000/forgot-password"),
+    );
+    expect(forgotResponse).toBe(forgotSessionResponse);
+    expect(forgotResponse.status).toBe(200);
+
+    vi.clearAllMocks();
+    const callbackResponse = await middleware(
+      new NextRequest("http://localhost:3000/auth/callback?code=abc"),
+    );
+    expect(callbackResponse.status).toBe(200);
+    expect(mockUpdateSession).not.toHaveBeenCalled();
+  });
+
+  it("allows authenticated allowlisted users on /reset-password without redirecting", async () => {
+    const sessionResponse = NextResponse.next();
+    mockUpdateSession.mockResolvedValue({
+      supabase: createSupabaseMock({ allowlisted: true }),
+      response: sessionResponse,
+      user: { id: "user-1", email: "owner@moviediary.test" },
+    });
+
+    const response = await middleware(
+      new NextRequest("http://localhost:3000/reset-password"),
+    );
+
+    expect(response).toBe(sessionResponse);
+    expect(response.status).toBe(200);
+  });
 });

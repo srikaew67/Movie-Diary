@@ -3,12 +3,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockCreateClient = vi.fn();
+const mockCreateAdminClient = vi.fn();
 const mockRedirect = vi.fn((url: string) => {
   throw new Error(`NEXT_REDIRECT:${url}`);
 });
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: () => mockCreateClient(),
+}));
+
+vi.mock("@/lib/supabase/admin", () => ({
+  createAdminClient: () => mockCreateAdminClient(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -29,13 +34,94 @@ describe("login server actions", () => {
     vi.clearAllMocks();
   });
 
-  it("validates email with Zod before calling Supabase", async () => {
+  it("validates malformed email and invalid username characters before calling Supabase", async () => {
+    for (const invalid of ["", "bad@email", "has spaces", "a"]) {
+      const result = await signInAction(
+        { error: null },
+        createFormData(invalid, "MovieDiary-Test-2026!"),
+      );
+
+      expect(result.error, `expected rejection for ${invalid}`).toBeTruthy();
+    }
+    expect(mockCreateClient).not.toHaveBeenCalled();
+    expect(mockCreateAdminClient).not.toHaveBeenCalled();
+  });
+
+  it("resolves username case-insensitively via allowed_users and signs in with the mapped email", async () => {
+    const not = vi.fn().mockResolvedValue({
+      data: [
+        { email: "owner@moviediary.test", username: "Tonkhao" },
+        { email: "partner@moviediary.test", username: "Partner" },
+      ],
+      error: null,
+    });
+    const adminSelect = vi.fn(() => ({ not }));
+    const adminFrom = vi.fn(() => ({ select: adminSelect }));
+    mockCreateAdminClient.mockReturnValue({ from: adminFrom });
+
+    const maybeSingle = vi.fn().mockResolvedValue({
+      data: { email: "owner@moviediary.test" },
+      error: null,
+    });
+    const limit = vi.fn(() => ({ maybeSingle }));
+    const select = vi.fn(() => ({ limit }));
+    const from = vi.fn(() => ({ select }));
+    const signInWithPassword = vi.fn().mockResolvedValue({
+      data: {
+        user: { id: "owner-1", email: "owner@moviediary.test" },
+        session: {},
+      },
+      error: null,
+    });
+    const signOut = vi.fn();
+
+    mockCreateClient.mockResolvedValue({
+      auth: { signInWithPassword, signOut },
+      from,
+    });
+
+    await expect(
+      signInAction(
+        { error: null },
+        createFormData("tonkhao", "MovieDiary-Test-2026!"),
+      ),
+    ).rejects.toThrow("NEXT_REDIRECT:/");
+
+    expect(adminFrom).toHaveBeenCalledWith("allowed_users");
+    expect(signInWithPassword).toHaveBeenCalledWith({
+      email: "owner@moviediary.test",
+      password: "MovieDiary-Test-2026!",
+    });
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  it("returns the same invalid-credentials error when username does not match any allowed user", async () => {
+    const not = vi.fn().mockResolvedValue({
+      data: [{ email: "owner@moviediary.test", username: "tonkhao" }],
+      error: null,
+    });
+    mockCreateAdminClient.mockReturnValue({
+      from: vi.fn(() => ({ select: vi.fn(() => ({ not })) })),
+    });
+
     const result = await signInAction(
       { error: null },
-      createFormData("not-an-email", "MovieDiary-Test-2026!"),
+      createFormData("unknown_user", "MovieDiary-Test-2026!"),
     );
 
-    expect(result.error).toBeTruthy();
+    expect(result.error).toMatch(/invalid/i);
+    expect(mockCreateClient).not.toHaveBeenCalled();
+  });
+
+  it("returns a configuration error if service role key is missing for username sign-in", async () => {
+    mockCreateAdminClient.mockReturnValue(null);
+
+    const result = await signInAction(
+      { error: null },
+      createFormData("tonkhao", "MovieDiary-Test-2026!"),
+    );
+
+    expect(result.error).toMatch(/username sign-in is not configured/i);
     expect(mockCreateClient).not.toHaveBeenCalled();
   });
 

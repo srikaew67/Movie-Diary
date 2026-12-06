@@ -23,6 +23,16 @@ const MIME_TO_EXTENSION: Record<AllowedPhotoMimeType, string> = {
   "image/heif": "heif",
 };
 
+const EXTENSION_TO_MIME: Record<string, AllowedPhotoMimeType> = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  gif: "image/gif",
+  heic: "image/heic",
+  heif: "image/heif",
+};
+
 const ALLOWED_EXTENSION_PATTERN = /\.(jpe?g|png|webp|gif|heic|heif)$/i;
 const SAFE_SEGMENT_PATTERN = /^[a-zA-Z0-9_.-]+$/;
 
@@ -30,6 +40,40 @@ export interface PhotoFileLike {
   name: string;
   type: string;
   size: number;
+}
+
+/**
+ * Resolves a canonical allowed image MIME type from `file.type`, normalizing
+ * `"image/jpg"` and falling back to safe image filename extensions when mobile
+ * pickers omit `file.type`.
+ */
+const MIME_ALIASES: Record<string, AllowedPhotoMimeType> = {
+  "image/jpg": "image/jpeg",
+  "image/pjpeg": "image/jpeg",
+  "image/x-png": "image/png",
+};
+
+export function resolvePhotoMimeType(
+  file: Pick<PhotoFileLike, "name" | "type">,
+): AllowedPhotoMimeType | null {
+  const normalizedType =
+    file.type.trim().toLowerCase().split(";")[0]?.trim() ?? "";
+
+  if (normalizedType in MIME_ALIASES) {
+    return MIME_ALIASES[normalizedType] ?? null;
+  }
+  if (
+    (ALLOWED_PHOTO_MIME_TYPES as readonly string[]).includes(normalizedType)
+  ) {
+    return normalizedType as AllowedPhotoMimeType;
+  }
+
+  if (normalizedType === "" || normalizedType === "application/octet-stream") {
+    const extension = file.name.trim().split(".").pop()?.toLowerCase() ?? "";
+    return EXTENSION_TO_MIME[extension] ?? null;
+  }
+
+  return null;
 }
 
 export type PhotoBatchValidationResult<T extends PhotoFileLike = File> =
@@ -83,10 +127,7 @@ export function validatePhotoBatch<T extends PhotoFileLike>(
       };
     }
 
-    const normalizedType = file.type.trim().toLowerCase();
-    if (
-      !(ALLOWED_PHOTO_MIME_TYPES as readonly string[]).includes(normalizedType)
-    ) {
+    if (!resolvePhotoMimeType(file)) {
       return {
         valid: false,
         error: `"${file.name || "Selected file"}" is not a supported image format (JPEG, PNG, WebP, GIF, HEIC, or HEIF).`,
@@ -144,12 +185,39 @@ export function isSafeDiaryStoragePath(path: string): boolean {
   return ALLOWED_EXTENSION_PATTERN.test(fileName);
 }
 
+function generateSafeUuid(): string {
+  if (
+    typeof globalThis.crypto !== "undefined" &&
+    typeof globalThis.crypto.randomUUID === "function"
+  ) {
+    return globalThis.crypto.randomUUID();
+  }
+
+  const bytes = new Uint8Array(16);
+  if (
+    typeof globalThis.crypto !== "undefined" &&
+    typeof globalThis.crypto.getRandomValues === "function"
+  ) {
+    globalThis.crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i += 1) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+
+  bytes[6] = (bytes[6]! & 0x0f) | 0x40;
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0"));
+  return `${hex.slice(0, 4).join("")}-${hex.slice(4, 6).join("")}-${hex.slice(6, 8).join("")}-${hex.slice(8, 10).join("")}-${hex.slice(10, 16).join("")}`;
+}
+
 /**
  * Builds a collision-free relative path inside `diary-media` without relying
  * on user-supplied filenames or untrusted path segments.
  */
 export function buildDiaryStoragePath(
-  scope: "entry" | "poster",
+  scope: "entry" | "poster" | "avatar",
   userId: string,
   mimeType: string,
 ): string {
@@ -164,7 +232,8 @@ export function buildDiaryStoragePath(
     throw new Error(`Unsupported photo MIME type: ${mimeType}`);
   }
 
-  const folder = scope === "poster" ? "posters" : "entries";
-  const fileId = crypto.randomUUID();
+  const folder =
+    scope === "poster" ? "posters" : scope === "avatar" ? "avatars" : "entries";
+  const fileId = generateSafeUuid();
   return `${safeUserId}/${folder}/${fileId}.${extension}`;
 }

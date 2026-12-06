@@ -20,6 +20,19 @@ function isPublicStaticPath(pathname: string): boolean {
   return STATIC_ASSET_REGEX.test(pathname);
 }
 
+function isAuthCallbackPath(pathname: string): boolean {
+  return pathname === "/auth/callback";
+}
+
+function isPublicAuthPath(pathname: string): boolean {
+  return (
+    pathname === "/login" ||
+    pathname.startsWith("/login/") ||
+    pathname === "/forgot-password" ||
+    pathname.startsWith("/forgot-password/")
+  );
+}
+
 function redirectWithCookies(
   target: URL,
   sourceResponse: NextResponse,
@@ -33,21 +46,21 @@ function redirectWithCookies(
 
 /**
  * Refreshes the Supabase session and enforces authentication across routes.
- * Unauthenticated requests are redirected to `/login`; authenticated requests
- * to `/login` are redirected to `/`.
+ * Unauthenticated requests to protected routes are redirected to `/login`;
+ * authenticated requests to `/login` or `/forgot-password` are redirected to `/`.
  */
 export async function middleware(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl;
 
-  if (isPublicStaticPath(pathname)) {
+  if (isPublicStaticPath(pathname) || isAuthCallbackPath(pathname)) {
     return NextResponse.next({ request });
   }
 
   const session = await updateSession(request);
   const { supabase, user } = session;
-  const isLoginRoute = pathname === "/login" || pathname.startsWith("/login/");
+  const isPublicAuthRoute = isPublicAuthPath(pathname);
 
-  if (!user && !isLoginRoute) {
+  if (!user && !isPublicAuthRoute) {
     return redirectWithCookies(new URL("/login", request.url), session.response);
   }
 
@@ -55,7 +68,7 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     const allowlisted = await isUserAllowlisted(supabase);
     if (!allowlisted) {
       await supabase.auth.signOut();
-      if (!isLoginRoute) {
+      if (!isPublicAuthRoute) {
         return redirectWithCookies(
           new URL("/login", request.url),
           session.response,
@@ -64,7 +77,7 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
       return session.response;
     }
 
-    if (isLoginRoute) {
+    if (isPublicAuthRoute) {
       return redirectWithCookies(new URL("/", request.url), session.response);
     }
   }

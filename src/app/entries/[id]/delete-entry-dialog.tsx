@@ -4,6 +4,7 @@ import * as React from "react";
 import { Loader2, Trash2 } from "lucide-react";
 
 import { deleteEntryAction } from "@/app/entries/actions";
+import { useI18n } from "@/components/i18n-provider";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -28,6 +29,7 @@ export function DeleteEntryDialog({
   entryId,
   movieTitle,
 }: DeleteEntryDialogProps) {
+  const { dict } = useI18n();
   const [open, setOpen] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [isPending, startTransition] = React.useTransition();
@@ -47,17 +49,16 @@ export function DeleteEntryDialog({
       <DialogTrigger asChild>
         <Button type="button" variant="destructive" size="sm">
           <Trash2 className="size-3.5" aria-hidden="true" />
-          <span>Delete</span>
+          <span>{dict.entryDetail.delete}</span>
         </Button>
       </DialogTrigger>
 
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Delete diary entry?</DialogTitle>
+          <DialogTitle>{dict.entryForm.deleteEntryTitle}</DialogTitle>
           <DialogDescription>
-            This will permanently remove your watch entry for{" "}
-            <span className="font-medium text-foreground">{movieTitle}</span>{" "}
-            along with both ratings and notes. This action cannot be undone.
+            <span className="font-medium text-foreground">{movieTitle}</span> —{" "}
+            {dict.entryForm.deleteEntryDesc}
           </DialogDescription>
         </DialogHeader>
 
@@ -70,7 +71,7 @@ export function DeleteEntryDialog({
         <DialogFooter>
           <DialogClose asChild>
             <Button type="button" variant="outline" disabled={isPending}>
-              Cancel
+              {dict.entryForm.cancel}
             </Button>
           </DialogClose>
           <Button
@@ -82,10 +83,10 @@ export function DeleteEntryDialog({
             {isPending ? (
               <>
                 <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                <span>Deleting...</span>
+                <span>{dict.entryForm.deleting}</span>
               </>
             ) : (
-              <span>Delete entry</span>
+              <span>{dict.entryForm.confirmDelete}</span>
             )}
           </Button>
         </DialogFooter>

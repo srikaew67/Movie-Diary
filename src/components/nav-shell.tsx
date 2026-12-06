@@ -6,33 +6,35 @@ import { usePathname } from "next/navigation";
 import {
   BarChart3,
   Bookmark,
+  Compass,
   Film,
-  LogOut,
-  PlusCircle,
   Settings,
   type LucideIcon,
 } from "lucide-react";
 
-import { signOutAction } from "@/app/login/actions";
-import { Button } from "@/components/ui/button";
+import { useI18n } from "@/components/i18n-provider";
+import { LogMovieProvider } from "@/components/log-movie-dialog";
+import {
+  ProfileMenuToggle,
+  type ProfileMenuUser,
+} from "@/components/profile-menu-toggle";
 import { cn } from "@/lib/utils";
 
-type NavItem = {
+const NAV_ITEMS: ReadonlyArray<{
   href: string;
-  label: string;
+  labelKey: "diary" | "explore" | "watchlist" | "stats" | "settings";
   icon: LucideIcon;
-};
-
-const NAV_ITEMS: readonly NavItem[] = [
-  { href: "/", label: "Diary", icon: Film },
-  { href: "/entries/new", label: "Log Movie", icon: PlusCircle },
-  { href: "/watchlist", label: "Watchlist", icon: Bookmark },
-  { href: "/stats", label: "Stats", icon: BarChart3 },
-  { href: "/settings", label: "Settings", icon: Settings },
+}> = [
+  { href: "/", labelKey: "diary", icon: Film },
+  { href: "/explore", labelKey: "explore", icon: Compass },
+  { href: "/watchlist", labelKey: "watchlist", icon: Bookmark },
+  { href: "/stats", labelKey: "stats", icon: BarChart3 },
+  { href: "/settings", labelKey: "settings", icon: Settings },
 ];
 
 export type NavShellProps = {
   children: ReactNode;
+  initialUser?: ProfileMenuUser;
 };
 
 function isActiveRoute(pathname: string, href: string): boolean {
@@ -70,26 +72,78 @@ function TmdbLogo() {
  * Authenticated application shell with desktop top bar, mobile bottom
  * navigation, sign-out control, and required TMDB attribution footer.
  */
-export function NavShell({ children }: NavShellProps) {
+export function NavShell({ children, initialUser }: NavShellProps) {
   const pathname = usePathname() ?? "/";
+  const { dict } = useI18n();
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-30 border-b border-border/80 bg-background/95 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4 md:px-6">
-          <Link
-            href="/"
-            className="flex items-center gap-2 font-heading text-xl font-semibold tracking-tight text-foreground"
-          >
-            <Film className="size-5 text-primary" aria-hidden="true" />
-            <span>Movie Diary</span>
-          </Link>
+    <LogMovieProvider>
+      <div className="flex min-h-dvh flex-col">
+        <header className="sticky top-0 z-40 border-b border-border/80 bg-background/95 backdrop-blur">
+          <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4 md:px-6">
+            <Link
+              href="/"
+              className="flex items-center gap-2 font-heading text-xl font-semibold tracking-tight text-foreground"
+            >
+              <Film className="size-5 text-primary" aria-hidden="true" />
+              <span>{dict.nav.brand}</span>
+            </Link>
 
-          <nav
-            aria-label="Primary navigation"
-            className="hidden items-center gap-1 md:flex"
-          >
-            {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+            <nav
+              aria-label="Primary navigation"
+              className="hidden items-center gap-1 md:flex"
+            >
+              {NAV_ITEMS.map(({ href, labelKey, icon: Icon }) => {
+                const active = isActiveRoute(pathname, href);
+                return (
+                  <Link
+                    key={href}
+                    href={href}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
+                      active
+                        ? "bg-secondary text-foreground"
+                        : "text-muted-foreground hover:bg-muted/70 hover:text-foreground",
+                    )}
+                  >
+                    <Icon className="size-4" aria-hidden="true" />
+                    <span>{dict.nav[labelKey]}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+
+            <ProfileMenuToggle initialUser={initialUser} />
+          </div>
+        </header>
+
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-8 outline-none md:px-6"
+        >
+          {children}
+        </main>
+
+        <footer className="border-t border-dashed border-border/80 bg-card/50 pb-20 md:pb-6">
+          <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-2 px-4 py-5 text-center text-xs text-muted-foreground sm:flex-row sm:text-left md:px-6">
+            <div className="flex items-center gap-2.5">
+              <TmdbLogo />
+              <p>{dict.nav.tmdbAttribution}</p>
+            </div>
+            <span className="font-heading text-xs text-muted-foreground">
+              {dict.nav.tagline}
+            </span>
+          </div>
+        </footer>
+
+        <nav
+          aria-label="Mobile navigation"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 backdrop-blur md:hidden"
+        >
+          <div className="grid grid-cols-5">
+            {NAV_ITEMS.map(({ href, labelKey, icon: Icon }) => {
               const active = isActiveRoute(pathname, href);
               return (
                 <Link
@@ -97,82 +151,20 @@ export function NavShell({ children }: NavShellProps) {
                   href={href}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
+                    "flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium transition-colors",
                     active
-                      ? "bg-secondary text-foreground"
-                      : "text-muted-foreground hover:bg-muted/70 hover:text-foreground",
+                      ? "text-primary"
+                      : "text-muted-foreground hover:text-foreground",
                   )}
                 >
                   <Icon className="size-4" aria-hidden="true" />
-                  <span>{label}</span>
+                  <span>{dict.nav[labelKey]}</span>
                 </Link>
               );
             })}
-          </nav>
-
-          <form action={signOutAction}>
-            <Button
-              type="submit"
-              variant="ghost"
-              size="sm"
-              className="gap-1.5 text-muted-foreground hover:text-foreground"
-            >
-              <LogOut className="size-4" aria-hidden="true" />
-              <span>Sign out</span>
-            </Button>
-          </form>
-        </div>
-      </header>
-
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-8 outline-none md:px-6"
-      >
-        {children}
-      </main>
-
-      <footer className="border-t border-dashed border-border/80 bg-card/50 pb-20 md:pb-6">
-        <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-2 px-4 py-5 text-center text-xs text-muted-foreground sm:flex-row sm:text-left md:px-6">
-          <div className="flex items-center gap-2.5">
-            <TmdbLogo />
-            <p>
-              This product uses the TMDB API but is not endorsed or certified by
-              TMDB.
-            </p>
           </div>
-          <span className="font-heading text-xs text-muted-foreground">
-            Private Cinema Journal
-          </span>
-        </div>
-      </footer>
-
-      <nav
-        aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 backdrop-blur md:hidden"
-      >
-        <div className="grid grid-cols-5">
-          {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-            const active = isActiveRoute(pathname, href);
-            return (
-              <Link
-                key={href}
-                href={href}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium transition-colors",
-                  active
-                    ? "text-primary"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                <Icon className="size-4" aria-hidden="true" />
-                <span>{label}</span>
-              </Link>
-            );
-          })}
-        </div>
-      </nav>
-    </div>
+        </nav>
+      </div>
+    </LogMovieProvider>
   );
 }

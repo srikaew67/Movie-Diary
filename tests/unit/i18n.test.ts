@@ -33,6 +33,9 @@ describe("i18n dictionary & date formatting", () => {
     expect(dict.entryDetail.managePhotos).toBe("Manage photos");
     expect(dict.entryForm.step2Title).toBe("2. Memory details");
     expect(dict.explore.logMovie).toBe("Save memory");
+    expect(dict.explore.subtitle).toBe(
+      "Browse trending films, series, theater releases, and genres — add to Watchlist or save a memory in one tap.",
+    );
 
     expect(dict.watchlist.addFormTitle).toBe("Add to watchlist");
     expect(dict.watchlist.enterManually).toBe("Enter manually");
@@ -47,26 +50,26 @@ describe("i18n dictionary & date formatting", () => {
     expect(dict.recap.topTogetherEmpty(2026)).toContain("2026");
     expect(dict.recap.disagreementsEmpty(2026)).toContain("2026");
 
-    expect(JSON.stringify(dict)).not.toContain("Co-viewer");
-    const updatedValues = [
-      dict.home.logMovie,
-      dict.home.noEntriesFilteredDesc,
-      dict.entryDetail.noSharedNote,
-      dict.entryDetail.noPhotosAdded,
-      dict.entryForm.step2Title,
-      dict.entryForm.sharedNotePlaceholder,
-      dict.entryForm.step3Desc,
-      dict.stats.monthlyRhythm,
-      dict.stats.favoritePlaces,
-      dict.stats.emptyDesc,
-      dict.recap.subtitle(2026),
-      dict.recap.firstScreening,
-      dict.recap.lastScreening,
-      dict.recap.screenings(1),
-      dict.recap.screenings(2),
-    ];
-    for (const value of updatedValues) {
+    const collectStringOutputs = (node: unknown): string[] => {
+      if (typeof node === "string") {
+        return [node];
+      }
+      if (typeof node === "function") {
+        const fn = node as (a: unknown, b: unknown) => unknown;
+        const samples = [fn(1, 2), fn(2026, 5)];
+        return samples.filter((v): v is string => typeof v === "string");
+      }
+      if (node && typeof node === "object") {
+        return Object.values(node).flatMap(collectStringOutputs);
+      }
+      return [];
+    };
+
+    const allStringOutputs = collectStringOutputs(dict);
+    expect(allStringOutputs.length).toBeGreaterThan(50);
+    for (const value of allStringOutputs) {
       expect(value).not.toMatch(/screening/i);
+      expect(value).not.toMatch(/co-viewer/i);
     }
   });
 

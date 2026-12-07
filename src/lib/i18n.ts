@@ -753,7 +753,7 @@ const en: Dictionary = {
   explore: {
     title: "Explore",
     subtitle:
-      "Browse trending films, series, theater releases, and genres — save to Watchlist or log a screening in one tap.",
+      "Browse trending films, series, theater releases, and genres — add to Watchlist or save a memory in one tap.",
     mediaAll: "All",
     mediaMovies: "Movies",
     mediaSeries: "Series",

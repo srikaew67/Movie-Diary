@@ -83,7 +83,10 @@ function VoiceRatingCard({
             />
             <span>{name}</span>
           </span>
-          <span className={`inline-block size-2.5 rounded-full ${styles.dot}`} />
+          <span
+            aria-hidden="true"
+            className={`inline-block size-2.5 rounded-full ${styles.dot}`}
+          />
         </CardTitle>
       </CardHeader>
       <CardContent>

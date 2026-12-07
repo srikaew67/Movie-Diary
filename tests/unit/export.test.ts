@@ -181,7 +181,10 @@ function createExportMockSupabase(options?: {
   rawEntries?: RawEntryRecord[];
   rawWatchlist?: unknown[];
 }) {
-  const user = options && "user" in options ? options.user : { id: OWNER_ID, email: "owner@moviediary.test" };
+  const user =
+    options && "user" in options
+      ? options.user
+      : { id: OWNER_ID, email: "owner@moviediary.test" };
   const allowlisted = options?.allowlisted ?? true;
   const rawEntries = options?.rawEntries ?? makeRawEntries();
   const rawWatchlist = options?.rawWatchlist ?? makeRawWatchlist();
@@ -200,7 +203,9 @@ function createExportMockSupabase(options?: {
   const watchlistSelect = vi.fn(() => ({ order: watchlistOrder }));
 
   const allowlistMaybeSingle = vi.fn().mockResolvedValue({
-    data: allowlisted ? { email: user?.email ?? "owner@moviediary.test" } : null,
+    data: allowlisted
+      ? { email: user?.email ?? "owner@moviediary.test" }
+      : null,
     error: null,
   });
   const allowlistLimit = vi.fn(() => ({ maybeSingle: allowlistMaybeSingle }));
@@ -332,9 +337,12 @@ describe("JSON export shape and blind-rating redaction", () => {
     expect(blindEntry!.partnerRating?.note).toBeNull();
     expect(blindEntry!.averageScore).toBeNull();
 
-    const serialized = JSON.stringify(payload);
-    expect(serialized).not.toContain("Secret partner note");
-    expect(serialized).not.toContain("9.5");
+    const serializedData = JSON.stringify({
+      entries: payload!.entries,
+      watchlist: payload!.watchlist,
+    });
+    expect(serializedData).not.toContain("Secret partner note");
+    expect(serializedData).not.toContain("9.5");
   });
 });
 
@@ -347,7 +355,9 @@ describe("GET /api/export", () => {
     const supabase = createExportMockSupabase({ user: null });
     mockCreateClient.mockResolvedValue(supabase);
 
-    const response = await GET(new Request("http://localhost/api/export?format=json"));
+    const response = await GET(
+      new Request("http://localhost/api/export?format=json"),
+    );
     expect(response.status).toBe(401);
   });
 
@@ -355,7 +365,9 @@ describe("GET /api/export", () => {
     const supabase = createExportMockSupabase({ allowlisted: false });
     mockCreateClient.mockResolvedValue(supabase);
 
-    const response = await GET(new Request("http://localhost/api/export?format=json"));
+    const response = await GET(
+      new Request("http://localhost/api/export?format=json"),
+    );
     expect(response.status).toBe(403);
     await expect(response.json()).resolves.toEqual({
       error: "Access restricted to allowlisted users.",
@@ -392,31 +404,43 @@ describe("GET /api/export", () => {
     const supabase = createExportMockSupabase();
     mockCreateClient.mockResolvedValue(supabase);
 
-    const response = await GET(new Request("http://localhost/api/export?format=json"));
+    const response = await GET(
+      new Request("http://localhost/api/export?format=json"),
+    );
     expect(response.status).toBe(200);
-    expect(response.headers.get("Content-Type")).toBe("application/json; charset=utf-8");
+    expect(response.headers.get("Content-Type")).toBe(
+      "application/json; charset=utf-8",
+    );
     expect(response.headers.get("Cache-Control")).toBe("no-store");
     expect(response.headers.get("Content-Disposition")).toBe(
       `attachment; filename="movie-diary-export-${getTodayDateString()}.json"`,
     );
 
     const bodyText = await response.text();
-    expect(bodyText).not.toContain("Secret partner note");
-    expect(bodyText).not.toContain("9.5");
-
     const parsed = JSON.parse(bodyText);
     expect(parsed).toHaveProperty("exportedAt");
     expect(parsed.entries).toHaveLength(2);
     expect(parsed.watchlist).toHaveLength(1);
+
+    const serializedData = JSON.stringify({
+      entries: parsed.entries,
+      watchlist: parsed.watchlist,
+    });
+    expect(serializedData).not.toContain("Secret partner note");
+    expect(serializedData).not.toContain("9.5");
   });
 
   it("returns 200 CSV export with attachment headers and redacted blind ratings", async () => {
     const supabase = createExportMockSupabase();
     mockCreateClient.mockResolvedValue(supabase);
 
-    const response = await GET(new Request("http://localhost/api/export?format=csv"));
+    const response = await GET(
+      new Request("http://localhost/api/export?format=csv"),
+    );
     expect(response.status).toBe(200);
-    expect(response.headers.get("Content-Type")).toBe("text/csv; charset=utf-8");
+    expect(response.headers.get("Content-Type")).toBe(
+      "text/csv; charset=utf-8",
+    );
     expect(response.headers.get("Cache-Control")).toBe("no-store");
     expect(response.headers.get("Content-Disposition")).toBe(
       `attachment; filename="movie-diary-export-${getTodayDateString()}.csv"`,

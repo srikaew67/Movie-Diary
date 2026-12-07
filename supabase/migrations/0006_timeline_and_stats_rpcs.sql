@@ -310,7 +310,7 @@ paged_entries as (
   from filtered_entries fe
   order by fe.watched_on desc, fe.created_at desc, fe.entry_id desc
   limit (select page_size from params)
-  offset ((select page from params) - 1) * (select page_size from params)
+  offset ((select page from params)::bigint - 1) * (select page_size from params)::bigint
 ),
 paged_entries_agg as (
   select coalesce(

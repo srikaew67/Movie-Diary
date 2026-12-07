@@ -227,7 +227,11 @@ export function computeStats(
 
   for (const entry of entries) {
     const runtime = entry.movie.runtime_min;
-    if (typeof runtime === "number" && Number.isFinite(runtime) && runtime > 0) {
+    if (
+      typeof runtime === "number" &&
+      Number.isFinite(runtime) &&
+      runtime > 0
+    ) {
       totalRuntimeMin += runtime;
     }
 
@@ -516,13 +520,10 @@ function parseStatsSummaryRpcPayload(
     }),
   );
 
-  const topPlaces = mapJsonRecords<PlaceStat>(
-    statsRaw.topPlaces,
-    (item) => ({
-      place: String(item.place ?? ""),
-      count: Number(item.count ?? 0),
-    }),
-  );
+  const topPlaces = mapJsonRecords<PlaceStat>(statsRaw.topPlaces, (item) => ({
+    place: String(item.place ?? ""),
+    count: Number(item.count ?? 0),
+  }));
 
   const stats: DiaryStats = {
     totalMovies: statsRaw.totalMovies,
@@ -543,6 +544,26 @@ function parseStatsSummaryRpcPayload(
     partnerId,
     stats,
   };
+}
+
+function resolvePartnerIdentity(
+  userId: string,
+  profiles: EntryProfile[],
+  entriesForFallback: DiaryEntry[],
+  hintedPartnerId?: string | null,
+): { partnerId: string | null; partnerProfile: EntryProfile | null } {
+  const profilePartner =
+    (hintedPartnerId
+      ? profiles.find((profile) => profile.id === hintedPartnerId)
+      : undefined) ?? profiles.find((profile) => profile.id !== userId);
+  const fallbackPartner = findPartnerInfoFromEntries(
+    entriesForFallback,
+    userId,
+  );
+  const partnerProfile = profilePartner ?? fallbackPartner.partnerProfile;
+  const partnerId =
+    partnerProfile?.id ?? hintedPartnerId ?? fallbackPartner.partnerId ?? null;
+  return { partnerId, partnerProfile };
 }
 
 function buildDiaryStatsData(options: {
@@ -568,17 +589,12 @@ function buildDiaryStatsData(options: {
     profiles.find((profile) => profile.id === userId) ??
     findProfileFromEntries(entriesForProfileFallback, userId);
 
-  const profilePartner =
-    (hintedPartnerId
-      ? profiles.find((profile) => profile.id === hintedPartnerId)
-      : undefined) ?? profiles.find((profile) => profile.id !== userId);
-  const fallbackPartner = findPartnerInfoFromEntries(
-    entriesForProfileFallback,
+  const { partnerId, partnerProfile } = resolvePartnerIdentity(
     userId,
+    profiles,
+    entriesForProfileFallback,
+    hintedPartnerId,
   );
-  const partnerProfile = profilePartner ?? fallbackPartner.partnerProfile;
-  const partnerId =
-    partnerProfile?.id ?? hintedPartnerId ?? fallbackPartner.partnerId ?? null;
 
   return {
     currentUserId: userId,
@@ -649,19 +665,16 @@ async function computeFallbackStatsAndEntries(
         )
       : allEntries;
 
-  const baseData = buildDiaryStatsData({
+  const { partnerId } = resolvePartnerIdentity(userId, profiles, allEntries);
+  const statsData = buildDiaryStatsData({
     userId,
     profiles,
     availableYears,
     year: normalizedYear,
-    stats: computeStats(scopedEntries, userId, null),
+    stats: computeStats(scopedEntries, userId, partnerId),
+    hintedPartnerId: partnerId,
     entriesForProfileFallback: allEntries,
   });
-
-  const statsData: DiaryStatsData = {
-    ...baseData,
-    stats: computeStats(scopedEntries, userId, baseData.partnerId),
-  };
 
   return {
     statsData,

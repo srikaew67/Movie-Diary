@@ -47,8 +47,7 @@ export const COPY = {
     showingFilms: (shown: number, total: number) =>
       `Showing ${shown} of ${total} ${total === 1 ? "film" : "films"}`,
     noEntriesFilteredTitle: "No matching movies found",
-    noEntriesFilteredDesc:
-      "No memories match your active search or filters.",
+    noEntriesFilteredDesc: "No memories match your active search or filters.",
     noEntriesEmptyTitle: "No movies logged yet",
     noEntriesEmptyDesc:
       "Start your private cinema journal by saving your next movie night together — where you watched it, the occasion, and both of your ratings.",
@@ -90,8 +89,7 @@ export const COPY = {
     noSharedNote: "No shared memory added for this watch yet.",
     myPersonalNote: "My personal note",
     othersNote: (name: string) => `${name}'s note`,
-    hiddenNotePrompt:
-      "Hidden until you submit your own rating for this entry.",
+    hiddenNotePrompt: "Hidden until you submit your own rating for this entry.",
     noPersonalNoteYet: "No personal note yet.",
     noPersonalNoteAddedYet: "No personal note added yet.",
     memoriesAndPhotos: "Memories & photos",
@@ -119,7 +117,8 @@ export const COPY = {
     ratingSaved: "Your rating has been saved.",
     chooseScoreError: "Please choose a rating score.",
     rateZeroLabel: (max: number) => `Rate 0.0 out of ${max}`,
-    rateScoreLabel: (score: string, max: number) => `Rate ${score} out of ${max}`,
+    rateScoreLabel: (score: string, max: number) =>
+      `Rate ${score} out of ${max}`,
     decreaseLabel: "Decrease rating (-)",
     increaseLabel: "Increase rating (+)",
     clear: "Clear",
@@ -136,8 +135,7 @@ export const COPY = {
     searchBtn: "Search",
     searching: "Searching...",
     enterManually: "Enter manually",
-    manualModeNotice:
-      "Manual entry mode — fill in the film details below.",
+    manualModeNotice: "Manual entry mode — fill in the film details below.",
     selectedFilm: "Selected film",
     changeFilm: "Change film",
     movieTitleLabel: "Movie title",
@@ -323,7 +321,8 @@ export const COPY = {
     firstScreening: "First Watch",
     lastScreening: "Latest Watch",
     busiestMonth: "Busiest Month",
-    screenings: (count: number) => `${count} ${count === 1 ? "watch" : "watches"}`,
+    screenings: (count: number) =>
+      `${count} ${count === 1 ? "watch" : "watches"}`,
     topOfYear: (year: number) => `Top 10 of ${year}`,
     emptyTitle: (year: number) => `No memories saved for ${year} yet`,
     emptyDesc: (year: number) =>

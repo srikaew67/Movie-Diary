@@ -4,24 +4,21 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { AlertTriangle, RotateCcw } from "lucide-react";
 
+import { getErrorDigest } from "@/lib/errors";
+
 import "./globals.css";
 
 interface GlobalErrorProps {
   error: unknown;
   reset: () => void;
+  retry?: () => void;
 }
 
 /**
  * Root-level error boundary used when an error escapes the root layout.
  */
-export default function GlobalError({ error, reset }: GlobalErrorProps) {
-  const digest =
-    typeof error === "object" &&
-    error !== null &&
-    "digest" in error &&
-    typeof (error as { digest?: unknown }).digest === "string"
-      ? (error as { digest: string }).digest
-      : null;
+export default function GlobalError({ error, reset, retry }: GlobalErrorProps) {
+  const digest = getErrorDigest(error);
 
   useEffect(() => {
     console.error(error);
@@ -55,7 +52,7 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
             <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
               <button
                 type="button"
-                onClick={() => reset()}
+                onClick={() => (retry ?? reset)()}
                 className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/80"
               >
                 <RotateCcw className="size-4" aria-hidden="true" />

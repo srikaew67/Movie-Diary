@@ -126,9 +126,7 @@ function resolveParticipantContext(
     (roleIds.partnerUserId
       ? profiles.find((profile) => profile.id === roleIds.partnerUserId)
       : undefined) ??
-    profiles.find(
-      (profile) => profile.id !== (ownerProfile?.id ?? userId),
-    ) ??
+    profiles.find((profile) => profile.id !== (ownerProfile?.id ?? userId)) ??
     null;
 
   return {
@@ -225,7 +223,9 @@ function normalizeRpcEntry(raw: unknown): DiaryEntry | null {
       raw.scoreDifference === null || raw.scoreDifference === undefined
         ? null
         : Number(raw.scoreDifference),
-    photos: Array.isArray(raw.photos) ? (raw.photos as DiaryEntry["photos"]) : [],
+    photos: Array.isArray(raw.photos)
+      ? (raw.photos as DiaryEntry["photos"])
+      : [],
     posterSignedUrl: null,
   };
 }
@@ -590,9 +590,7 @@ async function loadHomeOrTimelineData(
 
   return {
     timeline: {
-      entries: slicedEntries.map(
-        (entry) => signedById.get(entry.id) ?? entry,
-      ),
+      entries: slicedEntries.map((entry) => signedById.get(entry.id) ?? entry),
       totalCount,
       page: resolvedPage,
       pageSize: resolvedPageSize,

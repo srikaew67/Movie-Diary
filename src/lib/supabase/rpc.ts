@@ -32,7 +32,9 @@ export function isMissingRpcError(
   if (error.code === "PGRST202" || error.code === "42883") {
     return true;
   }
-  return Boolean(error.message && MISSING_RPC_MESSAGE_PATTERN.test(error.message));
+  return Boolean(
+    error.message && MISSING_RPC_MESSAGE_PATTERN.test(error.message),
+  );
 }
 
 type PublicFunctionName = keyof Database["public"]["Functions"] & string;
@@ -63,7 +65,7 @@ export async function invokeOptionalRpc<FnName extends PublicFunctionName>(
     if (isMissingRpcError(error)) {
       return { status: "unavailable" };
     }
-    return { status: "error", message: error.message };
+    return { status: "error", message: error.message ?? "Unknown RPC error" };
   }
 
   if (data === null || data === undefined) {

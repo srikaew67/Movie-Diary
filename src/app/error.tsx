@@ -12,28 +12,22 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { getErrorDigest } from "@/lib/errors";
 
 interface ErrorBoundaryProps {
   error: unknown;
   reset: () => void;
-}
-
-function getErrorDigest(error: unknown): string | null {
-  if (
-    typeof error === "object" &&
-    error !== null &&
-    "digest" in error &&
-    typeof (error as { digest?: unknown }).digest === "string"
-  ) {
-    return (error as { digest: string }).digest;
-  }
-  return null;
+  retry?: () => void;
 }
 
 /**
  * Route-segment error boundary rendered inside the root layout.
  */
-export default function ErrorBoundary({ error, reset }: ErrorBoundaryProps) {
+export default function ErrorBoundary({
+  error,
+  reset,
+  retry,
+}: ErrorBoundaryProps) {
   const digest = getErrorDigest(error);
 
   useEffect(() => {
@@ -69,7 +63,7 @@ export default function ErrorBoundary({ error, reset }: ErrorBoundaryProps) {
               </p>
             ) : null}
             <div className="flex flex-wrap items-center justify-center gap-3">
-              <Button type="button" onClick={() => reset()}>
+              <Button type="button" onClick={() => (retry ?? reset)()}>
                 <RotateCcw className="size-4" aria-hidden="true" />
                 Try again
               </Button>

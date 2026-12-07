@@ -61,7 +61,10 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const isPublicAuthRoute = isPublicAuthPath(pathname);
 
   if (!user && !isPublicAuthRoute) {
-    return redirectWithCookies(new URL("/login", request.url), session.response);
+    return redirectWithCookies(
+      new URL("/login", request.url),
+      session.response,
+    );
   }
 
   if (user) {

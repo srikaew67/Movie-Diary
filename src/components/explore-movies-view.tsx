@@ -33,7 +33,6 @@ import { Input } from "@/components/ui/input";
 import {
   getTmdbGenres,
   getTmdbPosterUrl,
-  localizeTmdbGenres,
   type ExploreCategory,
   type ExploreMediaType,
   type ExploreSort,
@@ -596,21 +595,15 @@ export function ExploreMoviesView({
                     </p>
                     {movie.genres.length > 0 ? (
                       <div className="mt-auto flex flex-wrap gap-1 pt-1">
-                        {localizeTmdbGenres(
-                          movie.genres,
-                          locale,
-                          movie.mediaType === "tv" ? "tv" : "movie",
-                        )
-                          .slice(0, 2)
-                          .map((genre) => (
-                            <Badge
-                              key={genre}
-                              variant="secondary"
-                              className="px-1.5 py-0 text-[10px] font-normal"
-                            >
-                              {genre}
-                            </Badge>
-                          ))}
+                        {movie.genres.slice(0, 2).map((genre) => (
+                          <Badge
+                            key={genre}
+                            variant="secondary"
+                            className="px-1.5 py-0 text-[10px] font-normal"
+                          >
+                            {genre}
+                          </Badge>
+                        ))}
                       </div>
                     ) : null}
                   </div>
@@ -761,11 +754,7 @@ export function ExploreMoviesView({
 
                   {detailMovie.genres.length > 0 ? (
                     <div className="flex flex-wrap gap-1.5">
-                      {localizeTmdbGenres(
-                        detailMovie.genres,
-                        locale,
-                        detailMovie.mediaType === "tv" ? "tv" : "movie",
-                      ).map((genre) => (
+                      {detailMovie.genres.map((genre) => (
                         <Badge
                           key={genre}
                           variant="secondary"

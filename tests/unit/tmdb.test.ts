@@ -11,10 +11,7 @@ vi.mock("@/lib/supabase/server", () => ({
 import {
   TmdbUnavailableError,
   buildImdbUrl,
-  containsThaiText,
   getTmdbMovieDetails,
-  localizeTmdbGenres,
-  needsLocalizedMovieFetch,
   searchTmdbMovies,
 } from "@/lib/tmdb";
 import { upsertCachedMovie } from "@/lib/movies";
@@ -658,55 +655,6 @@ describe("TMDB search, caching, and API route", () => {
       expect(results).toHaveLength(2);
       expect(results[0]!.mediaType).toBeUndefined();
       expect(results[1]!.mediaType).toBe("tv");
-    });
-
-    it("detects Thai text and translates legacy Thai cached genres to English", () => {
-      expect(containsThaiText("ดราม่า")).toBe(true);
-      expect(containsThaiText("Drama")).toBe(false);
-      expect(containsThaiText(null)).toBe(false);
-
-      expect(
-        localizeTmdbGenres(
-          ["ดราม่า", "โรแมนติก", "นิยายวิทยาศาสตร์", "บู๊", "แอ็กชันและผจญภัย"],
-          "en",
-        ),
-      ).toEqual([
-        "Drama",
-        "Romance",
-        "Science Fiction",
-        "Action",
-        "Action & Adventure",
-      ]);
-    });
-
-    it("flags cached movies with Thai text or missing metadata as needing an English TMDB fetch", () => {
-      expect(
-        needsLocalizedMovieFetch(
-          {
-            tmdb_id: 27205,
-            title: "อินเซปชัน",
-            overview: "เรื่องย่อภาษาไทย",
-            genres: ["ไซไฟ", "แอ็กชัน"],
-            imdb_id: "tt1375666",
-            tmdb_rating: 8.4,
-          },
-          "en",
-        ),
-      ).toBe(true);
-
-      expect(
-        needsLocalizedMovieFetch(
-          {
-            tmdb_id: 27205,
-            title: "Inception",
-            overview: "A thief steals secrets through dream-sharing.",
-            genres: ["Science Fiction", "Action"],
-            imdb_id: "tt1375666",
-            tmdb_rating: 8.4,
-          },
-          "en",
-        ),
-      ).toBe(false);
     });
   });
 });

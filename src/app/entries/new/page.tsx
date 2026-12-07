@@ -13,7 +13,6 @@ import {
 } from "@/lib/supabase/request-context";
 import {
   getTmdbMovieDetails,
-  needsLocalizedMovieFetch,
   type TmdbMediaType,
   type TmdbMovieResult,
 } from "@/lib/tmdb";
@@ -109,31 +108,6 @@ async function resolvePreselectedMovie({
         );
       } catch {
         // Fall back gracefully to regular search mode if TMDB lookup fails.
-      }
-    }
-  }
-
-  if (preselectedMovie && preselectedMovie.tmdb_id && process.env.TMDB_API_KEY?.trim()) {
-    const locale = await getServerLocale();
-    if (needsLocalizedMovieFetch(preselectedMovie, locale)) {
-      try {
-        const localized = await getTmdbMovieDetails(
-          preselectedMovie.tmdb_id,
-          locale,
-          preselectedMovie.media_type === "tv" ? "tv" : "movie",
-        );
-        preselectedMovie = {
-          ...preselectedMovie,
-          title: localized.title || preselectedMovie.title,
-          overview: localized.overview ?? preselectedMovie.overview,
-          genres:
-            localized.genres.length > 0
-              ? localized.genres
-              : preselectedMovie.genres,
-          runtime_min: localized.runtimeMin ?? preselectedMovie.runtime_min,
-        };
-      } catch {
-        // Keep cached DB movie if TMDB lookup fails.
       }
     }
   }

@@ -112,21 +112,6 @@ describe("WatchlistCard", () => {
     expect(screen.queryByAltText("Past Lives poster")).not.toBeInTheDocument();
   });
 
-  it("translates Thai cached genres to English when active locale is en", () => {
-    const item = makeWatchlistItem({
-      movie: {
-        ...makeWatchlistItem().movie,
-        genres: ["ดราม่า", "โรแมนติก"],
-      },
-    });
-
-    render(<WatchlistCard item={item} />);
-
-    expect(screen.getByText("Drama")).toBeInTheDocument();
-    expect(screen.getByText("Romance")).toBeInTheDocument();
-    expect(screen.queryByText("ดราม่า")).not.toBeInTheDocument();
-  });
-
   it("calls removeFromWatchlistAction and refreshes router when Remove is clicked", async () => {
     const user = userEvent.setup();
     const item = makeWatchlistItem();

@@ -45,13 +45,7 @@ import {
   getCurrentUser,
   getRequestSupabaseClient,
 } from "@/lib/supabase/request-context";
-import {
-  buildImdbUrl,
-  containsThaiText,
-  getTmdbMovieDetails,
-  localizeTmdbGenres,
-  needsLocalizedMovieFetch,
-} from "@/lib/tmdb";
+import { buildImdbUrl, getTmdbMovieDetails } from "@/lib/tmdb";
 
 export const dynamic = "force-dynamic";
 
@@ -92,16 +86,14 @@ export default async function EntryDetailPage({
   const dict = getDictionary(locale);
 
   const mediaType = entry.movie.media_type === "tv" ? "tv" : "movie";
-  const hasThaiCachedFields =
-    containsThaiText(entry.movie.title) ||
-    containsThaiText(entry.movie.overview) ||
-    (entry.movie.genres ?? []).some((genre) => containsThaiText(genre));
 
   let localizedMovie = null;
   if (
     entry.movie.tmdb_id &&
     process.env.TMDB_API_KEY?.trim() &&
-    needsLocalizedMovieFetch(entry.movie, locale)
+    (!entry.movie.overview ||
+      !entry.movie.imdb_id ||
+      entry.movie.tmdb_rating == null)
   ) {
     try {
       localizedMovie = await getTmdbMovieDetails(
@@ -117,15 +109,11 @@ export default async function EntryDetailPage({
   const imdbId = entry.movie.imdb_id ?? localizedMovie?.imdbId ?? null;
   const tmdbRating =
     entry.movie.tmdb_rating ?? localizedMovie?.tmdbRating ?? null;
-  const shouldBackfillEnglishFields =
-    locale === "en" && localizedMovie !== null && hasThaiCachedFields;
 
-  // Persist newly enriched TMDB/IMDb metadata (and canonical English fields when Thai text was cached)
-  // back to Postgres so future English views avoid extra external API calls.
+  // Persist newly enriched TMDB/IMDb metadata back to Postgres so future views avoid external API calls.
   if (
     (imdbId && !entry.movie.imdb_id) ||
-    (tmdbRating !== null && entry.movie.tmdb_rating == null) ||
-    shouldBackfillEnglishFields
+    (tmdbRating !== null && entry.movie.tmdb_rating == null)
   ) {
     try {
       await supabase
@@ -134,16 +122,6 @@ export default async function EntryDetailPage({
           ...(imdbId && !entry.movie.imdb_id ? { imdb_id: imdbId } : {}),
           ...(tmdbRating !== null && entry.movie.tmdb_rating == null
             ? { tmdb_rating: tmdbRating }
-            : {}),
-          ...(shouldBackfillEnglishFields && localizedMovie
-            ? {
-                title: localizedMovie.title,
-                overview: localizedMovie.overview,
-                genres:
-                  localizedMovie.genres.length > 0
-                    ? localizedMovie.genres
-                    : entry.movie.genres,
-              }
             : {}),
         })
         .eq("id", entry.movie.id);
@@ -156,11 +134,10 @@ export default async function EntryDetailPage({
 
   const movieTitle = localizedMovie?.title || entry.movie.title;
   const movieOverview = localizedMovie?.overview || entry.movie.overview;
-  const rawGenres =
+  const movieGenres =
     localizedMovie && localizedMovie.genres.length > 0
       ? localizedMovie.genres
       : (entry.movie.genres ?? []);
-  const movieGenres = localizeTmdbGenres(rawGenres, locale, mediaType);
   const movieRuntimeMin =
     entry.movie.runtime_min ?? localizedMovie?.runtimeMin ?? null;
 

@@ -19,7 +19,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import type { GenreStat, MonthlyCount } from "@/lib/stats";
-import { localizeTmdbGenres } from "@/lib/tmdb";
 
 export interface StatsChartsProps {
   moviesPerMonth: MonthlyCount[];
@@ -83,11 +82,8 @@ export function StatsCharts({
   moviesPerMonth,
   favoriteGenres,
 }: StatsChartsProps) {
-  const { locale, dict } = useI18n();
-  const topGenres = favoriteGenres.slice(0, 8).map((item) => ({
-    ...item,
-    genre: localizeTmdbGenres([item.genre], locale)[0] ?? item.genre,
-  }));
+  const { dict } = useI18n();
+  const topGenres = favoriteGenres.slice(0, 8);
 
   return (
     <section

@@ -222,42 +222,6 @@ export function ExploreMoviesView({
     [dict.explore.unavailableError, locale],
   );
 
-  const prevLocaleRef = React.useRef(locale);
-  const filtersRef = React.useRef({
-    mediaType,
-    category,
-    genreId,
-    sort,
-    activeQuery,
-  });
-  React.useEffect(() => {
-    filtersRef.current = {
-      mediaType,
-      category,
-      genreId,
-      sort,
-      activeQuery,
-    };
-  }, [mediaType, category, genreId, sort, activeQuery]);
-
-  React.useEffect(() => {
-    if (prevLocaleRef.current === locale) {
-      return;
-    }
-    prevLocaleRef.current = locale;
-    setDetailMovie(null);
-    const current = filtersRef.current;
-    void fetchExplore({
-      nextMediaType: current.mediaType,
-      nextCategory: current.category,
-      nextGenreId: current.genreId,
-      nextSort: current.sort,
-      nextQuery: current.activeQuery,
-      nextPage: 1,
-      append: false,
-    });
-  }, [fetchExplore, locale]);
-
   const getMediaTypeLabel = (value: ExploreMediaType): string => {
     switch (value) {
       case "all":

@@ -201,7 +201,7 @@ export default async function EntryDetailPage({
             <Button variant="outline" size="sm" asChild>
               <Link href={`/entries/new?movieId=${entry.movie_id}`}>
                 <RefreshCw className="size-3.5" aria-hidden="true" />
-                <span>{locale === "th" ? "บันทึกดูซ้ำ" : "Log rewatch"}</span>
+                <span>Log rewatch</span>
               </Link>
             </Button>
             <Button variant="outline" size="sm" asChild>
@@ -557,7 +557,7 @@ export default async function EntryDetailPage({
                   href={`/entries/${entry.id}/edit`}
                   className="font-medium text-primary underline underline-offset-4"
                 >
-                  {locale === "th" ? "เพิ่มเลย" : "Add one"}
+                  Add one
                 </Link>
               </p>
             )}
@@ -576,7 +576,7 @@ export default async function EntryDetailPage({
                 href={`/entries/${entry.id}/edit`}
                 className="text-xs font-medium text-primary underline underline-offset-4"
               >
-                {locale === "th" ? "จัดการรูปภาพ" : "Manage photos"}
+                Manage photos
               </Link>
             </div>
 

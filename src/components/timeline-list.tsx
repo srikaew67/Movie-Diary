@@ -144,16 +144,14 @@ export function TimelineList({
         <section className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 px-6 py-14 text-center">
           <Film className="size-9 text-primary/70" aria-hidden="true" />
           <h2 className="mt-4 font-heading text-2xl font-semibold tracking-tight">
-            {locale === "th" ? "ไม่มีข้อมูลในหน้านี้" : "Nothing on this page"}
+            Nothing on this page
           </h2>
           <p className="mt-1.5 max-w-md text-sm text-muted-foreground">
-            {locale === "th"
-              ? "คุณเลื่อนเกินหน้าสุดท้ายของบันทึกแล้ว"
-              : "You've reached beyond the last screening in your diary."}
+            You&apos;ve reached beyond the last screening in your diary.
           </p>
           <Button asChild className="mt-6">
             <Link href={buildTimelineHref(pathname, searchParams, { page: "1" })}>
-              {locale === "th" ? "กลับไปหน้า 1" : "Back to page 1"}
+              Back to page 1
             </Link>
           </Button>
         </section>
@@ -181,9 +179,7 @@ export function TimelineList({
             {dict.home.noEntriesFilteredDesc}
           </p>
           <Button asChild variant="outline" className="mt-6">
-            <Link href={clearFiltersHref}>
-              {locale === "th" ? "แสดงหนังทั้งหมด" : "Show all movies"}
-            </Link>
+            <Link href={clearFiltersHref}>Show all movies</Link>
           </Button>
         </section>
       );
@@ -244,7 +240,7 @@ export function TimelineList({
             )}
           >
             <LayoutGrid className="size-3.5" aria-hidden="true" />
-            <span>{locale === "th" ? "ตาราง" : "Grid"}</span>
+            <span>Grid</span>
           </Link>
           <Link
             href={listHref}
@@ -259,7 +255,7 @@ export function TimelineList({
             )}
           >
             <List className="size-3.5" aria-hidden="true" />
-            <span>{locale === "th" ? "รายการ" : "List"}</span>
+            <span>List</span>
           </Link>
         </div>
       </div>
@@ -281,9 +277,7 @@ export function TimelineList({
                   {group.label}
                 </h2>
                 <span className="text-xs font-medium text-muted-foreground tabular-nums">
-                  {locale === "th"
-                    ? `${group.entries.length} เรื่อง`
-                    : `${group.entries.length} ${group.entries.length === 1 ? "film" : "films"}`}
+                  {`${group.entries.length} ${group.entries.length === 1 ? "film" : "films"}`}
                 </span>
               </div>
 

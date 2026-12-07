@@ -1,11 +1,10 @@
 import { redirect } from "next/navigation";
-import { Download, FileSpreadsheet, FileJson, Languages, LogOut, Palette, User } from "lucide-react";
+import { Download, FileSpreadsheet, FileJson, LogOut, Palette, User } from "lucide-react";
 
 import { signOutAction } from "@/app/login/actions";
 import { AccountNameForm } from "@/app/settings/account-name-form";
 import { ChangePasswordForm } from "@/app/settings/change-password-form";
 import { ProfileSettingsForm } from "@/app/settings/profile-form";
-import { LanguageToggle } from "@/components/language-toggle";
 import { NavShell } from "@/components/nav-shell";
 import { SettingsTabs } from "@/components/settings-tabs";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -130,21 +129,6 @@ export default async function SettingsPage({
 
   const appContent = (
     <>
-      <Card>
-        <CardHeader>
-          <div className="space-y-1">
-            <CardTitle className="flex items-center gap-2 font-heading text-xl">
-              <Languages className="size-5 text-primary" aria-hidden="true" />
-              <span>{dict.settings.languageTitle}</span>
-            </CardTitle>
-            <CardDescription>{dict.settings.languageDesc}</CardDescription>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <LanguageToggle />
-        </CardContent>
-      </Card>
-
       <Card>
         <CardHeader>
           <div className="space-y-1">

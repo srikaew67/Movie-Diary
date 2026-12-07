@@ -70,10 +70,6 @@ describe("ProfileMenuToggle", () => {
     await user.click(themeButton);
     expect(mockSetTheme).toHaveBeenCalledWith("dark");
 
-    expect(
-      screen.getByRole("menuitem", { name: /ภาษาไทย/i }),
-    ).toBeInTheDocument();
-
     const signOutItem = screen.getByRole("menuitem", { name: /sign out/i });
     expect(signOutItem.closest("form")).not.toBeNull();
   });

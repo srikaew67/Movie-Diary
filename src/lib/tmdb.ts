@@ -236,18 +236,14 @@ export function needsLocalizedMovieFetch(
     imdb_id?: string | null;
     tmdb_rating?: number | null;
   },
-  locale: Locale,
+  _locale: Locale = "en",
 ): boolean {
+  void _locale;
   if (!movie.tmdb_id) {
     return false;
   }
 
-  if (
-    locale === "th" ||
-    !movie.overview ||
-    !movie.imdb_id ||
-    movie.tmdb_rating == null
-  ) {
+  if (!movie.overview || !movie.imdb_id || movie.tmdb_rating == null) {
     return true;
   }
 
@@ -367,12 +363,12 @@ export interface ExploreTmdbMoviesOptions {
 }
 
 export function getTmdbGenres(
-  locale: Locale = "en",
+  _locale: Locale = "en",
   mediaType: ExploreMediaType = "movie",
 ): Array<{ id: number; name: string }> {
-  const movieMap =
-    locale === "th" ? TMDB_MOVIE_GENRE_MAP_TH : TMDB_MOVIE_GENRE_MAP;
-  const tvMap = locale === "th" ? TMDB_TV_GENRE_MAP_TH : TMDB_TV_GENRE_MAP;
+  void _locale;
+  const movieMap = TMDB_MOVIE_GENRE_MAP;
+  const tvMap = TMDB_TV_GENRE_MAP;
 
   if (mediaType === "tv") {
     return Object.entries(tvMap).map(([id, name]) => ({
@@ -439,18 +435,18 @@ function normalizePosterPath(posterPath?: string | null): string | null {
 
 function normalizeGenres(
   raw: RawTmdbMovie,
-  locale: Locale = "en",
+  _locale: Locale = "en",
   mediaType: TmdbMediaType = "movie",
 ): string[] {
+  void _locale;
   if (Array.isArray(raw.genres)) {
     return raw.genres
       .map((genre) => genre.name?.trim() ?? "")
       .filter((name) => name.length > 0);
   }
   if (Array.isArray(raw.genre_ids)) {
-    const movieMap =
-      locale === "th" ? TMDB_MOVIE_GENRE_MAP_TH : TMDB_MOVIE_GENRE_MAP;
-    const tvMap = locale === "th" ? TMDB_TV_GENRE_MAP_TH : TMDB_TV_GENRE_MAP;
+    const movieMap = TMDB_MOVIE_GENRE_MAP;
+    const tvMap = TMDB_TV_GENRE_MAP;
     const primaryMap = mediaType === "tv" ? tvMap : movieMap;
     const fallbackMap =
       mediaType === "tv" ? TMDB_TV_GENRE_MAP : TMDB_MOVIE_GENRE_MAP;
@@ -591,53 +587,20 @@ function isSupportedMediaItem(raw: RawTmdbMovie): boolean {
 async function fetchLocalizedMoviePage(
   path: string,
   params: Record<string, string>,
-  locale: Locale,
+  _locale: Locale,
   defaultMediaType: TmdbMediaType = "movie",
   revalidateSeconds?: number,
 ): Promise<TmdbExploreResponse> {
-  const tmdbLanguage = locale === "th" ? "th-TH" : "en-US";
   const data = await fetchTmdbJson<RawTmdbSearchResponse>(
     path,
-    { ...params, language: tmdbLanguage },
+    { ...params, language: "en-US" },
     revalidateSeconds,
   );
 
   const rawResults = Array.isArray(data.results) ? data.results : [];
-  let normalized = rawResults
+  const normalized = rawResults
     .filter(isSupportedMediaItem)
-    .map((item) => normalizeTmdbMovie(item, locale, defaultMediaType));
-
-  if (locale === "th" && normalized.some((item) => !item.overview)) {
-    try {
-      const enData = await fetchTmdbJson<RawTmdbSearchResponse>(
-        path,
-        { ...params, language: "en-US" },
-        revalidateSeconds,
-      );
-      const enMap = new Map<string, TmdbMovieResult>();
-      for (const rawItem of enData.results ?? []) {
-        if (isSupportedMediaItem(rawItem)) {
-          const item = normalizeTmdbMovie(rawItem, "en", defaultMediaType);
-          enMap.set(`${item.mediaType ?? "movie"}:${item.tmdbId}`, item);
-        }
-      }
-      normalized = normalized.map((item) => {
-        const fallback = enMap.get(
-          `${item.mediaType ?? "movie"}:${item.tmdbId}`,
-        );
-        if (!fallback) {
-          return item;
-        }
-        return {
-          ...item,
-          title: item.title === "Untitled" ? fallback.title : item.title,
-          overview: item.overview ?? fallback.overview,
-        };
-      });
-    } catch {
-      // Return Thai results gracefully if English overview fallback fails.
-    }
-  }
+    .map((item) => normalizeTmdbMovie(item, "en", defaultMediaType));
 
   const page =
     typeof data.page === "number" && data.page >= 1 ? Math.round(data.page) : 1;
@@ -878,9 +841,10 @@ const DETAIL_REVALIDATE_SECONDS = 86400;
  */
 export async function getTmdbMovieDetails(
   tmdbId: number,
-  locale: Locale = "en",
+  _locale: Locale = "en",
   mediaType: TmdbMediaType = "movie",
 ): Promise<TmdbMovieResult> {
+  void _locale;
   if (!Number.isInteger(tmdbId) || tmdbId <= 0) {
     throw new Error("Invalid TMDB movie ID");
   }
@@ -889,41 +853,14 @@ export async function getTmdbMovieDetails(
   const baseParams: Record<string, string> =
     mediaType === "tv" ? { append_to_response: "external_ids" } : {};
 
-  const tmdbLanguage = locale === "th" ? "th-TH" : "en-US";
   const data = await fetchTmdbJson<RawTmdbMovie>(
     detailPath,
     {
       ...baseParams,
-      language: tmdbLanguage,
+      language: "en-US",
     },
     DETAIL_REVALIDATE_SECONDS,
   );
 
-  const normalized = normalizeTmdbMovie(data, locale, mediaType);
-
-  if (locale === "th" && !normalized.overview) {
-    try {
-      const enData = await fetchTmdbJson<RawTmdbMovie>(
-        detailPath,
-        {
-          ...baseParams,
-          language: "en-US",
-        },
-        DETAIL_REVALIDATE_SECONDS,
-      );
-      const fallback = normalizeTmdbMovie(enData, "en", mediaType);
-      return {
-        ...normalized,
-        title: normalized.title === "Untitled" ? fallback.title : normalized.title,
-        overview: normalized.overview ?? fallback.overview,
-        runtimeMin: normalized.runtimeMin ?? fallback.runtimeMin,
-        genres: normalized.genres.length > 0 ? normalized.genres : fallback.genres,
-        imdbId: normalized.imdbId ?? fallback.imdbId,
-      };
-    } catch {
-      // Return localized result gracefully if English overview fallback fails.
-    }
-  }
-
-  return normalized;
+  return normalizeTmdbMovie(data, "en", mediaType);
 }

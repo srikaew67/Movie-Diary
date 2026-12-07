@@ -2,18 +2,12 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockAddToWatchlistAction = vi.fn();
-const mockRefresh = vi.fn();
-
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh: mockRefresh }),
-}));
 
 vi.mock("@/app/watchlist/actions", () => ({
   addToWatchlistAction: (input: unknown) => mockAddToWatchlistAction(input),
 }));
 
 import { ExploreMoviesView } from "@/components/explore-movies-view";
-import { I18nProvider, useI18n } from "@/components/i18n-provider";
 import type { TmdbMovieResult } from "@/lib/tmdb";
 
 const SAMPLE_MOVIES: TmdbMovieResult[] = [
@@ -200,92 +194,5 @@ describe("ExploreMoviesView", () => {
       "href",
       "/entries/new?tmdbId=99&type=tv",
     );
-  });
-
-  it("refetches movies in the new language when locale changes from th to en", async () => {
-    mockFetch.mockResolvedValueOnce(
-      new Response(
-        JSON.stringify({
-          page: 1,
-          totalPages: 1,
-          results: [
-            {
-              tmdbId: 10,
-              title: "In the Mood for Love",
-              originalTitle: "花樣年華",
-              year: 2000,
-              genres: ["Drama", "Romance"],
-              runtimeMin: null,
-              overview: "Two neighbors form an intimate bond.",
-              posterPath: "/mood.jpg",
-              tmdbRating: 8.1,
-            },
-          ],
-        }),
-        { status: 200 },
-      ),
-    );
-
-    const thaiMovies: TmdbMovieResult[] = [
-      {
-        tmdbId: 10,
-        title: "ห้วงรักอารมณ์เสน่หา",
-        originalTitle: "花樣年華",
-        year: 2000,
-        genres: ["ดราม่า", "โรแมนติก"],
-        runtimeMin: null,
-        overview: "เรื่องย่อภาษาไทย",
-        posterPath: "/mood.jpg",
-        tmdbRating: 8.1,
-      },
-    ];
-
-    function SwitchLocaleButton() {
-      const { setLocale } = useI18n();
-      return (
-        <button type="button" onClick={() => setLocale("en")}>
-          Switch to English
-        </button>
-      );
-    }
-
-    render(
-      <I18nProvider initialLocale="th">
-        <SwitchLocaleButton />
-        <ExploreMoviesView
-          initialMovies={thaiMovies}
-          initialPage={1}
-          initialTotalPages={1}
-        />
-      </I18nProvider>,
-    );
-
-    expect(screen.getByText("ห้วงรักอารมณ์เสน่หา")).toBeInTheDocument();
-    expect(screen.getAllByText("ดราม่า").length).toBeGreaterThanOrEqual(2);
-
-    fireEvent.click(screen.getByRole("button", { name: "Switch to English" }));
-
-    await waitFor(() => {
-      expect(mockFetch).toHaveBeenCalledWith(
-        expect.stringContaining("/api/tmdb/explore?"),
-      );
-      expect(mockFetch).toHaveBeenCalledWith(
-        expect.stringContaining("lang=en"),
-      );
-    });
-
-    expect(
-      await screen.findByText("In the Mood for Love"),
-    ).toBeInTheDocument();
-    expect(screen.getAllByText("Drama").length).toBeGreaterThanOrEqual(2);
-    expect(screen.queryByText("ห้วงรักอารมณ์เสน่หา")).not.toBeInTheDocument();
-
-    fireEvent.click(
-      screen.getByRole("button", { name: /details for in the mood for love/i }),
-    );
-    const dialog = await screen.findByRole("dialog");
-    expect(dialog).toHaveTextContent("Two neighbors form an intimate bond.");
-    expect(dialog).toHaveTextContent("Romance");
-    expect(dialog).not.toHaveTextContent("เรื่องย่อภาษาไทย");
   });
 });

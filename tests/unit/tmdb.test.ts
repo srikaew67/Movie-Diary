@@ -553,109 +553,6 @@ describe("TMDB search, caching, and API route", () => {
       expect(body.error.length).toBeGreaterThan(0);
     });
 
-    it("supports Thai TMDB search (language=th-TH) and falls back to English overview when Thai overview is missing", async () => {
-      mockFetch
-        .mockResolvedValueOnce(
-          new Response(
-            JSON.stringify({
-              results: [
-                {
-                  id: 27205,
-                  title: "อินเซ็ปชั่น จิตพิฆาตโลก",
-                  original_title: "Inception",
-                  release_date: "2010-07-16",
-                  genre_ids: [28],
-                  overview: "",
-                  poster_path: "/inception.jpg",
-                },
-              ],
-            }),
-            { status: 200, headers: { "Content-Type": "application/json" } },
-          ),
-        )
-        .mockResolvedValueOnce(
-          new Response(
-            JSON.stringify({
-              results: [
-                {
-                  id: 27205,
-                  title: "Inception",
-                  original_title: "Inception",
-                  release_date: "2010-07-16",
-                  genre_ids: [28],
-                  overview: "A thief enters dreams to plant an idea.",
-                  poster_path: "/inception.jpg",
-                },
-              ],
-            }),
-            { status: 200, headers: { "Content-Type": "application/json" } },
-          ),
-        );
-
-      const results = await searchTmdbMovies("Inception", "th");
-
-      expect(mockFetch).toHaveBeenCalledTimes(2);
-      expect((mockFetch.mock.calls[0] as [string])[0]).toContain(
-        "language=th-TH",
-      );
-      expect((mockFetch.mock.calls[1] as [string])[0]).toContain(
-        "language=en-US",
-      );
-      expect(results[0]).toMatchObject({
-        tmdbId: 27205,
-        title: "อินเซ็ปชั่น จิตพิฆาตโลก",
-        overview: "A thief enters dreams to plant an idea.",
-      });
-    });
-
-    it("fetches Thai movie details and falls back to English overview when Thai overview is empty", async () => {
-      mockFetch
-        .mockResolvedValueOnce(
-          new Response(
-            JSON.stringify({
-              id: 27205,
-              title: "อินเซ็ปชั่น",
-              original_title: "Inception",
-              release_date: "2010-07-16",
-              genres: [{ id: 28, name: "บู๊" }],
-              runtime: 148,
-              overview: null,
-              poster_path: "/inception.jpg",
-            }),
-            { status: 200, headers: { "Content-Type": "application/json" } },
-          ),
-        )
-        .mockResolvedValueOnce(
-          new Response(
-            JSON.stringify({
-              id: 27205,
-              title: "Inception",
-              original_title: "Inception",
-              release_date: "2010-07-16",
-              genres: [{ id: 28, name: "Action" }],
-              runtime: 148,
-              overview: "A skilled extractor enters shared dreams.",
-              poster_path: "/inception.jpg",
-            }),
-            { status: 200, headers: { "Content-Type": "application/json" } },
-          ),
-        );
-
-      const details = await getTmdbMovieDetails(27205, "th");
-
-      expect(mockFetch).toHaveBeenCalledTimes(2);
-      expect((mockFetch.mock.calls[0] as [string, RequestInit])[1]).toEqual(
-        expect.objectContaining({ next: { revalidate: 86400 } }),
-      );
-      expect((mockFetch.mock.calls[1] as [string, RequestInit])[1]).toEqual(
-        expect.objectContaining({ next: { revalidate: 86400 } }),
-      );
-
-      expect(details.title).toBe("อินเซ็ปชั่น");
-      expect(details.overview).toBe("A skilled extractor enters shared dreams.");
-      expect(details.runtimeMin).toBe(148);
-    });
-
     it("extracts normalized imdbId, vote_average as tmdbRating, and builds IMDb URLs", async () => {
       mockFetch.mockResolvedValueOnce(
         new Response(
@@ -763,7 +660,7 @@ describe("TMDB search, caching, and API route", () => {
       expect(results[1]!.mediaType).toBe("tv");
     });
 
-    it("detects Thai text and translates TMDB genres bidirectionally between th and en", () => {
+    it("detects Thai text and translates legacy Thai cached genres to English", () => {
       expect(containsThaiText("ดราม่า")).toBe(true);
       expect(containsThaiText("Drama")).toBe(false);
       expect(containsThaiText(null)).toBe(false);
@@ -780,13 +677,9 @@ describe("TMDB search, caching, and API route", () => {
         "Action",
         "Action & Adventure",
       ]);
-
-      expect(
-        localizeTmdbGenres(["Drama", "Comedy", "Science Fiction"], "th"),
-      ).toEqual(["ดราม่า", "ตลก", "ไซไฟ"]);
     });
 
-    it("flags cached movies with Thai text as needing localized TMDB fetch in en locale", () => {
+    it("flags cached movies with Thai text or missing metadata as needing an English TMDB fetch", () => {
       expect(
         needsLocalizedMovieFetch(
           {
@@ -814,20 +707,6 @@ describe("TMDB search, caching, and API route", () => {
           "en",
         ),
       ).toBe(false);
-
-      expect(
-        needsLocalizedMovieFetch(
-          {
-            tmdb_id: 27205,
-            title: "Inception",
-            overview: "A thief steals secrets through dream-sharing.",
-            genres: ["Science Fiction", "Action"],
-            imdb_id: "tt1375666",
-            tmdb_rating: 8.4,
-          },
-          "th",
-        ),
-      ).toBe(true);
     });
   });
 });

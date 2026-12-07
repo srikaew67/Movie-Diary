@@ -17,21 +17,6 @@ const SHORT_MONTHS_EN = [
   "Dec",
 ] as const;
 
-const SHORT_MONTHS_TH = [
-  "ม.ค.",
-  "ก.พ.",
-  "มี.ค.",
-  "เม.ย.",
-  "พ.ค.",
-  "มิ.ย.",
-  "ก.ค.",
-  "ส.ค.",
-  "ก.ย.",
-  "ต.ค.",
-  "พ.ย.",
-  "ธ.ค.",
-] as const;
-
 const FULL_MONTHS_EN = [
   "January",
   "February",
@@ -45,21 +30,6 @@ const FULL_MONTHS_EN = [
   "October",
   "November",
   "December",
-] as const;
-
-const FULL_MONTHS_TH = [
-  "มกราคม",
-  "กุมภาพันธ์",
-  "มีนาคม",
-  "เมษายน",
-  "พฤษภาคม",
-  "มิถุนายน",
-  "กรกฎาคม",
-  "สิงหาคม",
-  "กันยายน",
-  "ตุลาคม",
-  "พฤศจิกายน",
-  "ธันวาคม",
 ] as const;
 
 export interface IsoDateParts {
@@ -108,37 +78,31 @@ export function isValidIsoDate(isoDate: string): boolean {
 }
 
 /**
- * Formats a `YYYY-MM-DD` date string without timezone shifts in English (`Dec 4, 2026`)
- * or Thai (`4 ธ.ค. 2026`).
+ * Formats a `YYYY-MM-DD` date string without timezone shifts in English (`Dec 4, 2026`).
  */
 export function formatWatchedDate(
   isoDate: string,
-  locale: Locale = "en",
+  _locale: Locale = "en",
 ): string {
+  void _locale;
   const parts = parseIsoDate(isoDate);
   if (!parts) {
     throw new Error(`Invalid YYYY-MM-DD calendar date: "${isoDate}"`);
-  }
-
-  if (locale === "th") {
-    return `${parts.day} ${SHORT_MONTHS_TH[parts.month - 1]} ${parts.year}`;
   }
 
   return `${SHORT_MONTHS_EN[parts.month - 1]} ${parts.day}, ${parts.year}`;
 }
 
 /**
- * Formats a calendar month/year grouping header (`December 2026` / `ธันวาคม 2026`).
+ * Formats a calendar month/year grouping header (`December 2026`).
  */
 export function formatMonthYearLabel(
   year: number,
   month: number,
-  locale: Locale = "en",
+  _locale: Locale = "en",
 ): string {
+  void _locale;
   const index = Math.min(11, Math.max(0, month - 1));
-  if (locale === "th") {
-    return `${FULL_MONTHS_TH[index]} ${year}`;
-  }
   return `${FULL_MONTHS_EN[index]} ${year}`;
 }
 

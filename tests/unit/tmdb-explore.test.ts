@@ -106,7 +106,7 @@ describe("exploreTmdbMovies", () => {
       genreId: 10749,
       sort: "vote_average.desc",
       page: 2,
-      locale: "th",
+      locale: "en",
     });
 
     const [url] = mockFetch.mock.calls[0]!;
@@ -115,59 +115,8 @@ describe("exploreTmdbMovies", () => {
     expect(parsed.searchParams.get("with_genres")).toBe("10749");
     expect(parsed.searchParams.get("sort_by")).toBe("vote_average.desc");
     expect(parsed.searchParams.get("vote_count.gte")).toBe("200");
-    expect(parsed.searchParams.get("language")).toBe("th-TH");
+    expect(parsed.searchParams.get("language")).toBe("en-US");
     expect(parsed.searchParams.get("page")).toBe("2");
-  });
-
-  it("backfills missing Thai overviews from en-US results when locale is th", async () => {
-    mockFetch
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            page: 1,
-            total_pages: 1,
-            results: [
-              {
-                id: 101,
-                title: "หนังไทยขาดเรื่องย่อ",
-                release_date: "2025-05-01",
-                genre_ids: [18],
-                overview: "",
-                poster_path: "/a.jpg",
-              },
-            ],
-          }),
-          { status: 200 },
-        ),
-      )
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            page: 1,
-            total_pages: 1,
-            results: [
-              {
-                id: 101,
-                title: "English Title",
-                release_date: "2025-05-01",
-                genre_ids: [18],
-                overview: "English fallback overview",
-                poster_path: "/a.jpg",
-              },
-            ],
-          }),
-          { status: 200 },
-        ),
-      );
-
-    const data = await exploreTmdbMovies({
-      category: "now_playing",
-      locale: "th",
-    });
-
-    expect(mockFetch).toHaveBeenCalledTimes(2);
-    expect(data.results[0]?.overview).toBe("English fallback overview");
-    expect(data.results[0]?.genres).toEqual(["ดราม่า"]);
   });
 
   it("throws TmdbUnavailableError when TMDB returns an error status", async () => {

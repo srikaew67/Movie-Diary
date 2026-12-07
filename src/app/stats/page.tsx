@@ -80,7 +80,7 @@ export default async function StatsPage() {
             >
               <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                 <Sparkles className="size-3.5 text-primary" aria-hidden="true" />
-                <span>{locale === "th" ? "สรุปประจำปี:" : "Yearly Recap:"}</span>
+                <span>Yearly Recap:</span>
               </span>
               {availableYears.map((year) => (
                 <Button key={year} asChild variant="outline" size="sm">

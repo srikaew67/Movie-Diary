@@ -103,9 +103,7 @@ export function OnThisDayBanner({
               {dict.home.onThisDay}
             </h2>
             <p className="text-xs text-muted-foreground">
-              {locale === "th"
-                ? "ความทรงจำจากวันนี้ในปีที่ผ่านมา"
-                : "Screenings from this date in years past"}
+              Screenings from this date in years past
             </p>
           </div>
         </div>

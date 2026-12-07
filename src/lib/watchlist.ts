@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { upsertCachedMovie } from "@/lib/movies";
-import { getSignedMediaUrls } from "@/lib/storage";
-import { createClient } from "@/lib/supabase/server";
+import { getSignedMediaUrls, isTestRuntime } from "@/lib/storage";
+import { getRequestSupabaseClient } from "@/lib/supabase/request-context";
 import type { TmdbMovieResult } from "@/lib/tmdb";
 import type { ManualMovieInput } from "@/lib/validation/entry";
 import type { Database, Movie } from "@/types/database";
@@ -122,7 +122,7 @@ function projectWatchlistRow(row: RawWatchlistRecord): WatchlistEntryView {
 export async function getActiveWatchlist(
   client?: SupabaseClient<Database>,
 ): Promise<WatchlistEntryView[]> {
-  const supabase = client ?? (await createClient());
+  const supabase = client ?? (await getRequestSupabaseClient());
 
   const { data, error } = await supabase
     .from("watchlist")
@@ -145,7 +145,7 @@ export async function getActiveWatchlist(
   }
 
   const signedAvatars = await getSignedMediaUrls(avatarPaths, supabase, {
-    useServerCache: client === undefined,
+    useServerCache: client === undefined && !isTestRuntime(),
   });
   return items.map((item) =>
     item.addedByProfile
@@ -170,7 +170,7 @@ export async function addToWatchlist(
   input: AddToWatchlistInput,
   client?: SupabaseClient<Database>,
 ): Promise<AddToWatchlistResult> {
-  const supabase = client ?? (await createClient());
+  const supabase = client ?? (await getRequestSupabaseClient());
   const movieId = await upsertCachedMovie(input.movie, supabase);
 
   const { data: existing, error: existingError } = await supabase
@@ -225,7 +225,7 @@ export async function removeFromWatchlist(
   watchlistId: string,
   client?: SupabaseClient<Database>,
 ): Promise<void> {
-  const supabase = client ?? (await createClient());
+  const supabase = client ?? (await getRequestSupabaseClient());
   const { error } = await supabase
     .from("watchlist")
     .delete()

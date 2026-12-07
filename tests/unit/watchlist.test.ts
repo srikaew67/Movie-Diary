@@ -98,6 +98,72 @@ describe("watchlist lib and actions", () => {
     });
   });
 
+  it("getActiveWatchlist falls back to getRequestSupabaseClient and bypasses unstable_cache in test runtime when signing avatars", async () => {
+    const createSignedUrls = vi.fn().mockResolvedValue({
+      data: [
+        {
+          path: "user-1/avatars/partner.jpg",
+          signedUrl: "https://supabase.test/sign/partner.jpg",
+          error: null,
+        },
+      ],
+      error: null,
+    });
+    const order = vi.fn().mockResolvedValue({
+      data: [
+        {
+          id: WATCHLIST_ID,
+          movie_id: MOVIE_ID,
+          added_by: USER_ID,
+          note: null,
+          watched_entry_id: null,
+          created_at: "2026-12-04T19:00:00.000Z",
+          movie: {
+            id: MOVIE_ID,
+            tmdb_id: 129,
+            title: "Spirited Away",
+            original_title: "千と千尋の神隠し",
+            year: 2001,
+            runtime_min: 125,
+            genres: ["Animation"],
+            overview: null,
+            poster_path: "/39wmItIWsg5sZMyRUHLkWBcuVCM.jpg",
+            poster_storage_path: null,
+            created_at: "2026-12-04T19:00:00.000Z",
+          },
+          profile: {
+            id: USER_ID,
+            display_name: "Partner",
+            avatar_url: "user-1/avatars/partner.jpg",
+            accent_color: "#4A7C7C",
+          },
+        },
+      ],
+      error: null,
+    });
+    const isNull = vi.fn(() => ({ order }));
+    const select = vi.fn(() => ({ is: isNull }));
+    const from = vi.fn(() => ({ select }));
+
+    mockCreateClient.mockResolvedValue({
+      from,
+      storage: {
+        from: vi.fn(() => ({ createSignedUrls })),
+      },
+    });
+
+    const items = await getActiveWatchlist();
+
+    expect(mockCreateClient).toHaveBeenCalledTimes(1);
+    expect(createSignedUrls).toHaveBeenCalledWith(
+      ["user-1/avatars/partner.jpg"],
+      3600,
+    );
+    expect(items[0]?.addedByProfile?.avatarSignedUrl).toBe(
+      "https://supabase.test/sign/partner.jpg",
+    );
+  });
+
   it("addToWatchlist prevents duplicate active items for the same movie", async () => {
     mockUpsertCachedMovie.mockResolvedValue(MOVIE_ID);
 

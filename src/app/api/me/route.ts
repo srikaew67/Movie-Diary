@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { getSignedMediaUrls } from "@/lib/storage";
+import { getSignedMediaUrls, isTestRuntime } from "@/lib/storage";
 import { isSafeDiaryStoragePath } from "@/lib/storage-shared";
 import { createClient } from "@/lib/supabase/server";
 
@@ -43,7 +43,7 @@ export async function GET() {
 
   const signedUrls = avatarPath
     ? await getSignedMediaUrls([avatarPath], supabase, {
-        useServerCache: true,
+        useServerCache: !isTestRuntime(),
       })
     : {};
 

@@ -33,7 +33,7 @@ class AdminClientUnavailableError extends Error {
   }
 }
 
-function isTestRuntime(): boolean {
+export function isTestRuntime(): boolean {
   return Boolean(process.env.VITEST || process.env.NODE_ENV === "test");
 }
 

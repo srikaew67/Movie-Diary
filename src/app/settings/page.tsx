@@ -12,7 +12,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { getDictionary } from "@/lib/i18n";
 import { getServerLocale } from "@/lib/i18n-server";
 import { getNavShellUser } from "@/lib/nav-user";
-import { getSignedMediaUrls } from "@/lib/storage";
+import { getSignedMediaUrls, isTestRuntime } from "@/lib/storage";
 import { isSafeDiaryStoragePath } from "@/lib/storage-shared";
 import { Button } from "@/components/ui/button";
 import {
@@ -79,7 +79,7 @@ export default async function SettingsPage({
       : null;
   const signedAvatars = initialAvatarPath
     ? await getSignedMediaUrls([initialAvatarPath], supabase, {
-        useServerCache: true,
+        useServerCache: !isTestRuntime(),
       })
     : {};
   const initialAvatarSignedUrl = initialAvatarPath

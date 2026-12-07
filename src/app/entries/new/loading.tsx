@@ -11,7 +11,7 @@ export default function NewEntryLoading() {
       aria-busy="true"
       className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-8 outline-none md:px-6"
     >
-      <div role="status" className="mx-auto max-w-3xl space-y-6">
+      <div role="status" className="mx-auto max-w-2xl space-y-6">
         <span className="sr-only">Loading new entry form...</span>
 
         <div className="space-y-3">

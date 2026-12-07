@@ -6,7 +6,7 @@ import { NavShell } from "@/components/nav-shell";
 import { getTodayDateString } from "@/lib/date";
 import { getServerLocale } from "@/lib/i18n-server";
 import { getNavShellUser } from "@/lib/nav-user";
-import { getSignedMediaUrls } from "@/lib/storage";
+import { getSignedMediaUrls, isTestRuntime } from "@/lib/storage";
 import {
   getCurrentUser,
   getRequestSupabaseClient,
@@ -79,7 +79,7 @@ async function resolvePreselectedMovie({
       const signed = await getSignedMediaUrls(
         [preselectedMovie.poster_storage_path],
         supabase,
-        { useServerCache: true },
+        { useServerCache: !isTestRuntime() },
       );
       preselectedPosterSignedUrl =
         signed[preselectedMovie.poster_storage_path] ?? null;

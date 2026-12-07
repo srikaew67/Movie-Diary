@@ -1,5 +1,35 @@
+import { normalizeTmdbGenres } from "./genres";
+import {
+  TmdbUnavailableError,
+  type ExploreCategory,
+  type ExploreMediaType,
+  type ExploreSort,
+  type ExploreTmdbMoviesOptions,
+  type RawTmdbMovie,
+  type RawTmdbSearchResponse,
+  type TmdbExploreResponse,
+  type TmdbMediaType,
+  type TmdbMovieResult,
+} from "./types";
+
 const TMDB_API_BASE_URL = "https://api.themoviedb.org/3";
 const IMDB_ID_PATTERN = /^tt\d{5,}$/i;
+const EXPLORE_REVALIDATE_SECONDS = 1800;
+const DETAIL_REVALIDATE_SECONDS = 86400;
+
+const EXPLORE_MOVIE_PATHS: Record<ExploreCategory, string> = {
+  trending: "/trending/movie/week",
+  now_playing: "/movie/now_playing",
+  top_rated: "/movie/top_rated",
+  upcoming: "/movie/upcoming",
+};
+
+const EXPLORE_TV_PATHS: Record<ExploreCategory, string> = {
+  trending: "/trending/tv/week",
+  now_playing: "/tv/on_the_air",
+  top_rated: "/tv/top_rated",
+  upcoming: "/tv/airing_today",
+};
 
 /**
  * Validates and normalizes an IMDb title identifier (e.g. `tt1375666`).
@@ -21,71 +51,6 @@ export function buildImdbUrl(imdbId?: string | null): string | null {
 }
 
 /**
- * Standard TMDB movie genre ID to name mapping.
- * Used to normalize `/search/movie` responses which return `genre_ids`.
- */
-export const TMDB_MOVIE_GENRE_MAP: Record<number, string> = {
-  28: "Action",
-  12: "Adventure",
-  16: "Animation",
-  35: "Comedy",
-  80: "Crime",
-  99: "Documentary",
-  18: "Drama",
-  10751: "Family",
-  14: "Fantasy",
-  36: "History",
-  27: "Horror",
-  10402: "Music",
-  9648: "Mystery",
-  10749: "Romance",
-  878: "Science Fiction",
-  10770: "TV Movie",
-  53: "Thriller",
-  10752: "War",
-  37: "Western",
-};
-
-export type TmdbMediaType = "movie" | "tv";
-export type ExploreMediaType = "all" | "movie" | "tv";
-
-export const TMDB_TV_GENRE_MAP: Record<number, string> = {
-  10759: "Action & Adventure",
-  16: "Animation",
-  35: "Comedy",
-  80: "Crime",
-  99: "Documentary",
-  18: "Drama",
-  10751: "Family",
-  10762: "Kids",
-  9648: "Mystery",
-  10763: "News",
-  10764: "Reality",
-  10765: "Sci-Fi & Fantasy",
-  10766: "Soap",
-  10767: "Talk",
-  10768: "War & Politics",
-  37: "Western",
-};
-
-/**
- * Normalized movie or TV series metadata returned by server-side TMDB helpers.
- */
-export interface TmdbMovieResult {
-  tmdbId: number;
-  mediaType?: TmdbMediaType;
-  title: string;
-  originalTitle: string | null;
-  year: number | null;
-  genres: string[];
-  runtimeMin: number | null;
-  overview: string | null;
-  posterPath: string | null;
-  imdbId?: string | null;
-  tmdbRating?: number | null;
-}
-
-/**
  * Builds a full TMDB poster URL from a cached `poster_path`, or returns `null` when unavailable.
  */
 export function getTmdbPosterUrl(
@@ -104,116 +69,6 @@ export function getTmdbPosterUrl(
   }
   const normalizedPath = trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
   return `https://image.tmdb.org/t/p/${size}${normalizedPath}`;
-}
-
-/**
- * Error thrown when TMDB cannot be reached, returns a non-OK status (e.g. 429/5xx),
- * or `TMDB_API_KEY` is missing on the server.
- */
-export class TmdbUnavailableError extends Error {
-  readonly status?: number;
-
-  constructor(
-    message: string,
-    options?: { status?: number; cause?: unknown },
-  ) {
-    super(message, { cause: options?.cause });
-    this.name = "TmdbUnavailableError";
-    this.status = options?.status;
-  }
-}
-
-interface RawTmdbGenre {
-  id: number;
-  name?: string;
-}
-
-interface RawTmdbMovie {
-  id: number;
-  media_type?: string | null;
-  title?: string | null;
-  name?: string | null;
-  original_title?: string | null;
-  original_name?: string | null;
-  release_date?: string | null;
-  first_air_date?: string | null;
-  genre_ids?: number[] | null;
-  genres?: RawTmdbGenre[] | null;
-  runtime?: number | null;
-  episode_run_time?: number[] | null;
-  overview?: string | null;
-  poster_path?: string | null;
-  imdb_id?: string | null;
-  external_ids?: { imdb_id?: string | null } | null;
-  vote_average?: number | null;
-  vote_count?: number | null;
-}
-
-export type ExploreCategory =
-  | "trending"
-  | "now_playing"
-  | "top_rated"
-  | "upcoming";
-
-export type ExploreSort =
-  | "popularity.desc"
-  | "vote_average.desc"
-  | "primary_release_date.desc";
-
-export interface TmdbExploreResponse {
-  results: TmdbMovieResult[];
-  page: number;
-  totalPages: number;
-}
-
-export interface ExploreTmdbMoviesOptions {
-  category?: ExploreCategory;
-  mediaType?: ExploreMediaType;
-  genreId?: number | null;
-  sort?: ExploreSort | null;
-  query?: string | null;
-  page?: number;
-  locale?: string;
-}
-
-export function getTmdbGenres(
-  _locale: string = "en",
-  mediaType: ExploreMediaType = "movie",
-): Array<{ id: number; name: string }> {
-  void _locale;
-  const movieMap = TMDB_MOVIE_GENRE_MAP;
-  const tvMap = TMDB_TV_GENRE_MAP;
-
-  if (mediaType === "tv") {
-    return Object.entries(tvMap).map(([id, name]) => ({
-      id: Number(id),
-      name,
-    }));
-  }
-
-  if (mediaType === "all") {
-    const combined = new Map<number, string>();
-    for (const [id, name] of Object.entries(movieMap)) {
-      combined.set(Number(id), name);
-    }
-    for (const [id, name] of Object.entries(tvMap)) {
-      if (!combined.has(Number(id))) {
-        combined.set(Number(id), name);
-      }
-    }
-    return Array.from(combined.entries()).map(([id, name]) => ({ id, name }));
-  }
-
-  return Object.entries(movieMap).map(([id, name]) => ({
-    id: Number(id),
-    name,
-  }));
-}
-
-interface RawTmdbSearchResponse {
-  page?: number;
-  total_pages?: number;
-  results?: RawTmdbMovie[];
 }
 
 function getTmdbApiKey(): string {
@@ -245,26 +100,6 @@ function normalizePosterPath(posterPath?: string | null): string | null {
     return trimmed;
   }
   return `/${trimmed}`;
-}
-
-function normalizeGenres(
-  raw: RawTmdbMovie,
-  mediaType: TmdbMediaType = "movie",
-): string[] {
-  if (Array.isArray(raw.genres)) {
-    return raw.genres
-      .map((genre) => genre.name?.trim() ?? "")
-      .filter((name) => name.length > 0);
-  }
-  if (Array.isArray(raw.genre_ids)) {
-    const primaryMap =
-      mediaType === "tv" ? TMDB_TV_GENRE_MAP : TMDB_MOVIE_GENRE_MAP;
-
-    return raw.genre_ids
-      .map((id) => primaryMap[id] ?? TMDB_MOVIE_GENRE_MAP[id])
-      .filter((name): name is string => Boolean(name));
-  }
-  return [];
 }
 
 function normalizeTmdbRating(
@@ -323,7 +158,7 @@ function normalizeTmdbMovie(
     title,
     originalTitle,
     year: extractYear(raw.release_date ?? raw.first_air_date),
-    genres: normalizeGenres(raw, mediaType),
+    genres: normalizeTmdbGenres(raw, mediaType),
     runtimeMin,
     overview: normalizeOptionalText(raw.overview),
     posterPath: normalizePosterPath(raw.poster_path),
@@ -417,6 +252,21 @@ async function fetchTmdbPage(
   };
 }
 
+function resolveSearchConfig(mediaType: ExploreMediaType): {
+  searchPath: string;
+  defaultType: TmdbMediaType;
+} {
+  return {
+    searchPath:
+      mediaType === "tv"
+        ? "/search/tv"
+        : mediaType === "all"
+          ? "/search/multi"
+          : "/search/movie",
+    defaultType: mediaType === "tv" ? "tv" : "movie",
+  };
+}
+
 /**
  * Searches TMDB movies and/or TV series server-side and returns normalized results.
  * Defaults to `"movie"` when `mediaType` is omitted; supports `"tv"` and `"all"` (`/search/multi`).
@@ -432,14 +282,7 @@ export async function searchTmdbMovies(
     return [];
   }
 
-  const searchPath =
-    mediaType === "tv"
-      ? "/search/tv"
-      : mediaType === "all"
-        ? "/search/multi"
-        : "/search/movie";
-  const defaultType: TmdbMediaType = mediaType === "tv" ? "tv" : "movie";
-
+  const { searchPath, defaultType } = resolveSearchConfig(mediaType);
   const pageData = await fetchTmdbPage(
     searchPath,
     {
@@ -452,22 +295,6 @@ export async function searchTmdbMovies(
 
   return pageData.results;
 }
-
-const EXPLORE_MOVIE_PATHS: Record<ExploreCategory, string> = {
-  trending: "/trending/movie/week",
-  now_playing: "/movie/now_playing",
-  top_rated: "/movie/top_rated",
-  upcoming: "/movie/upcoming",
-};
-
-const EXPLORE_TV_PATHS: Record<ExploreCategory, string> = {
-  trending: "/trending/tv/week",
-  now_playing: "/tv/on_the_air",
-  top_rated: "/tv/top_rated",
-  upcoming: "/tv/airing_today",
-};
-
-const EXPLORE_REVALIDATE_SECONDS = 1800;
 
 function interleaveMediaResults(
   movies: TmdbMovieResult[],
@@ -557,13 +384,7 @@ export async function exploreTmdbMovies({
   const trimmedQuery = query?.trim() ?? "";
 
   if (trimmedQuery.length > 0) {
-    const searchPath =
-      mediaType === "tv"
-        ? "/search/tv"
-        : mediaType === "all"
-          ? "/search/multi"
-          : "/search/movie";
-    const defaultType: TmdbMediaType = mediaType === "tv" ? "tv" : "movie";
+    const { searchPath, defaultType } = resolveSearchConfig(mediaType);
     return fetchTmdbPage(
       searchPath,
       {
@@ -625,8 +446,6 @@ export async function exploreTmdbMovies({
     safePage,
   });
 }
-
-const DETAIL_REVALIDATE_SECONDS = 86400;
 
 /**
  * Fetches full TMDB movie or TV series details (including runtime, genres, `overview`,

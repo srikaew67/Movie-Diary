@@ -101,7 +101,6 @@ interface PosterMediaProps {
   title: string;
   year: number | null;
   posterUrl: string | null;
-  isSignedPoster: boolean;
   view: "grid" | "list";
 }
 
@@ -109,7 +108,6 @@ function PosterMedia({
   title,
   year,
   posterUrl,
-  isSignedPoster,
   view,
 }: PosterMediaProps) {
   const isList = view === "list";
@@ -155,7 +153,7 @@ function PosterMedia({
         src={posterUrl}
         alt={`${title} poster`}
         fill
-        unoptimized={isSignedPoster}
+        unoptimized
         sizes={
           isList
             ? "96px"
@@ -203,7 +201,6 @@ export function EntryCard({ entry, view = "grid" }: EntryCardProps) {
   const isList = view === "list";
   const tmdbPosterUrl = getTmdbPosterUrl(entry.movie.poster_path, "w342");
   const posterUrl = tmdbPosterUrl ?? entry.posterSignedUrl ?? null;
-  const isSignedPoster = !tmdbPosterUrl && Boolean(entry.posterSignedUrl);
   const formattedDate = formatWatchedDate(entry.watched_on, locale);
   const { ownerRating, partnerRoleRating } = resolveOwnerPartnerRatings(entry);
   const ownerLabel =
@@ -229,7 +226,6 @@ export function EntryCard({ entry, view = "grid" }: EntryCardProps) {
         title={entry.movie.title}
         year={entry.movie.year}
         posterUrl={posterUrl}
-        isSignedPoster={isSignedPoster}
         view={view}
       />
 

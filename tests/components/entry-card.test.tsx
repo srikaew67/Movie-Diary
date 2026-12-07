@@ -104,10 +104,9 @@ describe("EntryCard", () => {
 
     const poster = screen.getByAltText("In the Mood for Love poster");
     expect(poster).toBeInTheDocument();
-    expect(poster.getAttribute("src")).toContain(
-      encodeURIComponent(
-        "https://image.tmdb.org/t/p/w342/iYypPT4bhqXfq1b6EnmxvRt6b2Y.jpg",
-      ),
+    expect(poster).toHaveAttribute(
+      "src",
+      "https://image.tmdb.org/t/p/w342/iYypPT4bhqXfq1b6EnmxvRt6b2Y.jpg",
     );
   });
 
@@ -264,6 +263,24 @@ describe("EntryCard", () => {
     expect(ownerRow).toHaveTextContent("5.0");
     expect(partnerRow).toHaveTextContent("Mint");
     expect(partnerRow).toHaveTextContent("3.5");
+  });
+
+  it("renders TMDB poster URL directly from CDN without /_next/image", () => {
+    const entry = makeEntry({
+      movie: {
+        ...makeEntry().movie,
+        poster_path: "/poster.jpg",
+      },
+    });
+
+    render(<EntryCard entry={entry} />);
+
+    const poster = screen.getByAltText("In the Mood for Love poster");
+    expect(poster).toHaveAttribute(
+      "src",
+      "https://image.tmdb.org/t/p/w342/poster.jpg",
+    );
+    expect(poster.getAttribute("src")).not.toContain("/_next/image");
   });
 
   it("renders cached TMDB rating badge when movie.tmdb_rating is present", () => {

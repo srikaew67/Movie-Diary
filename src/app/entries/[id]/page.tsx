@@ -154,7 +154,6 @@ export default async function EntryDetailPage({
     partnerProfile?.display_name?.trim() || dict.entryDetail.coViewerFallback;
   const tmdbPosterUrl = getTmdbPosterUrl(entry.movie.poster_path, "w500");
   const posterUrl = tmdbPosterUrl ?? entry.posterSignedUrl ?? null;
-  const isSignedPoster = !tmdbPosterUrl && Boolean(entry.posterSignedUrl);
   const entryPhotos = entry.photos ?? [];
   const isPartnerHidden = Boolean(entry.partnerRating?.isHidden);
   const hasBothVisibleRatings =
@@ -203,7 +202,7 @@ export default async function EntryDetailPage({
                   src={posterUrl}
                   alt={`${movieTitle} poster`}
                   fill
-                  unoptimized={isSignedPoster}
+                  unoptimized
                   sizes="(max-width: 768px) 176px, 220px"
                   priority
                   className="object-cover"

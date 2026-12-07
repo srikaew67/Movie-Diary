@@ -115,7 +115,6 @@ export function OnThisDayBanner({
         {entries.map(({ entry, yearsAgo }) => {
           const tmdbPosterUrl = getTmdbPosterUrl(entry.movie.poster_path, "w342");
           const posterUrl = tmdbPosterUrl ?? entry.posterSignedUrl ?? null;
-          const isSignedPoster = !tmdbPosterUrl && Boolean(entry.posterSignedUrl);
           const myLabel =
             entry.myRating?.profile?.display_name?.trim() ||
             dict.entryDetail.youFallback;
@@ -135,7 +134,7 @@ export function OnThisDayBanner({
                     src={posterUrl}
                     alt={`${entry.movie.title} poster`}
                     fill
-                    unoptimized={isSignedPoster}
+                    unoptimized
                     sizes="56px"
                     className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                   />

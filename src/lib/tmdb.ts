@@ -723,6 +723,8 @@ export async function exploreTmdbMovies({
   });
 }
 
+const DETAIL_REVALIDATE_SECONDS = 86400;
+
 /**
  * Fetches full TMDB movie or TV series details (including runtime, genres, `overview`,
  * and IMDb ID) by TMDB ID and `mediaType`.
@@ -741,19 +743,27 @@ export async function getTmdbMovieDetails(
     mediaType === "tv" ? { append_to_response: "external_ids" } : {};
 
   const tmdbLanguage = locale === "th" ? "th-TH" : "en-US";
-  const data = await fetchTmdbJson<RawTmdbMovie>(detailPath, {
-    ...baseParams,
-    language: tmdbLanguage,
-  });
+  const data = await fetchTmdbJson<RawTmdbMovie>(
+    detailPath,
+    {
+      ...baseParams,
+      language: tmdbLanguage,
+    },
+    DETAIL_REVALIDATE_SECONDS,
+  );
 
   const normalized = normalizeTmdbMovie(data, locale, mediaType);
 
   if (locale === "th" && !normalized.overview) {
     try {
-      const enData = await fetchTmdbJson<RawTmdbMovie>(detailPath, {
-        ...baseParams,
-        language: "en-US",
-      });
+      const enData = await fetchTmdbJson<RawTmdbMovie>(
+        detailPath,
+        {
+          ...baseParams,
+          language: "en-US",
+        },
+        DETAIL_REVALIDATE_SECONDS,
+      );
       const fallback = normalizeTmdbMovie(enData, "en", mediaType);
       return {
         ...normalized,

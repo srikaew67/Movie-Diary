@@ -186,6 +186,16 @@ describe("TMDB search, caching, and API route", () => {
 
       const detail = await getTmdbMovieDetails(27205);
 
+      const [, calledInit] = mockFetch.mock.calls[0] as [
+        string,
+        RequestInit & { next?: { revalidate: number } },
+      ];
+      expect(calledInit).toEqual(
+        expect.objectContaining({
+          next: { revalidate: 86400 },
+        }),
+      );
+
       expect(detail).toEqual({
         tmdbId: 27205,
         title: "Inception",
@@ -629,6 +639,14 @@ describe("TMDB search, caching, and API route", () => {
         );
 
       const details = await getTmdbMovieDetails(27205, "th");
+
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect((mockFetch.mock.calls[0] as [string, RequestInit])[1]).toEqual(
+        expect.objectContaining({ next: { revalidate: 86400 } }),
+      );
+      expect((mockFetch.mock.calls[1] as [string, RequestInit])[1]).toEqual(
+        expect.objectContaining({ next: { revalidate: 86400 } }),
+      );
 
       expect(details.title).toBe("อินเซ็ปชั่น");
       expect(details.overview).toBe("A skilled extractor enters shared dreams.");

@@ -46,6 +46,7 @@ function SearchPosterThumb({
         src={posterUrl}
         alt={`${title} poster`}
         fill
+        unoptimized
         sizes="56px"
         className="object-cover"
       />

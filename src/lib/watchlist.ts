@@ -144,7 +144,9 @@ export async function getActiveWatchlist(
     return items;
   }
 
-  const signedAvatars = await getSignedMediaUrls(avatarPaths, supabase);
+  const signedAvatars = await getSignedMediaUrls(avatarPaths, supabase, {
+    useServerCache: client === undefined,
+  });
   return items.map((item) =>
     item.addedByProfile
       ? {

@@ -290,7 +290,7 @@ export function redactBlindPartnerRating(
 async function attachSignedMediaUrls(
   entries: DiaryEntry[],
   client: SupabaseClient<Database>,
-  options: { includeEntryPhotos: boolean },
+  options: { includeEntryPhotos: boolean; useServerCache?: boolean },
 ): Promise<DiaryEntry[]> {
   if (entries.length === 0) {
     return entries;
@@ -313,7 +313,9 @@ async function attachSignedMediaUrls(
     }
   }
 
-  const signedUrls = await getSignedMediaUrls(pathsToSign, client);
+  const signedUrls = await getSignedMediaUrls(pathsToSign, client, {
+    useServerCache: options.useServerCache,
+  });
 
   const attachProfileAvatar = (
     rating: DiaryRatingView | null,
@@ -395,6 +397,7 @@ export async function getEntryById(
   );
   const [signedEntry] = await attachSignedMediaUrls([projected], supabase, {
     includeEntryPhotos: true,
+    useServerCache: client === undefined,
   });
 
   return signedEntry ?? projected;
@@ -693,7 +696,7 @@ export async function getTimelineEntries(
       .order("watched_on", { ascending: false })
       .order("created_at", { ascending: false }),
     resolveRoleUserIds(),
-    getDiaryProfiles(supabase),
+    client === undefined ? getDiaryProfiles() : getDiaryProfiles(client),
   ]);
 
   if (error) {
@@ -739,6 +742,7 @@ export async function getTimelineEntries(
   const slicedEntries = filteredEntries.slice(from, from + pageSize);
   const entries = await attachSignedMediaUrls(slicedEntries, supabase, {
     includeEntryPhotos: false,
+    useServerCache: client === undefined,
   });
 
   return {
@@ -755,6 +759,7 @@ export async function getTimelineEntries(
 
 async function loadDiaryProfiles(
   supabase: SupabaseClient<Database>,
+  useServerCache: boolean,
 ): Promise<EntryProfile[]> {
   try {
     const { data, error } = await supabase
@@ -775,7 +780,9 @@ async function loadDiaryProfiles(
       return profiles;
     }
 
-    const signedAvatars = await getSignedMediaUrls(avatarPaths, supabase);
+    const signedAvatars = await getSignedMediaUrls(avatarPaths, supabase, {
+      useServerCache,
+    });
     return profiles.map((profile) => ({
       ...profile,
       avatarSignedUrl: profile.avatar_url
@@ -788,7 +795,7 @@ async function loadDiaryProfiles(
 }
 
 const getCachedDiaryProfiles = cache(async (): Promise<EntryProfile[]> => {
-  return loadDiaryProfiles(await getRequestSupabaseClient());
+  return loadDiaryProfiles(await getRequestSupabaseClient(), true);
 });
 
 /**
@@ -802,5 +809,5 @@ export async function getDiaryProfiles(
   if (client === undefined) {
     return getCachedDiaryProfiles();
   }
-  return loadDiaryProfiles(client);
+  return loadDiaryProfiles(client, false);
 }

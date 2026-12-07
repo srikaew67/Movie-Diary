@@ -138,6 +138,7 @@ function formatReferenceParts(parts: IsoDateParts): string {
 async function attachSignedPosterUrls(
   entries: DiaryEntry[],
   supabase: SupabaseClient<Database>,
+  useServerCache: boolean,
 ): Promise<DiaryEntry[]> {
   if (entries.length === 0) {
     return entries;
@@ -150,7 +151,9 @@ async function attachSignedPosterUrls(
     }
   }
 
-  const signedUrls = await getSignedMediaUrls(pathsToSign, supabase);
+  const signedUrls = await getSignedMediaUrls(pathsToSign, supabase, {
+    useServerCache,
+  });
 
   return entries.map((entry) => ({
     ...entry,
@@ -251,6 +254,7 @@ export async function getOnThisDayEntries(
   const signedEntries = await attachSignedPosterUrls(
     matched.map((item) => item.entry),
     supabase,
+    client === undefined,
   );
 
   return matched.map((item, index) => ({
@@ -304,7 +308,11 @@ export async function getEntriesForYear(
     .map((row) => redactBlindPartnerRating(row, user.id))
     .filter((entry) => parseIsoDate(entry.watched_on)?.year === year);
 
-  return attachSignedPosterUrls(redactedForYear, supabase);
+  return attachSignedPosterUrls(
+    redactedForYear,
+    supabase,
+    client === undefined,
+  );
 }
 
 /**

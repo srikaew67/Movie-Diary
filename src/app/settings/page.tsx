@@ -69,7 +69,9 @@ export default async function SettingsPage({
       ? profile.avatar_url
       : null;
   const signedAvatars = initialAvatarPath
-    ? await getSignedMediaUrls([initialAvatarPath], supabase)
+    ? await getSignedMediaUrls([initialAvatarPath], supabase, {
+        useServerCache: true,
+      })
     : {};
   const initialAvatarSignedUrl = initialAvatarPath
     ? (signedAvatars[initialAvatarPath] ?? null)

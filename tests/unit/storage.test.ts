@@ -1,13 +1,58 @@
 // @vitest-environment node
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { cacheStores, mockCreateAdminClient, mockUnstableCache } = vi.hoisted(
+  () => {
+    const stores: Array<Map<string, unknown>> = [];
+    const unstableCacheMock = vi.fn(
+      (
+        fn: (...args: unknown[]) => Promise<unknown>,
+        keyParts?: string[],
+        options?: { tags?: string[]; revalidate?: number | false },
+      ) => {
+        void keyParts;
+        void options;
+        const store = new Map<string, unknown>();
+        stores.push(store);
+        return async (...args: unknown[]) => {
+          const key = JSON.stringify(args);
+          if (store.has(key)) {
+            return store.get(key);
+          }
+          const value = await fn(...args);
+          store.set(key, value);
+          return value;
+        };
+      },
+    );
+    return {
+      cacheStores: stores,
+      mockCreateAdminClient: vi.fn(),
+      mockUnstableCache: unstableCacheMock,
+    };
+  },
+);
+
+vi.mock("next/cache", () => ({
+  unstable_cache: (
+    fn: (...args: unknown[]) => Promise<unknown>,
+    keyParts?: string[],
+    options?: { tags?: string[]; revalidate?: number | false },
+  ) => mockUnstableCache(fn, keyParts, options),
+}));
+
+vi.mock("@/lib/supabase/admin", () => ({
+  createAdminClient: () => mockCreateAdminClient(),
+}));
 
 import {
   ALLOWED_PHOTO_MIME_TYPES,
   DIARY_MEDIA_BUCKET,
   MAX_ENTRY_PHOTOS,
   MAX_PHOTO_SIZE_BYTES,
+  SIGNED_URL_CACHE_TTL_SECONDS,
   SIGNED_URL_EXPIRY_SECONDS,
   buildDiaryStoragePath,
   getSignedMediaUrls,
@@ -296,5 +341,191 @@ describe("getSignedMediaUrls", () => {
     expect(result).toEqual({
       "user-1/entries/ok.jpg": "https://supabase.test/sign/ok.jpg",
     });
+  });
+});
+
+describe("getSignedMediaUrls with useServerCache", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    for (const store of cacheStores) {
+      store.clear();
+    }
+  });
+
+  it("exports SIGNED_URL_CACHE_TTL_SECONDS as 1800 (half of SIGNED_URL_EXPIRY_SECONDS)", () => {
+    expect(SIGNED_URL_CACHE_TTL_SECONDS).toBe(1800);
+    expect(SIGNED_URL_CACHE_TTL_SECONDS).toBe(SIGNED_URL_EXPIRY_SECONDS / 2);
+  });
+
+  it("rejects unsafe paths, deduplicates and sorts paths, never calls getPublicUrl, and caches per-path via unstable_cache", async () => {
+    const adminCreateSignedUrls = vi.fn(async (paths: string[]) => ({
+      data: paths.map((path) => ({
+        path,
+        signedUrl: `https://supabase.test/admin-sign/${path}?token=cached`,
+        error: null,
+      })),
+      error: null,
+    }));
+    const adminGetPublicUrl = vi.fn();
+    const adminFrom = vi.fn(() => ({
+      createSignedUrls: adminCreateSignedUrls,
+      getPublicUrl: adminGetPublicUrl,
+    }));
+    mockCreateAdminClient.mockReturnValue({
+      storage: { from: adminFrom },
+    });
+
+    const userCreateSignedUrls = vi.fn();
+    const client = {
+      storage: {
+        from: vi.fn(() => ({ createSignedUrls: userCreateSignedUrls })),
+      },
+    } as unknown as SupabaseClient<Database>;
+
+    const first = await getSignedMediaUrls(
+      [
+        "user-1/posters/b.png",
+        "../secret.jpg",
+        "https://evil.example/x.jpg",
+        "user-1/entries/a.jpg",
+        "user-1/entries/a.jpg",
+      ],
+      client,
+      { useServerCache: true },
+    );
+
+    expect(first).toEqual({
+      "user-1/entries/a.jpg":
+        "https://supabase.test/admin-sign/user-1/entries/a.jpg?token=cached",
+      "user-1/posters/b.png":
+        "https://supabase.test/admin-sign/user-1/posters/b.png?token=cached",
+    });
+    expect(mockUnstableCache).toHaveBeenCalledWith(
+      expect.any(Function),
+      ["diary-media-signed-url"],
+      {
+        tags: ["diary-media"],
+        revalidate: SIGNED_URL_CACHE_TTL_SECONDS,
+      },
+    );
+    expect(adminFrom).toHaveBeenCalledWith(DIARY_MEDIA_BUCKET);
+    expect(adminCreateSignedUrls.mock.calls).toEqual([
+      [["user-1/entries/a.jpg"], SIGNED_URL_EXPIRY_SECONDS],
+      [["user-1/posters/b.png"], SIGNED_URL_EXPIRY_SECONDS],
+    ]);
+    expect(adminGetPublicUrl).not.toHaveBeenCalled();
+    expect(userCreateSignedUrls).not.toHaveBeenCalled();
+
+    // Repeated call with identical paths reuses cached URLs without re-calling createSignedUrls
+    const second = await getSignedMediaUrls(
+      ["user-1/posters/b.png", "user-1/entries/a.jpg"],
+      client,
+      { useServerCache: true },
+    );
+
+    expect(second).toEqual(first);
+    expect(adminCreateSignedUrls).toHaveBeenCalledTimes(2);
+  });
+
+  it("falls back cleanly to client.storage.from(DIARY_MEDIA_BUCKET).createSignedUrls when createAdminClient() returns null", async () => {
+    mockCreateAdminClient.mockReturnValue(null);
+
+    const userCreateSignedUrls = vi.fn().mockResolvedValue({
+      data: [
+        {
+          path: "user-1/avatars/me.webp",
+          signedUrl: "https://supabase.test/user-sign/me.webp",
+          error: null,
+        },
+      ],
+      error: null,
+    });
+    const userGetPublicUrl = vi.fn();
+    const userFrom = vi.fn(() => ({
+      createSignedUrls: userCreateSignedUrls,
+      getPublicUrl: userGetPublicUrl,
+    }));
+    const client = {
+      storage: { from: userFrom },
+    } as unknown as SupabaseClient<Database>;
+
+    const result = await getSignedMediaUrls(
+      ["user-1/avatars/me.webp", "../bad.jpg"],
+      client,
+      { useServerCache: true },
+    );
+
+    expect(userFrom).toHaveBeenCalledWith(DIARY_MEDIA_BUCKET);
+    expect(userCreateSignedUrls).toHaveBeenCalledWith(
+      ["user-1/avatars/me.webp"],
+      SIGNED_URL_EXPIRY_SECONDS,
+    );
+    expect(userGetPublicUrl).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      "user-1/avatars/me.webp": "https://supabase.test/user-sign/me.webp",
+    });
+  });
+
+  it("does not cache transient admin signing errors or missing signedUrl values", async () => {
+    const adminCreateSignedUrls = vi
+      .fn()
+      .mockResolvedValueOnce({
+        data: null,
+        error: { message: "transient storage error" },
+      })
+      .mockResolvedValueOnce({
+        data: [
+          {
+            path: "user-1/entries/retry.jpg",
+            signedUrl: "",
+            error: "empty",
+          },
+        ],
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: [
+          {
+            path: "user-1/entries/retry.jpg",
+            signedUrl: "https://supabase.test/admin-sign/retry.jpg",
+            error: null,
+          },
+        ],
+        error: null,
+      });
+
+    mockCreateAdminClient.mockReturnValue({
+      storage: {
+        from: vi.fn(() => ({ createSignedUrls: adminCreateSignedUrls })),
+      },
+    });
+
+    const client = {
+      storage: { from: vi.fn() },
+    } as unknown as SupabaseClient<Database>;
+
+    const firstAttempt = await getSignedMediaUrls(
+      ["user-1/entries/retry.jpg"],
+      client,
+      { useServerCache: true },
+    );
+    expect(firstAttempt).toEqual({});
+
+    const secondAttempt = await getSignedMediaUrls(
+      ["user-1/entries/retry.jpg"],
+      client,
+      { useServerCache: true },
+    );
+    expect(secondAttempt).toEqual({});
+
+    const thirdAttempt = await getSignedMediaUrls(
+      ["user-1/entries/retry.jpg"],
+      client,
+      { useServerCache: true },
+    );
+    expect(thirdAttempt).toEqual({
+      "user-1/entries/retry.jpg": "https://supabase.test/admin-sign/retry.jpg",
+    });
+    expect(adminCreateSignedUrls).toHaveBeenCalledTimes(3);
   });
 });

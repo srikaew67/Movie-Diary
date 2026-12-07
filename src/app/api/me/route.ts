@@ -42,7 +42,9 @@ export async function GET() {
       : null;
 
   const signedUrls = avatarPath
-    ? await getSignedMediaUrls([avatarPath], supabase)
+    ? await getSignedMediaUrls([avatarPath], supabase, {
+        useServerCache: true,
+      })
     : {};
 
   const displayName =

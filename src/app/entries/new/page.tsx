@@ -83,6 +83,7 @@ export default async function NewEntryPage({
       const signed = await getSignedMediaUrls(
         [preselectedMovie.poster_storage_path],
         supabase,
+        { useServerCache: true },
       );
       preselectedPosterSignedUrl =
         signed[preselectedMovie.poster_storage_path] ?? null;

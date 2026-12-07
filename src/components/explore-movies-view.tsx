@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-import { addToWatchlistAction } from "@/app/watchlist/actions";
+import { addToWatchlistAction } from "@/app/(app)/watchlist/actions";
 import { TmdbRatingBadge } from "@/components/imdb-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

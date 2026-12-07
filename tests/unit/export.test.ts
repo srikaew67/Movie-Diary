@@ -14,7 +14,7 @@ vi.mock("next/cache", () => ({
 }));
 
 import { GET } from "@/app/api/export/route";
-import { updateProfileAction } from "@/app/settings/actions";
+import { updateProfileAction } from "@/app/(app)/settings/actions";
 import { getTodayDateString } from "@/lib/date";
 import type { RawEntryRecord } from "@/lib/entries";
 import {

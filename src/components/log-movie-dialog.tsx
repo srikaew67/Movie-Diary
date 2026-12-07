@@ -18,7 +18,7 @@ import { getTodayDateString } from "@/lib/date";
 
 const DynamicNewEntryForm = dynamic(
   () =>
-    import("@/app/entries/new/new-entry-form").then(
+    import("@/app/(app)/entries/new/new-entry-form").then(
       (mod) => mod.NewEntryForm,
     ),
   {

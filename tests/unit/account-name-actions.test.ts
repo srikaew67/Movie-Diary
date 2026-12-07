@@ -13,7 +13,7 @@ vi.mock("next/cache", () => ({
   revalidatePath: (...args: unknown[]) => mockRevalidatePath(...args),
 }));
 
-import { updateAccountNameAction } from "@/app/settings/actions";
+import { updateAccountNameAction } from "@/app/(app)/settings/actions";
 
 function createSupabaseMock({
   user = { id: "user-1", email: "owner@moviediary.test" } as {

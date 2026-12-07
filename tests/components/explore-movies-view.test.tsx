@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockAddToWatchlistAction = vi.fn();
 
-vi.mock("@/app/watchlist/actions", () => ({
+vi.mock("@/app/(app)/watchlist/actions", () => ({
   addToWatchlistAction: (input: unknown) => mockAddToWatchlistAction(input),
 }));
 

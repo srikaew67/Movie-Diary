@@ -20,7 +20,7 @@ vi.mock("next/navigation", () => ({
   redirect: (url: string) => mockRedirect(url),
 }));
 
-import { signInAction, signOutAction } from "@/app/login/actions";
+import { signInAction, signOutAction } from "@/app/(auth)/login/actions";
 
 function createFormData(email: string, password: string): FormData {
   const formData = new FormData();

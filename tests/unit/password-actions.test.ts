@@ -28,9 +28,9 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { GET as authCallbackGet } from "@/app/auth/callback/route";
-import { requestPasswordResetAction } from "@/app/login/actions";
-import { resetPasswordAction } from "@/app/reset-password/actions";
-import { changePasswordAction } from "@/app/settings/actions";
+import { requestPasswordResetAction } from "@/app/(auth)/login/actions";
+import { resetPasswordAction } from "@/app/(auth)/reset-password/actions";
+import { changePasswordAction } from "@/app/(app)/settings/actions";
 
 function createResetFormData(identifier: string): FormData {
   const formData = new FormData();

@@ -6,7 +6,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/",
 }));
 
-vi.mock("@/app/login/actions", () => ({
+vi.mock("@/app/(auth)/login/actions", () => ({
   signOutAction: vi.fn(),
 }));
 

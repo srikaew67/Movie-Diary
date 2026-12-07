@@ -8,7 +8,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: mockRefresh }),
 }));
 
-vi.mock("@/app/settings/actions", () => ({
+vi.mock("@/app/(app)/settings/actions", () => ({
   updateProfileAction: (input: unknown) => mockUpdateProfileAction(input),
 }));
 
@@ -42,7 +42,7 @@ vi.mock("@/components/photo-uploader", () => ({
   ),
 }));
 
-import { ProfileSettingsForm } from "@/app/settings/profile-form";
+import { ProfileSettingsForm } from "@/app/(app)/settings/profile-form";
 
 describe("ProfileSettingsForm with avatar", () => {
   it("renders existing avatar preview, allows removing it, and saves updated avatar_url", async () => {

@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { useTheme } from "next-themes";
 
-import { signOutAction } from "@/app/login/actions";
+import { signOutAction } from "@/app/(auth)/login/actions";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { COPY } from "@/lib/copy";
 import { cn } from "@/lib/utils";

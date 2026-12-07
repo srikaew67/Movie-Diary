@@ -26,7 +26,7 @@ vi.mock("next/cache", () => ({
 import {
   addToWatchlistAction,
   removeFromWatchlistAction,
-} from "@/app/watchlist/actions";
+} from "@/app/(app)/watchlist/actions";
 import {
   addToWatchlist,
   getActiveWatchlist,

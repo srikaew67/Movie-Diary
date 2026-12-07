@@ -15,15 +15,15 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/",
 }));
 
-vi.mock("@/app/login/actions", () => ({
+vi.mock("@/app/(auth)/login/actions", () => ({
   signOutAction: vi.fn(),
 }));
 
-vi.mock("@/app/entries/actions", () => ({
+vi.mock("@/app/(app)/entries/actions", () => ({
   createEntryAction: vi.fn(),
 }));
 
-import { NewEntryForm } from "@/app/entries/new/new-entry-form";
+import { NewEntryForm } from "@/app/(app)/entries/new/new-entry-form";
 import {
   LogMovieProvider,
   LogMovieTrigger,

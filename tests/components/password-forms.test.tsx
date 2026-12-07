@@ -7,17 +7,17 @@ const mockResetPasswordAction = vi.fn();
 const mockPush = vi.fn();
 const mockRefresh = vi.fn();
 
-vi.mock("@/app/settings/actions", () => ({
+vi.mock("@/app/(app)/settings/actions", () => ({
   changePasswordAction: (input: unknown) => mockChangePasswordAction(input),
 }));
 
-vi.mock("@/app/login/actions", () => ({
+vi.mock("@/app/(auth)/login/actions", () => ({
   signInAction: vi.fn(),
   requestPasswordResetAction: (prev: unknown, formData: FormData) =>
     mockRequestPasswordResetAction(prev, formData),
 }));
 
-vi.mock("@/app/reset-password/actions", () => ({
+vi.mock("@/app/(auth)/reset-password/actions", () => ({
   resetPasswordAction: (input: unknown) => mockResetPasswordAction(input),
 }));
 
@@ -28,10 +28,10 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 
-import { ForgotPasswordForm } from "@/app/forgot-password/forgot-password-form";
-import { LoginForm } from "@/app/login/login-form";
-import { ResetPasswordForm } from "@/app/reset-password/reset-password-form";
-import { ChangePasswordForm } from "@/app/settings/change-password-form";
+import { ForgotPasswordForm } from "@/app/(auth)/forgot-password/forgot-password-form";
+import { LoginForm } from "@/app/(auth)/login/login-form";
+import { ResetPasswordForm } from "@/app/(auth)/reset-password/reset-password-form";
+import { ChangePasswordForm } from "@/app/(app)/settings/change-password-form";
 
 describe("Password management forms", () => {
   beforeEach(() => {

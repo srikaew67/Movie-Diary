@@ -10,12 +10,12 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: mockRefresh }),
 }));
 
-vi.mock("@/app/watchlist/actions", () => ({
+vi.mock("@/app/(app)/watchlist/actions", () => ({
   removeFromWatchlistAction: (id: string) => mockRemoveFromWatchlistAction(id),
   addToWatchlistAction: (input: unknown) => mockAddToWatchlistAction(input),
 }));
 
-import { AddToWatchlistForm } from "@/app/watchlist/add-to-watchlist-form";
+import { AddToWatchlistForm } from "@/app/(app)/watchlist/add-to-watchlist-form";
 import { WatchlistCard } from "@/components/watchlist-card";
 import type { WatchlistEntryView } from "@/lib/watchlist";
 

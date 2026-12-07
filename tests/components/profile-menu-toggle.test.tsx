@@ -17,7 +17,7 @@ vi.mock("next-themes", () => ({
   }),
 }));
 
-vi.mock("@/app/login/actions", () => ({
+vi.mock("@/app/(auth)/login/actions", () => ({
   signOutAction: mockSignOutAction,
 }));
 

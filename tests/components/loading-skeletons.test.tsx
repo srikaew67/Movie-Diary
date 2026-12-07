@@ -1,12 +1,12 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import ExploreLoading from "@/app/explore/loading";
-import WatchlistLoading from "@/app/watchlist/loading";
-import StatsLoading from "@/app/stats/loading";
-import SettingsLoading from "@/app/settings/loading";
-import RecapLoading from "@/app/recap/[year]/loading";
-import NewEntryLoading from "@/app/entries/new/loading";
+import ExploreLoading from "@/app/(app)/explore/loading";
+import WatchlistLoading from "@/app/(app)/watchlist/loading";
+import StatsLoading from "@/app/(app)/stats/loading";
+import SettingsLoading from "@/app/(app)/settings/loading";
+import RecapLoading from "@/app/(app)/recap/[year]/loading";
+import NewEntryLoading from "@/app/(app)/entries/new/loading";
 
 const LOADING_ROUTES = [
   { name: "explore", Component: ExploreLoading },

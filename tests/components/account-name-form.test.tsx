@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mockUpdateAccountNameAction = vi.fn();
 const mockRefresh = vi.fn();
 
-vi.mock("@/app/settings/actions", () => ({
+vi.mock("@/app/(app)/settings/actions", () => ({
   updateAccountNameAction: (input: unknown) => mockUpdateAccountNameAction(input),
 }));
 
@@ -15,7 +15,7 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 
-import { AccountNameForm } from "@/app/settings/account-name-form";
+import { AccountNameForm } from "@/app/(app)/settings/account-name-form";
 import { PROFILE_UPDATED_EVENT } from "@/components/profile-menu-toggle";
 
 describe("AccountNameForm", () => {

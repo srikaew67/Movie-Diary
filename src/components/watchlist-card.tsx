@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Clock, Film, Loader2, Trash2 } from "lucide-react";
 
-import { removeFromWatchlistAction } from "@/app/watchlist/actions";
+import { removeFromWatchlistAction } from "@/app/(app)/watchlist/actions";
 import { TmdbRatingBadge } from "@/components/imdb-badge";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { Badge } from "@/components/ui/badge";

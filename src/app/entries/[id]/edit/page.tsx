@@ -3,7 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { EditEntryForm } from "@/app/entries/[id]/edit/edit-entry-form";
 import { NavShell } from "@/components/nav-shell";
 import { getEntryById } from "@/lib/entries";
-import { createClient } from "@/lib/supabase/server";
+import { getNavShellUser } from "@/lib/nav-user";
+import { getCurrentUser } from "@/lib/supabase/request-context";
 
 export const dynamic = "force-dynamic";
 
@@ -12,25 +13,24 @@ interface EditEntryPageProps {
 }
 
 export default async function EditEntryPage({ params }: EditEntryPageProps) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
 
-  if (authError || !user) {
+  if (!user) {
     redirect("/login");
   }
 
   const { id } = await params;
-  const entry = await getEntryById(id, supabase);
+  const [entry, navUser] = await Promise.all([
+    getEntryById(id),
+    getNavShellUser(),
+  ]);
 
   if (!entry) {
     notFound();
   }
 
   return (
-    <NavShell>
+    <NavShell initialUser={navUser}>
       <EditEntryForm
         entryId={entry.id}
         movieTitle={entry.movie.title}

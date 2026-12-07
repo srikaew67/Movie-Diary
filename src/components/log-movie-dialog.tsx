@@ -1,10 +1,10 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { NewEntryForm } from "@/app/entries/new/new-entry-form";
 import { useI18n } from "@/components/i18n-provider";
 import {
   Dialog,
@@ -13,7 +13,30 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
 import { getTodayDateString } from "@/lib/date";
+
+const DynamicNewEntryForm = dynamic(
+  () =>
+    import("@/app/entries/new/new-entry-form").then(
+      (mod) => mod.NewEntryForm,
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="space-y-4 py-4" role="status" aria-busy="true">
+        <span className="sr-only">Loading save memory form...</span>
+        <Skeleton className="h-10 w-full rounded-md" />
+        <Skeleton className="h-28 w-full rounded-xl" />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Skeleton className="h-10 w-full rounded-md" />
+          <Skeleton className="h-10 w-full rounded-md" />
+        </div>
+        <Skeleton className="h-24 w-full rounded-xl" />
+      </div>
+    ),
+  },
+);
 
 interface LogMovieModalContextValue {
   openModal: () => void;
@@ -67,12 +90,14 @@ export function LogMovieProvider({
               {dict.entryForm.logSubtitle}
             </DialogDescription>
           </DialogHeader>
-          <NewEntryForm
-            key={sessionKey}
-            initialWatchedOn={getTodayDateString()}
-            inDialog
-            onCancel={() => setOpen(false)}
-          />
+          {open ? (
+            <DynamicNewEntryForm
+              key={sessionKey}
+              initialWatchedOn={getTodayDateString()}
+              inDialog
+              onCancel={() => setOpen(false)}
+            />
+          ) : null}
         </DialogContent>
       </Dialog>
     </LogMovieModalContext.Provider>

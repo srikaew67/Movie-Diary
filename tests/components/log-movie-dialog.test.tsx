@@ -31,7 +31,7 @@ import {
 import { NavShell } from "@/components/nav-shell";
 
 describe("LogMovieDialog & LogMovieTrigger", () => {
-  it("opens the Log a Movie popup dialog from a LogMovieTrigger inside NavShell without Log Movie in the navbar", () => {
+  it("opens the Log a Movie popup dialog from a LogMovieTrigger inside NavShell without Log Movie in the navbar", async () => {
     render(
       <NavShell>
         <LogMovieTrigger>+ Log a movie</LogMovieTrigger>
@@ -52,35 +52,51 @@ describe("LogMovieDialog & LogMovieTrigger", () => {
     ).not.toBeInTheDocument();
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("1. What did you watch?"),
+    ).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("link", { name: /\+ log a movie/i }));
 
     const dialog = screen.getByRole("dialog");
     expect(dialog).toBeInTheDocument();
     expect(
-      within(dialog).getByRole("heading", { name: /log a movie/i }),
+      within(dialog).getByRole("heading", { name: /save a memory/i }),
     ).toBeInTheDocument();
-    expect(within(dialog).getByText("1. Choose the film")).toBeInTheDocument();
+    expect(
+      await within(dialog).findByText("1. What did you watch?"),
+    ).toBeInTheDocument();
     expect(
       within(dialog).queryByRole("link", { name: /back to diary/i }),
     ).not.toBeInTheDocument();
 
     fireEvent.click(within(dialog).getByRole("button", { name: /cancel/i }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("1. What did you watch?"),
+    ).not.toBeInTheDocument();
   });
 
-  it("opens popup via LogMovieTrigger inside provider while preserving /entries/new href", () => {
+  it("opens popup via LogMovieTrigger inside provider while preserving /entries/new href", async () => {
     render(
       <LogMovieProvider>
         <LogMovieTrigger>Log a movie</LogMovieTrigger>
       </LogMovieProvider>,
     );
 
+    expect(
+      screen.queryByText("1. What did you watch?"),
+    ).not.toBeInTheDocument();
+
     const link = screen.getByRole("link", { name: /log a movie/i });
     expect(link).toHaveAttribute("href", "/entries/new");
 
     fireEvent.click(link);
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toBeInTheDocument();
+    expect(
+      await within(dialog).findByText("1. What did you watch?"),
+    ).toBeInTheDocument();
   });
 
   it("renders NewEntryForm inDialog mode without Back to diary and invokes onCancel", () => {

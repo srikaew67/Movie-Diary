@@ -98,7 +98,7 @@ export function StatsCharts({
         <CardContent>
           {moviesPerMonth.length === 0 ? (
             <div className="flex h-64 items-center justify-center rounded-lg border border-dashed border-border/80 bg-muted/30 px-4 text-center text-sm text-muted-foreground">
-              Log films with watch dates to see your monthly cadence.
+              {dict.stats.monthsChartEmpty}
             </div>
           ) : (
             <div className="h-64 w-full min-w-0" data-testid="movies-per-month-chart">
@@ -156,7 +156,7 @@ export function StatsCharts({
         <CardContent>
           {topGenres.length === 0 ? (
             <div className="flex h-64 items-center justify-center rounded-lg border border-dashed border-border/80 bg-muted/30 px-4 text-center text-sm text-muted-foreground">
-              Genre breakdowns appear once logged films include genres.
+              {dict.stats.genresChartEmpty}
             </div>
           ) : (
             <div className="h-64 w-full min-w-0" data-testid="favorite-genres-chart">

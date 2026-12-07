@@ -63,7 +63,6 @@ function PosterThumb({
 }) {
   const tmdbPosterUrl = getTmdbPosterUrl(posterPath, "w342");
   const posterUrl = tmdbPosterUrl ?? signedPosterUrl ?? null;
-  const isSignedPoster = !tmdbPosterUrl && Boolean(signedPosterUrl);
   if (!posterUrl) {
     return (
       <div
@@ -82,7 +81,7 @@ function PosterThumb({
         src={posterUrl}
         alt={`${title} poster`}
         fill
-        unoptimized={isSignedPoster}
+        unoptimized
         sizes="80px"
         className="object-cover"
       />

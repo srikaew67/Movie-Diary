@@ -122,21 +122,21 @@ const SAMPLE_ROWS: RawEntryRecord[] = [
     watchedOn: "2026-12-04",
     genres: ["Drama", "Romance"],
     ownerScore: 4.5,
-    partnerScore: 3.5, // avg 4.0, higherBy: me
+    partnerScore: 3.5, // avg 4.0
   }),
   makeRawEntry("e-dune", {
     title: "Dune: Part Two",
     watchedOn: "2026-06-15",
     genres: ["Sci-Fi", "Adventure"],
     ownerScore: 3.0,
-    partnerScore: 4.0, // avg 3.5, higherBy: partner
+    partnerScore: 4.0, // avg 3.5
   }),
   makeRawEntry("e-past", {
     title: "Past Lives",
     watchedOn: "2025-11-20",
     genres: ["Drama", "Romance"],
     ownerScore: 3.5,
-    partnerScore: 3.5, // avg 3.5, higherBy: tie
+    partnerScore: 3.5, // avg 3.5
   }),
   makeRawEntry("e-blind-unrated", {
     title: "Blind Secret Film",
@@ -152,7 +152,7 @@ const SAMPLE_ROWS: RawEntryRecord[] = [
     genres: ["Thriller"],
     blindRating: true,
     ownerScore: null,
-    partnerScore: 1.0, // hidden to owner! higherBy: partner must NOT match
+    partnerScore: 1.0, // hidden to owner! averageScore must be null
   }),
 ];
 
@@ -205,22 +205,6 @@ describe("getTimelineEntries filtering and blind-rating protection", () => {
     expect(bandScores.entries.map((e) => e.id)).toEqual(["e-dune", "e-past"]);
   });
 
-  it("filters by higherBy ('me', 'partner', 'tie') only when both scores are visible", async () => {
-    const client = makeMockSupabase(SAMPLE_ROWS);
-
-    const higherMe = await getTimelineEntries({ higherBy: "me" }, client);
-    expect(higherMe.entries.map((e) => e.id)).toEqual(["e-mood"]);
-
-    const higherPartner = await getTimelineEntries(
-      { higherBy: "partner" },
-      client,
-    );
-    expect(higherPartner.entries.map((e) => e.id)).toEqual(["e-dune"]);
-
-    const tied = await getTimelineEntries({ higherBy: "tie" }, client);
-    expect(tied.entries.map((e) => e.id)).toEqual(["e-past"]);
-  });
-
   it("paginates filtered results accurately and returns full availableYears and availableGenres facets", async () => {
     const client = makeMockSupabase(SAMPLE_ROWS);
 
@@ -256,7 +240,6 @@ describe("parseTimelineSearchParams", () => {
         genre: "Drama",
         minScore: "3.5",
         maxScore: "4.5",
-        higherBy: "partner",
       }),
     ).toEqual({
       page: 2,
@@ -265,7 +248,6 @@ describe("parseTimelineSearchParams", () => {
       genre: "Drama",
       minScore: 3.5,
       maxScore: 4.5,
-      higherBy: "partner",
     });
 
     expect(
@@ -276,7 +258,6 @@ describe("parseTimelineSearchParams", () => {
         genre: "",
         minScore: "99",
         maxScore: "-1",
-        higherBy: "stranger",
       }),
     ).toEqual({
       page: 1,
@@ -285,7 +266,6 @@ describe("parseTimelineSearchParams", () => {
       genre: undefined,
       minScore: undefined,
       maxScore: undefined,
-      higherBy: undefined,
     });
   });
 });

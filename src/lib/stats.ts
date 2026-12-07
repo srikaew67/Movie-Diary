@@ -8,7 +8,10 @@ import {
   type EntryProfile,
   type RawEntryRecord,
 } from "@/lib/entries";
-import { createClient } from "@/lib/supabase/server";
+import {
+  getCurrentUser,
+  getRequestSupabaseClient,
+} from "@/lib/supabase/request-context";
 import { resolveAccentColor } from "@/lib/utils";
 import type { Database } from "@/types/database";
 
@@ -413,32 +416,34 @@ function findPartnerInfoFromEntries(
   return { partnerId: null, partnerProfile: null };
 }
 
+export interface StatsAndScopedEntries {
+  statsData: DiaryStatsData;
+  scopedEntries: DiaryEntry[];
+  supabase: SupabaseClient<Database>;
+}
+
 /**
- * Server loader for `/stats` and `/recap/[year]`.
- * Fetches entries for the authenticated user, applies blind-rating redaction,
- * resolves both participants, and computes diary statistics (optionally scoped to `year`).
+ * Shared loader for `/stats` and `/recap/[year]` that fetches entries once,
+ * applies blind-rating redaction, resolves participant identities, computes stats,
+ * and returns both `statsData` and the year-scoped `DiaryEntry[]`.
  */
-export async function getDiaryStatsData(
+export async function loadStatsAndScopedEntries(
   year?: number,
   client?: SupabaseClient<Database>,
-): Promise<DiaryStatsData | null> {
-  const supabase = client ?? (await createClient());
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
+): Promise<StatsAndScopedEntries | null> {
+  const user = await getCurrentUser(client);
+  if (!user) {
     return null;
   }
 
+  const supabase = client ?? (await getRequestSupabaseClient());
   const [entriesResult, profiles] = await Promise.all([
     supabase
       .from("entries")
       .select(STATS_ENTRY_SELECT)
       .order("watched_on", { ascending: false })
       .order("created_at", { ascending: false }),
-    getDiaryProfiles(supabase),
+    getDiaryProfiles(client),
   ]);
 
   if (entriesResult.error) {
@@ -475,11 +480,11 @@ export async function getDiaryStatsData(
   const partnerProfile = profilePartner ?? fallbackPartner.partnerProfile;
   const partnerId = partnerProfile?.id ?? fallbackPartner.partnerId;
 
-  return {
+  const statsData: DiaryStatsData = {
     currentUserId: user.id,
     partnerId,
     ownerName: ownerProfile?.display_name?.trim() || "You",
-    partnerName: partnerProfile?.display_name?.trim() || "Co-viewer",
+    partnerName: partnerProfile?.display_name?.trim() || "Partner",
     ownerAccentColor: resolveAccentColor(ownerProfile?.accent_color, "#a84b2f"),
     partnerAccentColor: resolveAccentColor(
       partnerProfile?.accent_color,
@@ -489,4 +494,23 @@ export async function getDiaryStatsData(
     year: typeof year === "number" && Number.isFinite(year) ? year : null,
     stats: computeStats(scopedEntries, user.id, partnerId),
   };
+
+  return {
+    statsData,
+    scopedEntries,
+    supabase,
+  };
+}
+
+/**
+ * Server loader for `/stats` and `/recap/[year]`.
+ * Fetches entries for the authenticated user, applies blind-rating redaction,
+ * resolves both participants, and computes diary statistics (optionally scoped to `year`).
+ */
+export async function getDiaryStatsData(
+  year?: number,
+  client?: SupabaseClient<Database>,
+): Promise<DiaryStatsData | null> {
+  const loaded = await loadStatsAndScopedEntries(year, client);
+  return loaded?.statsData ?? null;
 }

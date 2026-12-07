@@ -7,30 +7,29 @@ import { Badge } from "@/components/ui/badge";
 import { WatchlistCard } from "@/components/watchlist-card";
 import { getDictionary } from "@/lib/i18n";
 import { getServerLocale } from "@/lib/i18n-server";
-import { createClient } from "@/lib/supabase/server";
+import { getNavShellUser } from "@/lib/nav-user";
+import { getCurrentUser } from "@/lib/supabase/request-context";
 import { getActiveWatchlist } from "@/lib/watchlist";
 
 export const dynamic = "force-dynamic";
 
 export default async function WatchlistPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
 
-  if (authError || !user) {
+  if (!user) {
     redirect("/login");
   }
 
-  const [locale, items] = await Promise.all([
+  const [locale, items, navUser] = await Promise.all([
     getServerLocale(),
-    getActiveWatchlist(supabase),
+    getActiveWatchlist(),
+    getNavShellUser(),
   ]);
+
   const dict = getDictionary(locale);
 
   return (
-    <NavShell>
+    <NavShell initialUser={navUser}>
       <div className="mx-auto max-w-3xl space-y-6">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-1">

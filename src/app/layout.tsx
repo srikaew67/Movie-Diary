@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { Fraunces, Noto_Sans_Thai, Plus_Jakarta_Sans } from "next/font/google";
+import { Fraunces, Plus_Jakarta_Sans } from "next/font/google";
 import { I18nProvider } from "@/components/i18n-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
-import { getServerLocale } from "@/lib/i18n-server";
 import "./globals.css";
 
 const display = Fraunces({
@@ -16,13 +15,6 @@ const display = Fraunces({
 const body = Plus_Jakarta_Sans({
   variable: "--font-body",
   subsets: ["latin"],
-  display: "swap",
-});
-
-const thai = Noto_Sans_Thai({
-  variable: "--font-thai",
-  subsets: ["thai", "latin"],
-  weight: ["400", "500", "600", "700"],
   display: "swap",
 });
 
@@ -55,16 +47,14 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
-  const locale = await getServerLocale();
-
   return (
     <html
-      lang={locale}
+      lang="en"
       suppressHydrationWarning
-      className={`${display.variable} ${body.variable} ${thai.variable} h-full antialiased`}
+      className={`${display.variable} ${body.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
         <a
@@ -74,7 +64,7 @@ export default async function RootLayout({
           Skip to main content
         </a>
         <ThemeProvider>
-          <I18nProvider initialLocale={locale}>
+          <I18nProvider>
             {children}
             <Toaster />
           </I18nProvider>

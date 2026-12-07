@@ -46,6 +46,7 @@ function SearchPosterThumb({
         src={posterUrl}
         alt={`${title} poster`}
         fill
+        unoptimized
         sizes="56px"
         className="object-cover"
       />
@@ -113,9 +114,7 @@ export function AddToWatchlistForm() {
       };
 
       if (response.status === 503 || data.fallbackToManual) {
-        setFallbackNotice(
-          "TMDB search is unavailable right now — enter the movie details manually below.",
-        );
+        setFallbackNotice(dict.watchlist.tmdbUnavailableNotice);
         setManualTitle(trimmed);
         setMode("manual");
         setSearchResults([]);
@@ -123,16 +122,14 @@ export function AddToWatchlistForm() {
       }
 
       if (!response.ok) {
-        setSearchError(data.error ?? "Could not search TMDB right now.");
+        setSearchError(data.error ?? dict.watchlist.searchErrorFallback);
         return;
       }
 
       setSearchResults(Array.isArray(data.results) ? data.results : []);
       setHasSearched(true);
     } catch {
-      setFallbackNotice(
-        "Could not reach TMDB search — enter the movie details manually below.",
-      );
+      setFallbackNotice(dict.watchlist.tmdbReachError);
       setManualTitle(trimmed);
       setMode("manual");
     } finally {
@@ -160,9 +157,7 @@ export function AddToWatchlistForm() {
     setStatusMessage(null);
 
     if (mode === "tmdb" && !selectedTmdbMovie) {
-      setSubmitError(
-        "Please select a movie from search results or switch to manual entry.",
-      );
+      setSubmitError(dict.watchlist.selectOrManualError);
       return;
     }
 
@@ -172,7 +167,7 @@ export function AddToWatchlistForm() {
     if (mode === "manual") {
       const trimmedTitle = manualTitle.trim();
       if (!trimmedTitle) {
-        setSubmitError("Please enter a movie title.");
+        setSubmitError(dict.watchlist.enterTitleError);
         return;
       }
 
@@ -212,9 +207,9 @@ export function AddToWatchlistForm() {
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <CardTitle>Add to watchlist</CardTitle>
+            <CardTitle>{dict.watchlist.addFormTitle}</CardTitle>
             <CardDescription>
-              Search TMDB or add a film manually for your next movie night.
+              {dict.watchlist.addFormDesc}
             </CardDescription>
           </div>
           {mode !== "manual" ? (
@@ -229,7 +224,7 @@ export function AddToWatchlistForm() {
               }}
             >
               <PenLine className="size-3.5" aria-hidden="true" />
-              <span>Enter manually</span>
+              <span>{dict.watchlist.enterManually}</span>
             </Button>
           ) : (
             <Button
@@ -243,7 +238,7 @@ export function AddToWatchlistForm() {
               }}
             >
               <Search className="size-3.5" aria-hidden="true" />
-              <span>Search TMDB</span>
+              <span>{dict.watchlist.searchTmdb}</span>
             </Button>
           )}
         </div>
@@ -404,15 +399,16 @@ export function AddToWatchlistForm() {
               </ul>
             ) : hasSearched && !isSearching ? (
               <p className="rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
-                No matching movies found on TMDB. Try another search or enter
-                the details manually.
+                {dict.watchlist.noTmdbResults}
               </p>
             ) : null}
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="watchlist-manual-title">Movie title *</Label>
+              <Label htmlFor="watchlist-manual-title">
+                {dict.watchlist.manualTitleLabel} *
+              </Label>
               <Input
                 id="watchlist-manual-title"
                 value={manualTitle}
@@ -422,7 +418,9 @@ export function AddToWatchlistForm() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="watchlist-manual-year">Release year</Label>
+              <Label htmlFor="watchlist-manual-year">
+                {dict.watchlist.manualYearLabel}
+              </Label>
               <Input
                 id="watchlist-manual-year"
                 type="number"
@@ -436,7 +434,7 @@ export function AddToWatchlistForm() {
 
             <div className="space-y-1.5">
               <Label htmlFor="watchlist-manual-genres">
-                Genres (comma-separated)
+                {dict.watchlist.manualGenresLabel}
               </Label>
               <Input
                 id="watchlist-manual-genres"

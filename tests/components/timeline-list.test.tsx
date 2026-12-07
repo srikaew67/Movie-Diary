@@ -197,7 +197,7 @@ describe("TimelineList", () => {
     );
 
     expect(screen.getByText(/no movies logged yet/i)).toBeInTheDocument();
-    const cta = screen.getByRole("link", { name: /log your first movie/i });
+    const cta = screen.getByRole("link", { name: /save your first memory/i });
     expect(cta).toHaveAttribute("href", "/entries/new");
   });
 });

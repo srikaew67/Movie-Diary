@@ -7,10 +7,10 @@ import { OnThisDayBanner } from "@/components/on-this-day-banner";
 import { TimelineFilters } from "@/components/timeline-filters";
 import { TimelineList } from "@/components/timeline-list";
 import { Button } from "@/components/ui/button";
-import { getTimelineEntries, parseTimelineSearchParams } from "@/lib/entries";
+import { getHomeDiaryData, parseTimelineSearchParams } from "@/lib/entries";
 import { getDictionary } from "@/lib/i18n";
 import { getServerLocale } from "@/lib/i18n-server";
-import { getOnThisDayEntries } from "@/lib/recap";
+import { getNavShellUser } from "@/lib/nav-user";
 
 export const dynamic = "force-dynamic";
 
@@ -27,22 +27,21 @@ export default async function Home({ searchParams }: HomePageProps) {
       queryParams.year !== undefined ||
       queryParams.genre ||
       queryParams.minScore !== undefined ||
-      queryParams.maxScore !== undefined ||
-      queryParams.higherBy,
+      queryParams.maxScore !== undefined,
   );
 
-  const [locale, timeline, onThisDayEntries] = await Promise.all([
+  const [locale, { timeline, onThisDayEntries }, navUser] = await Promise.all([
     getServerLocale(),
-    getTimelineEntries({
+    getHomeDiaryData({
       ...queryParams,
       pageSize: 20,
     }),
-    getOnThisDayEntries(),
+    getNavShellUser(),
   ]);
   const dict = getDictionary(locale);
 
   return (
-    <NavShell>
+    <NavShell initialUser={navUser}>
       <div className="space-y-6">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-1">

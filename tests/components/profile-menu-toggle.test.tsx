@@ -70,10 +70,6 @@ describe("ProfileMenuToggle", () => {
     await user.click(themeButton);
     expect(mockSetTheme).toHaveBeenCalledWith("dark");
 
-    expect(
-      screen.getByRole("menuitem", { name: /ภาษาไทย/i }),
-    ).toBeInTheDocument();
-
     const signOutItem = screen.getByRole("menuitem", { name: /sign out/i });
     expect(signOutItem.closest("form")).not.toBeNull();
   });
@@ -145,6 +141,46 @@ describe("ProfileMenuToggle", () => {
       expect(
         await screen.findByRole("button", { name: /tonkhao/i }),
       ).toHaveTextContent("Tonkhao");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("skips initial /api/me fetch when initialUser is provided, and still refreshes on PROFILE_UPDATED_EVENT", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        displayName: "Updated Name",
+        email: "srikaew@gmail.com",
+        avatarUrl: null,
+        accentColor: "#4A7C7C",
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    try {
+      render(
+        <ProfileMenuToggle
+          initialUser={{
+            displayName: "Initial Name",
+            email: "srikaew@gmail.com",
+          }}
+        />,
+      );
+
+      const trigger = screen.getByRole("button", { name: /profile menu/i });
+      expect(trigger).toHaveTextContent("Initial Name");
+      expect(fetchMock).not.toHaveBeenCalled();
+
+      window.dispatchEvent(new Event(PROFILE_UPDATED_EVENT));
+
+      expect(
+        await screen.findByRole("button", { name: /updated name/i }),
+      ).toHaveTextContent("Updated Name");
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock).toHaveBeenCalledWith("/api/me", {
+        credentials: "same-origin",
+      });
     } finally {
       vi.unstubAllGlobals();
     }

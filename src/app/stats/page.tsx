@@ -28,6 +28,7 @@ import {
 import { formatWatchedDate } from "@/lib/date";
 import { getDictionary } from "@/lib/i18n";
 import { getServerLocale } from "@/lib/i18n-server";
+import { getNavShellUser } from "@/lib/nav-user";
 import { formatTotalRuntime, getDiaryStatsData } from "@/lib/stats";
 
 export const dynamic = "force-dynamic";
@@ -37,9 +38,10 @@ function formatScore(score: number | null): string {
 }
 
 export default async function StatsPage() {
-  const [locale, data] = await Promise.all([
+  const [locale, data, navUser] = await Promise.all([
     getServerLocale(),
     getDiaryStatsData(),
+    getNavShellUser(),
   ]);
 
   if (!data) {
@@ -58,7 +60,7 @@ export default async function StatsPage() {
   } = data;
 
   return (
-    <NavShell>
+    <NavShell initialUser={navUser}>
       <div className="space-y-8">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-1">
@@ -77,7 +79,7 @@ export default async function StatsPage() {
             >
               <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                 <Sparkles className="size-3.5 text-primary" aria-hidden="true" />
-                <span>{locale === "th" ? "สรุปประจำปี:" : "Yearly Recap:"}</span>
+                <span>Yearly Recap:</span>
               </span>
               {availableYears.map((year) => (
                 <Button key={year} asChild variant="outline" size="sm">
@@ -227,7 +229,7 @@ export default async function StatsPage() {
                 <CardContent>
                   {stats.top10Together.length === 0 ? (
                     <p className="rounded-lg border border-dashed border-border/80 bg-muted/30 px-4 py-6 text-center text-sm text-muted-foreground">
-                      Score a few watched films to build your shared top 10.
+                      {dict.stats.topTogetherEmpty}
                     </p>
                   ) : (
                     <ol className="divide-y divide-border/70">
@@ -300,8 +302,7 @@ export default async function StatsPage() {
                 <CardContent>
                   {stats.biggestDisagreements.length === 0 ? (
                     <p className="rounded-lg border border-dashed border-border/80 bg-muted/30 px-4 py-6 text-center text-sm text-muted-foreground">
-                      No disagreements yet — films rated differently by both of
-                      you will show up here.
+                      {dict.stats.disagreementsEmpty}
                     </p>
                   ) : (
                     <ul className="divide-y divide-border/70">

@@ -186,6 +186,16 @@ describe("TMDB search, caching, and API route", () => {
 
       const detail = await getTmdbMovieDetails(27205);
 
+      const [, calledInit] = mockFetch.mock.calls[0] as [
+        string,
+        RequestInit & { next?: { revalidate: number } },
+      ];
+      expect(calledInit).toEqual(
+        expect.objectContaining({
+          next: { revalidate: 86400 },
+        }),
+      );
+
       expect(detail).toEqual({
         tmdbId: 27205,
         title: "Inception",
@@ -538,101 +548,6 @@ describe("TMDB search, caching, and API route", () => {
       });
       expect(typeof body.error).toBe("string");
       expect(body.error.length).toBeGreaterThan(0);
-    });
-
-    it("supports Thai TMDB search (language=th-TH) and falls back to English overview when Thai overview is missing", async () => {
-      mockFetch
-        .mockResolvedValueOnce(
-          new Response(
-            JSON.stringify({
-              results: [
-                {
-                  id: 27205,
-                  title: "อินเซ็ปชั่น จิตพิฆาตโลก",
-                  original_title: "Inception",
-                  release_date: "2010-07-16",
-                  genre_ids: [28],
-                  overview: "",
-                  poster_path: "/inception.jpg",
-                },
-              ],
-            }),
-            { status: 200, headers: { "Content-Type": "application/json" } },
-          ),
-        )
-        .mockResolvedValueOnce(
-          new Response(
-            JSON.stringify({
-              results: [
-                {
-                  id: 27205,
-                  title: "Inception",
-                  original_title: "Inception",
-                  release_date: "2010-07-16",
-                  genre_ids: [28],
-                  overview: "A thief enters dreams to plant an idea.",
-                  poster_path: "/inception.jpg",
-                },
-              ],
-            }),
-            { status: 200, headers: { "Content-Type": "application/json" } },
-          ),
-        );
-
-      const results = await searchTmdbMovies("Inception", "th");
-
-      expect(mockFetch).toHaveBeenCalledTimes(2);
-      expect((mockFetch.mock.calls[0] as [string])[0]).toContain(
-        "language=th-TH",
-      );
-      expect((mockFetch.mock.calls[1] as [string])[0]).toContain(
-        "language=en-US",
-      );
-      expect(results[0]).toMatchObject({
-        tmdbId: 27205,
-        title: "อินเซ็ปชั่น จิตพิฆาตโลก",
-        overview: "A thief enters dreams to plant an idea.",
-      });
-    });
-
-    it("fetches Thai movie details and falls back to English overview when Thai overview is empty", async () => {
-      mockFetch
-        .mockResolvedValueOnce(
-          new Response(
-            JSON.stringify({
-              id: 27205,
-              title: "อินเซ็ปชั่น",
-              original_title: "Inception",
-              release_date: "2010-07-16",
-              genres: [{ id: 28, name: "บู๊" }],
-              runtime: 148,
-              overview: null,
-              poster_path: "/inception.jpg",
-            }),
-            { status: 200, headers: { "Content-Type": "application/json" } },
-          ),
-        )
-        .mockResolvedValueOnce(
-          new Response(
-            JSON.stringify({
-              id: 27205,
-              title: "Inception",
-              original_title: "Inception",
-              release_date: "2010-07-16",
-              genres: [{ id: 28, name: "Action" }],
-              runtime: 148,
-              overview: "A skilled extractor enters shared dreams.",
-              poster_path: "/inception.jpg",
-            }),
-            { status: 200, headers: { "Content-Type": "application/json" } },
-          ),
-        );
-
-      const details = await getTmdbMovieDetails(27205, "th");
-
-      expect(details.title).toBe("อินเซ็ปชั่น");
-      expect(details.overview).toBe("A skilled extractor enters shared dreams.");
-      expect(details.runtimeMin).toBe(148);
     });
 
     it("extracts normalized imdbId, vote_average as tmdbRating, and builds IMDb URLs", async () => {

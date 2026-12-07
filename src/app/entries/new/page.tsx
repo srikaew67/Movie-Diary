@@ -5,10 +5,19 @@ import { NewEntryForm } from "@/app/entries/new/new-entry-form";
 import { NavShell } from "@/components/nav-shell";
 import { getTodayDateString } from "@/lib/date";
 import { getServerLocale } from "@/lib/i18n-server";
-import { getSignedMediaUrls } from "@/lib/storage";
-import { createClient } from "@/lib/supabase/server";
-import { getTmdbMovieDetails, type TmdbMediaType, type TmdbMovieResult } from "@/lib/tmdb";
-import type { Movie } from "@/types/database";
+import { getNavShellUser } from "@/lib/nav-user";
+import { getSignedMediaUrls, isTestRuntime } from "@/lib/storage";
+import {
+  getCurrentUser,
+  getRequestSupabaseClient,
+} from "@/lib/supabase/request-context";
+import {
+  getTmdbMovieDetails,
+  type TmdbMediaType,
+  type TmdbMovieResult,
+} from "@/lib/tmdb";
+import type { Database, Movie } from "@/types/database";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const dynamic = "force-dynamic";
 
@@ -24,32 +33,23 @@ interface NewEntryPageProps {
   }>;
 }
 
-export default async function NewEntryPage({
-  searchParams,
-}: NewEntryPageProps) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    redirect("/login");
-  }
-
-  const resolvedParams = await searchParams;
-  const movieId = uuidSchema.safeParse(resolvedParams.movieId).success
-    ? resolvedParams.movieId
-    : undefined;
-  const watchlistId = uuidSchema.safeParse(resolvedParams.watchlistId).success
-    ? resolvedParams.watchlistId
-    : null;
-  const tmdbId = tmdbIdSchema.safeParse(resolvedParams.tmdbId).success
-    ? Number(resolvedParams.tmdbId)
-    : null;
-  const requestedMediaType: TmdbMediaType =
-    resolvedParams.type === "tv" ? "tv" : "movie";
-
+async function resolvePreselectedMovie({
+  supabase,
+  movieId,
+  watchlistId,
+  tmdbId,
+  requestedMediaType,
+}: {
+  supabase: SupabaseClient<Database>;
+  movieId?: string;
+  watchlistId: string | null;
+  tmdbId: number | null;
+  requestedMediaType: TmdbMediaType;
+}): Promise<{
+  preselectedMovie: Movie | null;
+  preselectedPosterSignedUrl: string | null;
+  initialTmdbMovie: TmdbMovieResult | null;
+}> {
   let resolvedMovieId = movieId;
   if (!resolvedMovieId && watchlistId) {
     const { data: watchlistRow } = await supabase
@@ -83,6 +83,7 @@ export default async function NewEntryPage({
       const signed = await getSignedMediaUrls(
         [preselectedMovie.poster_storage_path],
         supabase,
+        { useServerCache: !isTestRuntime() },
       );
       preselectedPosterSignedUrl =
         signed[preselectedMovie.poster_storage_path] ?? null;
@@ -111,8 +112,53 @@ export default async function NewEntryPage({
     }
   }
 
+  return {
+    preselectedMovie,
+    preselectedPosterSignedUrl,
+    initialTmdbMovie,
+  };
+}
+
+export default async function NewEntryPage({
+  searchParams,
+}: NewEntryPageProps) {
+  const [supabase, user] = await Promise.all([
+    getRequestSupabaseClient(),
+    getCurrentUser(),
+  ]);
+
+  if (!user) {
+    redirect("/login");
+  }
+
+  const resolvedParams = await searchParams;
+  const parsedMovieId = uuidSchema.safeParse(resolvedParams.movieId);
+  const movieId = parsedMovieId.success ? parsedMovieId.data : undefined;
+  const parsedWatchlistId = uuidSchema.safeParse(resolvedParams.watchlistId);
+  const watchlistId = parsedWatchlistId.success
+    ? parsedWatchlistId.data
+    : null;
+  const parsedTmdbId = tmdbIdSchema.safeParse(resolvedParams.tmdbId);
+  const tmdbId = parsedTmdbId.success ? parsedTmdbId.data : null;
+  const requestedMediaType: TmdbMediaType =
+    resolvedParams.type === "tv" ? "tv" : "movie";
+
+  const [
+    navUser,
+    { preselectedMovie, preselectedPosterSignedUrl, initialTmdbMovie },
+  ] = await Promise.all([
+    getNavShellUser(),
+    resolvePreselectedMovie({
+      supabase,
+      movieId,
+      watchlistId,
+      tmdbId,
+      requestedMediaType,
+    }),
+  ]);
+
   return (
-    <NavShell>
+    <NavShell initialUser={navUser}>
       <NewEntryForm
         initialWatchedOn={getTodayDateString()}
         preselectedMovie={preselectedMovie}

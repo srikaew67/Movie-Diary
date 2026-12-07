@@ -75,10 +75,9 @@ describe("WatchlistCard", () => {
 
     const poster = screen.getByAltText("Past Lives poster");
     expect(poster).toBeInTheDocument();
-    expect(poster.getAttribute("src")).toContain(
-      encodeURIComponent(
-        "https://image.tmdb.org/t/p/w342/k3waqVXSnvCZWfJYNtdamTgTtTA.jpg",
-      ),
+    expect(poster).toHaveAttribute(
+      "src",
+      "https://image.tmdb.org/t/p/w342/k3waqVXSnvCZWfJYNtdamTgTtTA.jpg",
     );
 
     const markAsWatchedLink = screen.getByRole("link", {

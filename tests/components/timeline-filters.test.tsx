@@ -33,7 +33,7 @@ describe("TimelineFilters", () => {
     expect(screen.getByLabelText(/genre/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/min score/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/max score/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/who rated higher/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/who rated higher/i)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /filters/i })).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /clear filters/i }),
@@ -62,7 +62,7 @@ describe("TimelineFilters", () => {
     expect(pushedParams.has("page")).toBe(false);
   });
 
-  it("updates year, genre, minScore, maxScore, and higherBy query params while preserving view and resetting page", async () => {
+  it("updates year, genre, minScore, and maxScore query params while preserving view and resetting page", async () => {
     mockUseSearchParams.mockReturnValue(new URLSearchParams("view=list&page=4"));
     const user = userEvent.setup();
 
@@ -78,12 +78,6 @@ describe("TimelineFilters", () => {
 
     await user.selectOptions(screen.getByLabelText(/genre/i), "Sci-Fi");
     expect(mockPush).toHaveBeenLastCalledWith("/?view=list&genre=Sci-Fi");
-
-    await user.selectOptions(
-      screen.getByLabelText(/who rated higher/i),
-      "partner",
-    );
-    expect(mockPush).toHaveBeenLastCalledWith("/?view=list&higherBy=partner");
 
     const minScoreInput = screen.getByLabelText(/min score/i);
     fireEvent.change(minScoreInput, { target: { value: "3.5" } });
@@ -105,7 +99,7 @@ describe("TimelineFilters", () => {
   it("shows Clear filters button when filters are active and clears all filters while preserving view", async () => {
     mockUseSearchParams.mockReturnValue(
       new URLSearchParams(
-        "view=list&page=2&q=mood&year=2026&genre=Drama&minScore=3&maxScore=5&higherBy=me",
+        "view=list&page=2&q=mood&year=2026&genre=Drama&minScore=3&maxScore=5",
       ),
     );
     const user = userEvent.setup();

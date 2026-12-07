@@ -29,6 +29,7 @@ import {
 import { formatWatchedDate } from "@/lib/date";
 import { getDictionary } from "@/lib/i18n";
 import { getServerLocale } from "@/lib/i18n-server";
+import { getNavShellUser } from "@/lib/nav-user";
 import { getYearlyRecap, isValidRecapYear } from "@/lib/recap";
 import { formatTotalRuntime } from "@/lib/stats";
 
@@ -62,9 +63,10 @@ export default async function YearlyRecapPage({
     notFound();
   }
 
-  const [locale, recap] = await Promise.all([
+  const [locale, recap, navUser] = await Promise.all([
     getServerLocale(),
     getYearlyRecap(year),
+    getNavShellUser(),
   ]);
   if (!recap) {
     redirect("/login");
@@ -89,7 +91,7 @@ export default async function YearlyRecapPage({
     : [year, ...availableYears].sort((a, b) => b - a);
 
   return (
-    <NavShell>
+    <NavShell initialUser={navUser}>
       <div className="space-y-8">
         <header className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -130,7 +132,7 @@ export default async function YearlyRecapPage({
           <div className="space-y-1.5">
             <p className="inline-flex items-center gap-1.5 text-xs font-medium tracking-wide text-primary uppercase">
               <Sparkles className="size-3.5" aria-hidden="true" />
-              <span>{dict.stats.viewRecap(year)}</span>
+              <span>{dict.recap.eyebrow}</span>
             </p>
             <h1 className="font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
               {dict.recap.title(year)}
@@ -148,22 +150,21 @@ export default async function YearlyRecapPage({
             </div>
             <div className="space-y-1.5">
               <h2 className="font-heading text-xl font-semibold text-foreground">
-                No movies logged for {year} yet
+                {dict.recap.emptyTitle(year)}
               </h2>
               <p className="max-w-md text-sm text-muted-foreground">
-                Once you log a screening watched in {year}, your highlights,
-                monthly cadence, and shared rankings will appear here.
+                {dict.recap.emptyDesc(year)}
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-3">
               <Button asChild className="gap-2">
                 <LogMovieTrigger>
                   <PlusCircle className="size-4" aria-hidden="true" />
-                  <span>Log a movie</span>
+                  <span>{dict.home.logMovie}</span>
                 </LogMovieTrigger>
               </Button>
               <Button asChild variant="outline">
-                <Link href="/stats">Back to all-time stats</Link>
+                <Link href="/stats">{dict.recap.backToAllTimeStats}</Link>
               </Button>
             </div>
           </div>
@@ -392,7 +393,7 @@ export default async function YearlyRecapPage({
                 <CardContent>
                   {stats.top10Together.length === 0 ? (
                     <p className="rounded-lg border border-dashed border-border/80 bg-muted/30 px-4 py-6 text-center text-sm text-muted-foreground">
-                      Score watched films from {year} to build your top 10.
+                      {dict.recap.topTogetherEmpty(year)}
                     </p>
                   ) : (
                     <ol className="divide-y divide-border/70">
@@ -462,7 +463,7 @@ export default async function YearlyRecapPage({
                 <CardContent>
                   {stats.biggestDisagreements.length === 0 ? (
                     <p className="rounded-lg border border-dashed border-border/80 bg-muted/30 px-4 py-6 text-center text-sm text-muted-foreground">
-                      No disagreements recorded for {year} yet.
+                      {dict.recap.disagreementsEmpty(year)}
                     </p>
                   ) : (
                     <ul className="divide-y divide-border/70">

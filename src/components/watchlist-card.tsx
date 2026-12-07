@@ -62,6 +62,7 @@ export function WatchlistCard({ item }: WatchlistCardProps) {
             src={posterUrl}
             alt={`${item.movie.title} poster`}
             fill
+            unoptimized
             sizes="(max-width: 640px) 96px, 112px"
             className="object-cover"
           />

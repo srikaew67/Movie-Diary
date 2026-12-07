@@ -20,7 +20,6 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { RATING_MAX, RATING_MIN, RATING_STEP } from "@/lib/config";
-import type { HigherByFilter } from "@/lib/entries";
 import { cn } from "@/lib/utils";
 
 export interface TimelineFiltersProps {
@@ -34,7 +33,6 @@ const FILTER_PARAM_KEYS = [
   "genre",
   "minScore",
   "maxScore",
-  "higherBy",
 ] as const;
 
 const SELECT_CLASS_NAME =
@@ -77,12 +75,10 @@ interface FilterFieldsProps {
   availableGenres: string[];
   currentYear: string;
   currentGenre: string;
-  currentHigherBy: HigherByFilter | "";
   minScoreDraft: string;
   maxScoreDraft: string;
   onYearChange: (value: string) => void;
   onGenreChange: (value: string) => void;
-  onHigherByChange: (value: string) => void;
   onMinScoreChange: (value: string) => void;
   onMinScoreBlur: () => void;
   onMaxScoreChange: (value: string) => void;
@@ -95,12 +91,10 @@ function FilterFields({
   availableGenres,
   currentYear,
   currentGenre,
-  currentHigherBy,
   minScoreDraft,
   maxScoreDraft,
   onYearChange,
   onGenreChange,
-  onHigherByChange,
   onMinScoreChange,
   onMinScoreBlur,
   onMaxScoreChange,
@@ -215,26 +209,6 @@ function FilterFields({
         />
       </div>
 
-      <div className="space-y-1.5">
-        <Label
-          htmlFor="filter-higher-by"
-          className="text-xs text-muted-foreground"
-        >
-          {dict.home.higherBy}
-        </Label>
-        <select
-          id="filter-higher-by"
-          aria-label={dict.home.higherBy}
-          value={currentHigherBy}
-          onChange={(event) => onHigherByChange(event.target.value)}
-          className={SELECT_CLASS_NAME}
-        >
-          <option value="">{dict.home.anyone}</option>
-          <option value="me">{dict.home.me}</option>
-          <option value="partner">{dict.home.otherMember}</option>
-          <option value="tie">{dict.home.tie}</option>
-        </select>
-      </div>
     </div>
   );
 }
@@ -323,11 +297,6 @@ export function TimelineFilters({
   const urlGenre = searchParams?.get("genre") ?? "";
   const urlMinScore = searchParams?.get("minScore") ?? "";
   const urlMaxScore = searchParams?.get("maxScore") ?? "";
-  const rawHigherBy = searchParams?.get("higherBy") ?? "";
-  const urlHigherBy: HigherByFilter | "" =
-    rawHigherBy === "me" || rawHigherBy === "partner" || rawHigherBy === "tie"
-      ? rawHigherBy
-      : "";
 
   const [isSheetOpen, setIsSheetOpen] = React.useState(false);
   const [searchText, setSearchText] = React.useState(urlQ);
@@ -410,7 +379,6 @@ export function TimelineFilters({
     urlGenre,
     urlMinScore,
     urlMaxScore,
-    urlHigherBy,
   ].filter((value) => value.trim() !== "").length;
 
   const hasActiveFilters =
@@ -421,12 +389,10 @@ export function TimelineFilters({
     availableGenres,
     currentYear: urlYear,
     currentGenre: urlGenre,
-    currentHigherBy: urlHigherBy,
     minScoreDraft: minScoreState.draft,
     maxScoreDraft: maxScoreState.draft,
     onYearChange: (value) => pushUpdates({ year: value || null }),
     onGenreChange: (value) => pushUpdates({ genre: value || null }),
-    onHigherByChange: (value) => pushUpdates({ higherBy: value || null }),
     onMinScoreChange: minScoreState.handleChange,
     onMinScoreBlur: minScoreState.commitNow,
     onMaxScoreChange: maxScoreState.handleChange,
@@ -522,7 +488,7 @@ export function TimelineFilters({
         <div className="hidden md:block">
           <FilterFields
             {...sharedFieldProps}
-            className="grid-cols-5"
+            className="grid-cols-4"
           />
         </div>
       ) : null}

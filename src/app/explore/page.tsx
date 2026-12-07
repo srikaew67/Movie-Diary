@@ -5,7 +5,11 @@ import { ExploreMoviesView } from "@/components/explore-movies-view";
 import { NavShell } from "@/components/nav-shell";
 import { getDictionary } from "@/lib/i18n";
 import { getServerLocale } from "@/lib/i18n-server";
-import { createClient } from "@/lib/supabase/server";
+import { getNavShellUser } from "@/lib/nav-user";
+import {
+  getCurrentUser,
+  getRequestSupabaseClient,
+} from "@/lib/supabase/request-context";
 import { exploreTmdbMovies, type TmdbExploreResponse } from "@/lib/tmdb";
 
 export const dynamic = "force-dynamic";
@@ -30,13 +34,12 @@ function extractMediaKeys(rows: MovieTmdbRefRow[] | null | undefined): string[] 
 }
 
 export default async function ExplorePage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const [supabase, user] = await Promise.all([
+    getRequestSupabaseClient(),
+    getCurrentUser(),
+  ]);
 
-  if (authError || !user) {
+  if (!user) {
     redirect("/login");
   }
 
@@ -50,7 +53,7 @@ export default async function ExplorePage() {
   };
   let initialError: string | null = null;
 
-  const [exploreResult, watchlistRows, entryRows] = await Promise.all([
+  const [exploreResult, watchlistRows, entryRows, navUser] = await Promise.all([
     exploreTmdbMovies({
       category: "trending",
       mediaType: "all",
@@ -62,6 +65,7 @@ export default async function ExplorePage() {
       .select("movies(tmdb_id, media_type)")
       .is("watched_entry_id", null),
     supabase.from("entries").select("movies(tmdb_id, media_type)"),
+    getNavShellUser(),
   ]);
 
   if (exploreResult) {
@@ -78,7 +82,7 @@ export default async function ExplorePage() {
   );
 
   return (
-    <NavShell>
+    <NavShell initialUser={navUser}>
       <div className="space-y-6">
         <div className="space-y-1">
           <h1 className="flex items-center gap-2.5 font-heading text-3xl font-semibold tracking-tight sm:text-4xl">

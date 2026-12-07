@@ -4,7 +4,6 @@ import * as React from "react";
 import Link from "next/link";
 import {
   ChevronDown,
-  Languages,
   LogOut,
   Moon,
   Settings,
@@ -56,23 +55,19 @@ export function ProfileMenuToggle({
 }: ProfileMenuToggleProps) {
   const [open, setOpen] = React.useState(false);
   const [fetchedUser, setFetchedUser] = React.useState<ProfileMenuUser | null>(
-    () => initialUser ?? cachedProfileUser,
+    () => (initialUser ? null : cachedProfileUser),
   );
   const containerRef = React.useRef<HTMLDivElement>(null);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
 
   const { resolvedTheme, setTheme } = useTheme();
-  const { locale, dict, setLocale } = useI18n();
+  const { dict } = useI18n();
   const mounted = useSyncExternalStoreMounted();
   const isDark = mounted && resolvedTheme === "dark";
 
-  const activeUser = initialUser ?? fetchedUser ?? DEFAULT_USER;
+  const activeUser = fetchedUser ?? initialUser ?? DEFAULT_USER;
 
   React.useEffect(() => {
-    if (initialUser) {
-      return;
-    }
-
     let cancelled = false;
 
     const loadProfile = async () => {
@@ -96,7 +91,9 @@ export function ProfileMenuToggle({
       }
     };
 
-    void loadProfile();
+    if (!initialUser) {
+      void loadProfile();
+    }
 
     const handleProfileUpdated = () => {
       void loadProfile();
@@ -247,23 +244,6 @@ export function ProfileMenuToggle({
                   <span>{dict.profileMenu.darkMode}</span>
                 </>
               )}
-            </button>
-
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => setLocale(locale === "th" ? "en" : "th")}
-              className={MENU_ITEM_CLASS}
-            >
-              <Languages
-                className="size-4 shrink-0 text-muted-foreground"
-                aria-hidden="true"
-              />
-              <span>
-                {locale === "th"
-                  ? dict.profileMenu.switchToEnglish
-                  : dict.profileMenu.switchToThai}
-              </span>
             </button>
           </div>
 

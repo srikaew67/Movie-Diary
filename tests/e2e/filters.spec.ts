@@ -45,7 +45,7 @@ async function createManualEntry(
 }
 
 test.describe("Timeline Search & Filters E2E", () => {
-  test("filters timeline by title (q), genre, and who rated higher (higherBy)", async ({
+  test("filters timeline by title (q) and genre", async ({
     browser,
   }) => {
     const suffix = Date.now();
@@ -125,25 +125,6 @@ test.describe("Timeline Search & Filters E2E", () => {
       ).toHaveCount(0);
 
       await ownerPage.getByRole("button", { name: /clear filters/i }).click();
-
-      // 3. Filter by who rated higher (partner -> scifiTitle, me -> dramaTitle)
-      await ownerPage.getByLabel(/who rated higher/i).selectOption("partner");
-      await expect(ownerPage).toHaveURL(/higherBy=partner/);
-      await expect(
-        ownerPage.getByRole("link", { name: new RegExp(scifiTitle, "i") }),
-      ).toBeVisible();
-      await expect(
-        ownerPage.getByRole("link", { name: new RegExp(dramaTitle, "i") }),
-      ).toHaveCount(0);
-
-      await ownerPage.getByLabel(/who rated higher/i).selectOption("me");
-      await expect(ownerPage).toHaveURL(/higherBy=me/);
-      await expect(
-        ownerPage.getByRole("link", { name: new RegExp(dramaTitle, "i") }),
-      ).toBeVisible();
-      await expect(
-        ownerPage.getByRole("link", { name: new RegExp(scifiTitle, "i") }),
-      ).toHaveCount(0);
     } finally {
       await ownerContext.close();
       await partnerContext.close();

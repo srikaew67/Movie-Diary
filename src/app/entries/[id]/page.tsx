@@ -40,7 +40,11 @@ import {
 } from "@/lib/entries";
 import { getDictionary } from "@/lib/i18n";
 import { getServerLocale } from "@/lib/i18n-server";
-import { createClient } from "@/lib/supabase/server";
+import { getNavShellUser } from "@/lib/nav-user";
+import {
+  getCurrentUser,
+  getRequestSupabaseClient,
+} from "@/lib/supabase/request-context";
 import { buildImdbUrl, getTmdbMovieDetails } from "@/lib/tmdb";
 
 export const dynamic = "force-dynamic";
@@ -58,21 +62,21 @@ function formatAverage(score: number): string {
 export default async function EntryDetailPage({
   params,
 }: EntryDetailPageProps) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const [supabase, user] = await Promise.all([
+    getRequestSupabaseClient(),
+    getCurrentUser(),
+  ]);
 
-  if (authError || !user) {
+  if (!user) {
     redirect("/login");
   }
 
   const { id } = await params;
-  const [locale, entry, profiles] = await Promise.all([
+  const [locale, entry, profiles, navUser] = await Promise.all([
     getServerLocale(),
-    getEntryById(id, supabase),
-    getDiaryProfiles(supabase),
+    getEntryById(id),
+    getDiaryProfiles(),
+    getNavShellUser(),
   ]);
 
   if (!entry) {
@@ -81,12 +85,13 @@ export default async function EntryDetailPage({
 
   const dict = getDictionary(locale);
 
+  const mediaType = entry.movie.media_type === "tv" ? "tv" : "movie";
+
   let localizedMovie = null;
   if (
     entry.movie.tmdb_id &&
     process.env.TMDB_API_KEY?.trim() &&
-    (locale === "th" ||
-      !entry.movie.overview ||
+    (!entry.movie.overview ||
       !entry.movie.imdb_id ||
       entry.movie.tmdb_rating == null)
   ) {
@@ -94,7 +99,7 @@ export default async function EntryDetailPage({
       localizedMovie = await getTmdbMovieDetails(
         entry.movie.tmdb_id,
         locale,
-        entry.movie.media_type === "tv" ? "tv" : "movie",
+        mediaType,
       );
     } catch {
       localizedMovie = null;
@@ -150,7 +155,6 @@ export default async function EntryDetailPage({
     partnerProfile?.display_name?.trim() || dict.entryDetail.coViewerFallback;
   const tmdbPosterUrl = getTmdbPosterUrl(entry.movie.poster_path, "w500");
   const posterUrl = tmdbPosterUrl ?? entry.posterSignedUrl ?? null;
-  const isSignedPoster = !tmdbPosterUrl && Boolean(entry.posterSignedUrl);
   const entryPhotos = entry.photos ?? [];
   const isPartnerHidden = Boolean(entry.partnerRating?.isHidden);
   const hasBothVisibleRatings =
@@ -159,7 +163,7 @@ export default async function EntryDetailPage({
     !isPartnerHidden;
 
   return (
-    <NavShell>
+    <NavShell initialUser={navUser}>
       <div className="space-y-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
@@ -174,7 +178,7 @@ export default async function EntryDetailPage({
             <Button variant="outline" size="sm" asChild>
               <Link href={`/entries/new?movieId=${entry.movie_id}`}>
                 <RefreshCw className="size-3.5" aria-hidden="true" />
-                <span>{locale === "th" ? "บันทึกดูซ้ำ" : "Log rewatch"}</span>
+                <span>{dict.entryDetail.logRewatch}</span>
               </Link>
             </Button>
             <Button variant="outline" size="sm" asChild>
@@ -199,7 +203,7 @@ export default async function EntryDetailPage({
                   src={posterUrl}
                   alt={`${movieTitle} poster`}
                   fill
-                  unoptimized={isSignedPoster}
+                  unoptimized
                   sizes="(max-width: 768px) 176px, 220px"
                   priority
                   className="object-cover"
@@ -530,7 +534,7 @@ export default async function EntryDetailPage({
                   href={`/entries/${entry.id}/edit`}
                   className="font-medium text-primary underline underline-offset-4"
                 >
-                  {locale === "th" ? "เพิ่มเลย" : "Add one"}
+                  {dict.entryDetail.addSharedMemory}
                 </Link>
               </p>
             )}
@@ -549,7 +553,7 @@ export default async function EntryDetailPage({
                 href={`/entries/${entry.id}/edit`}
                 className="text-xs font-medium text-primary underline underline-offset-4"
               >
-                {locale === "th" ? "จัดการรูปภาพ" : "Manage photos"}
+                {dict.entryDetail.managePhotos}
               </Link>
             </div>
 

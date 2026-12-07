@@ -1,17 +1,17 @@
 import { redirect } from "next/navigation";
-import { Download, FileSpreadsheet, FileJson, Languages, LogOut, Palette, User } from "lucide-react";
+import { Download, FileSpreadsheet, FileJson, LogOut, Palette, User } from "lucide-react";
 
 import { signOutAction } from "@/app/login/actions";
 import { AccountNameForm } from "@/app/settings/account-name-form";
 import { ChangePasswordForm } from "@/app/settings/change-password-form";
 import { ProfileSettingsForm } from "@/app/settings/profile-form";
-import { LanguageToggle } from "@/components/language-toggle";
 import { NavShell } from "@/components/nav-shell";
 import { SettingsTabs } from "@/components/settings-tabs";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getDictionary } from "@/lib/i18n";
 import { getServerLocale } from "@/lib/i18n-server";
-import { getSignedMediaUrls } from "@/lib/storage";
+import { getNavShellUser } from "@/lib/nav-user";
+import { getSignedMediaUrls, isTestRuntime } from "@/lib/storage";
 import { isSafeDiaryStoragePath } from "@/lib/storage-shared";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,7 +21,10 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { createClient } from "@/lib/supabase/server";
+import {
+  getCurrentUser,
+  getRequestSupabaseClient,
+} from "@/lib/supabase/request-context";
 
 export const dynamic = "force-dynamic";
 
@@ -30,22 +33,24 @@ export default async function SettingsPage({
 }: {
   searchParams?: Promise<{ tab?: string }>;
 } = {}) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const [supabase, user] = await Promise.all([
+    getRequestSupabaseClient(),
+    getCurrentUser(),
+  ]);
 
-  if (authError || !user) {
+  if (!user) {
     redirect("/login");
   }
 
-  const resolvedSearchParams = searchParams ? await searchParams : undefined;
-  const initialTab = resolvedSearchParams?.tab === "app" ? "app" : "profile";
-  const locale = await getServerLocale();
-  const dict = getDictionary(locale);
-
-  const [{ data: profile }, { data: allowedUser }] = await Promise.all([
+  const [
+    resolvedSearchParams,
+    locale,
+    { data: profile },
+    { data: allowedUser },
+    navUser,
+  ] = await Promise.all([
+    searchParams ?? Promise.resolve(undefined),
+    getServerLocale(),
     supabase
       .from("profiles")
       .select("id, display_name, avatar_url, accent_color, created_at")
@@ -58,7 +63,10 @@ export default async function SettingsPage({
           .ilike("email", user.email)
           .maybeSingle()
       : Promise.resolve({ data: null }),
+    getNavShellUser(),
   ]);
+  const initialTab = resolvedSearchParams?.tab === "app" ? "app" : "profile";
+  const dict = getDictionary(locale);
 
   const initialDisplayName =
     profile?.display_name?.trim() ||
@@ -69,7 +77,9 @@ export default async function SettingsPage({
       ? profile.avatar_url
       : null;
   const signedAvatars = initialAvatarPath
-    ? await getSignedMediaUrls([initialAvatarPath], supabase)
+    ? await getSignedMediaUrls([initialAvatarPath], supabase, {
+        useServerCache: !isTestRuntime(),
+      })
     : {};
   const initialAvatarSignedUrl = initialAvatarPath
     ? (signedAvatars[initialAvatarPath] ?? null)
@@ -123,21 +133,6 @@ export default async function SettingsPage({
         <CardHeader>
           <div className="space-y-1">
             <CardTitle className="flex items-center gap-2 font-heading text-xl">
-              <Languages className="size-5 text-primary" aria-hidden="true" />
-              <span>{dict.settings.languageTitle}</span>
-            </CardTitle>
-            <CardDescription>{dict.settings.languageDesc}</CardDescription>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <LanguageToggle />
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <div className="space-y-1">
-            <CardTitle className="flex items-center gap-2 font-heading text-xl">
               <Palette className="size-5 text-primary" aria-hidden="true" />
               <span>{dict.settings.appearanceTitle}</span>
             </CardTitle>
@@ -179,7 +174,7 @@ export default async function SettingsPage({
   );
 
   return (
-    <NavShell>
+    <NavShell initialUser={navUser}>
       <div className="mx-auto max-w-3xl space-y-6">
         <header className="space-y-1">
           <h1 className="font-heading text-3xl font-semibold tracking-tight sm:text-4xl">

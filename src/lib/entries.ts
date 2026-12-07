@@ -1,11 +1,20 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { unstable_cache } from "next/cache";
+import { cache } from "react";
 import { z } from "zod";
 
 import { RATING_MAX, RATING_MIN } from "@/lib/config";
-import { parseIsoDate } from "@/lib/date";
+import {
+  getTodayDateString,
+  parseIsoDate,
+  type IsoDateParts,
+} from "@/lib/date";
 import { getSignedMediaUrls } from "@/lib/storage";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
+import {
+  getCurrentUser,
+  getRequestSupabaseClient,
+} from "@/lib/supabase/request-context";
 import { getTmdbPosterUrl } from "@/lib/tmdb";
 import type { Database, Movie } from "@/types/database";
 
@@ -100,8 +109,6 @@ export interface DiaryEntry {
   partnerProfile?: EntryProfile | null;
 }
 
-export type HigherByFilter = "me" | "partner" | "tie";
-
 export interface TimelineQueryParams {
   page?: number;
   pageSize?: number;
@@ -110,7 +117,6 @@ export interface TimelineQueryParams {
   genre?: string;
   minScore?: number;
   maxScore?: number;
-  higherBy?: HigherByFilter;
 }
 
 export interface TimelineEntriesResult {
@@ -124,10 +130,25 @@ export interface TimelineEntriesResult {
   availableGenres: string[];
 }
 
+export interface OnThisDayEntry {
+  entry: DiaryEntry;
+  yearsAgo: number;
+}
+
+export interface HomeDiaryQueryParams extends TimelineQueryParams {
+  monthDay?: string;
+}
+
+export interface HomeDiaryData {
+  timeline: TimelineEntriesResult;
+  onThisDayEntries: OnThisDayEntry[];
+}
+
 const DEFAULT_PAGE_SIZE = 20;
+const MONTH_DAY_PATTERN = /^(\d{2})-(\d{2})$/;
 const uuidSchema = z.string().uuid();
 
-const ENTRY_SELECT = `
+const BASE_ENTRY_SELECT = `
   id,
   movie_id,
   watched_on,
@@ -167,7 +188,12 @@ const ENTRY_SELECT = `
       avatar_url,
       accent_color
     )
-  ),
+  )
+`;
+
+export const TIMELINE_ENTRY_SELECT = BASE_ENTRY_SELECT;
+
+export const ENTRY_DETAIL_SELECT = `${BASE_ENTRY_SELECT.trimEnd()},
   entry_photos (
     id,
     entry_id,
@@ -202,7 +228,8 @@ export function redactBlindPartnerRating(
   const hasCurrentUserRated = rawRatings.some(
     (rating) => rating.user_id === currentUserId,
   );
-  const shouldRedactPartner = entry.blind_rating === true && !hasCurrentUserRated;
+  const shouldRedactPartner =
+    entry.blind_rating === true && !hasCurrentUserRated;
 
   const projectedRatings: DiaryRatingView[] = rawRatings.map((rating) => {
     const isMine = rating.user_id === currentUserId;
@@ -286,7 +313,7 @@ export function redactBlindPartnerRating(
 async function attachSignedMediaUrls(
   entries: DiaryEntry[],
   client: SupabaseClient<Database>,
-  options: { includeEntryPhotos: boolean },
+  options: { includeEntryPhotos: boolean; useServerCache?: boolean },
 ): Promise<DiaryEntry[]> {
   if (entries.length === 0) {
     return entries;
@@ -309,7 +336,9 @@ async function attachSignedMediaUrls(
     }
   }
 
-  const signedUrls = await getSignedMediaUrls(pathsToSign, client);
+  const signedUrls = await getSignedMediaUrls(pathsToSign, client, {
+    useServerCache: options.useServerCache,
+  });
 
   const attachProfileAvatar = (
     rating: DiaryRatingView | null,
@@ -332,7 +361,9 @@ async function attachSignedMediaUrls(
     ...entry,
     myRating: attachProfileAvatar(entry.myRating),
     partnerRating: attachProfileAvatar(entry.partnerRating),
-    ratings: entry.ratings.map((rating) => attachProfileAvatar(rating) ?? rating),
+    ratings: entry.ratings.map(
+      (rating) => attachProfileAvatar(rating) ?? rating,
+    ),
     posterSignedUrl:
       !entry.movie.poster_path && entry.movie.poster_storage_path
         ? (signedUrls[entry.movie.poster_storage_path] ?? null)
@@ -359,19 +390,15 @@ export async function getEntryById(
     return null;
   }
 
-  const supabase = client ?? (await createClient());
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
+  const user = await getCurrentUser(client);
+  if (!user) {
     return null;
   }
 
+  const supabase = client ?? (await getRequestSupabaseClient());
   const { data, error } = await supabase
     .from("entries")
-    .select(ENTRY_SELECT)
+    .select(ENTRY_DETAIL_SELECT)
     .eq("id", entryId)
     .maybeSingle();
 
@@ -389,12 +416,11 @@ export async function getEntryById(
   );
   const [signedEntry] = await attachSignedMediaUrls([projected], supabase, {
     includeEntryPhotos: true,
+    useServerCache: client === undefined && !isTestRuntime,
   });
 
   return signedEntry ?? projected;
 }
-
-const VALID_HIGHER_BY = new Set<HigherByFilter>(["me", "partner", "tie"]);
 
 function getFirstQueryValue(
   value: string | string[] | undefined,
@@ -448,12 +474,6 @@ export function parseTimelineSearchParams(
   const minScore = parseBoundedScore(getFirstQueryValue(rawParams.minScore));
   const maxScore = parseBoundedScore(getFirstQueryValue(rawParams.maxScore));
 
-  const rawHigherBy = getFirstQueryValue(rawParams.higherBy)?.trim();
-  const higherBy =
-    rawHigherBy && VALID_HIGHER_BY.has(rawHigherBy as HigherByFilter)
-      ? (rawHigherBy as HigherByFilter)
-      : undefined;
-
   return {
     page,
     q,
@@ -461,7 +481,6 @@ export function parseTimelineSearchParams(
     genre,
     minScore,
     maxScore,
-    higherBy,
   };
 }
 
@@ -542,120 +561,229 @@ function matchesTimelineFilters(
     }
   }
 
-  if (params.higherBy) {
-    const myScore =
-      entry.myRating && !entry.myRating.isHidden ? entry.myRating.score : null;
-    const partnerScore =
-      entry.partnerRating && !entry.partnerRating.isHidden
-        ? entry.partnerRating.score
-        : null;
-
-    if (myScore === null || partnerScore === null) {
-      return false;
-    }
-
-    if (params.higherBy === "me" && !(myScore > partnerScore)) {
-      return false;
-    }
-    if (params.higherBy === "partner" && !(partnerScore > myScore)) {
-      return false;
-    }
-    if (params.higherBy === "tie" && myScore !== partnerScore) {
-      return false;
-    }
-  }
-
   return true;
 }
 
-async function resolveRoleUserIds(): Promise<{
+const isTestRuntime = Boolean(
+  process.env.VITEST || process.env.NODE_ENV === "test",
+);
+
+async function fetchRoleUserIdsUncached(): Promise<{
+  ownerUserId: string | null;
+  partnerUserId: string | null;
+}> {
+  const admin = createAdminClient();
+  if (!admin) {
+    return { ownerUserId: null, partnerUserId: null };
+  }
+
+  const [
+    { data: allowedRows, error: allowedError },
+    { data: usersData, error: usersError },
+  ] = await Promise.all([
+    admin.from("allowed_users").select("email, role"),
+    admin.auth.admin.listUsers({ page: 1, perPage: 200 }),
+  ]);
+
+  if (allowedError || !allowedRows) {
+    throw new Error(
+      `Failed to fetch allowed_users: ${allowedError?.message ?? "missing data"}`,
+    );
+  }
+
+  if (usersError || !usersData?.users) {
+    throw new Error(
+      `Failed to list auth users: ${usersError?.message ?? "missing data"}`,
+    );
+  }
+
+  const emailToId = new Map<string, string>();
+  for (const user of usersData.users) {
+    if (user.email) {
+      emailToId.set(user.email.trim().toLowerCase(), user.id);
+    }
+  }
+
+  const ownerEmail = allowedRows
+    .find((row) => row.role === "owner")
+    ?.email.trim()
+    .toLowerCase();
+  const partnerEmail = allowedRows
+    .find((row) => row.role === "partner")
+    ?.email.trim()
+    .toLowerCase();
+
+  return {
+    ownerUserId: ownerEmail ? (emailToId.get(ownerEmail) ?? null) : null,
+    partnerUserId: partnerEmail ? (emailToId.get(partnerEmail) ?? null) : null,
+  };
+}
+
+const getCachedRoleUserIds = isTestRuntime
+  ? fetchRoleUserIdsUncached
+  : unstable_cache(fetchRoleUserIdsUncached, ["diary-role-user-ids"], {
+      tags: ["diary-roles"],
+      revalidate: 3600,
+    });
+
+/**
+ * Resolves the diary owner and partner Supabase user IDs from `allowed_users`
+ * and Auth Admin `listUsers()`, cached across requests outside the test
+ * runtime with a 1-hour TTL and `"diary-roles"` tag.
+ */
+export async function resolveRoleUserIds(): Promise<{
   ownerUserId: string | null;
   partnerUserId: string | null;
 }> {
   try {
-    const admin = createAdminClient();
-    if (!admin) {
-      return { ownerUserId: null, partnerUserId: null };
-    }
-
-    const [{ data: allowedRows }, { data: usersData }] = await Promise.all([
-      admin.from("allowed_users").select("email, role"),
-      admin.auth.admin.listUsers({ page: 1, perPage: 200 }),
-    ]);
-
-    if (!allowedRows || !usersData?.users) {
-      return { ownerUserId: null, partnerUserId: null };
-    }
-
-    const emailToId = new Map<string, string>();
-    for (const user of usersData.users) {
-      if (user.email) {
-        emailToId.set(user.email.trim().toLowerCase(), user.id);
-      }
-    }
-
-    const ownerEmail = allowedRows
-      .find((row) => row.role === "owner")
-      ?.email.trim()
-      .toLowerCase();
-    const partnerEmail = allowedRows
-      .find((row) => row.role === "partner")
-      ?.email.trim()
-      .toLowerCase();
-
-    return {
-      ownerUserId: ownerEmail ? (emailToId.get(ownerEmail) ?? null) : null,
-      partnerUserId: partnerEmail
-        ? (emailToId.get(partnerEmail) ?? null)
-        : null,
-    };
+    return await getCachedRoleUserIds();
   } catch {
     return { ownerUserId: null, partnerUserId: null };
   }
 }
 
 /**
- * Fetches paginated, filtered diary entries joined with movies, ratings, and profiles,
- * ordered by `watched_on desc, created_at desc` with blind-rating protection applied
- * strictly BEFORE score or comparison filtering.
+ * Parses either a `YYYY-MM-DD` full date or `MM-DD` month-day string against today's
+ * calendar year. Rejects impossible calendar dates such as `02-30`.
  */
-export async function getTimelineEntries(
-  params: TimelineQueryParams = {},
+export function parseReferenceDate(reference?: string): IsoDateParts | null {
+  if (reference === undefined) {
+    return parseIsoDate(getTodayDateString());
+  }
+
+  const trimmed = reference.trim();
+  const fullDate = parseIsoDate(trimmed);
+  if (fullDate) {
+    return fullDate;
+  }
+
+  const monthDayMatch = MONTH_DAY_PATTERN.exec(trimmed);
+  if (!monthDayMatch) {
+    return null;
+  }
+
+  // Validate MM-DD against a leap year so 02-29 is accepted while invalid dates like 02-30 fail.
+  const validatedMonthDay = parseIsoDate(
+    `2024-${monthDayMatch[1]}-${monthDayMatch[2]}`,
+  );
+  if (!validatedMonthDay) {
+    return null;
+  }
+
+  const todayParts = parseIsoDate(getTodayDateString());
+  if (!todayParts) {
+    return null;
+  }
+
+  return {
+    year: todayParts.year,
+    month: validatedMonthDay.month,
+    day: validatedMonthDay.day,
+  };
+}
+
+/**
+ * Formats validated `IsoDateParts` back into a zero-padded `YYYY-MM-DD` string.
+ */
+export function formatReferenceParts(parts: IsoDateParts): string {
+  return `${String(parts.year).padStart(4, "0")}-${String(parts.month).padStart(
+    2,
+    "0",
+  )}-${String(parts.day).padStart(2, "0")}`;
+}
+
+/**
+ * Selects entries watched on the same calendar month and day in prior years,
+ * sorted most recent prior year first. Uses `parseIsoDate` to stay timezone-safe.
+ */
+export function selectOnThisDayEntries(
+  entries: DiaryEntry[],
+  referenceDate?: string,
+): OnThisDayEntry[] {
+  const refParts = parseReferenceDate(referenceDate);
+  if (!refParts) {
+    return [];
+  }
+
+  const matches: OnThisDayEntry[] = [];
+  for (const entry of entries) {
+    const entryParts = parseIsoDate(entry.watched_on);
+    if (!entryParts) {
+      continue;
+    }
+
+    if (
+      entryParts.month === refParts.month &&
+      entryParts.day === refParts.day &&
+      entryParts.year < refParts.year
+    ) {
+      matches.push({
+        entry,
+        yearsAgo: refParts.year - entryParts.year,
+      });
+    }
+  }
+
+  return matches.sort(
+    (a, b) =>
+      b.entry.watched_on.localeCompare(a.entry.watched_on) ||
+      b.entry.created_at.localeCompare(a.entry.created_at),
+  );
+}
+
+interface TimelineBaseData {
+  supabase: SupabaseClient<Database>;
+  userId: string;
+  redactedEntries: DiaryEntry[];
+  slicedEntries: DiaryEntry[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  availableYears: number[];
+  availableGenres: string[];
+}
+
+function emptyTimelineResult(
+  page: number,
+  pageSize: number,
+): TimelineEntriesResult {
+  return {
+    entries: [],
+    totalCount: 0,
+    page,
+    pageSize,
+    totalPages: 0,
+    currentUserId: "",
+    availableYears: [],
+    availableGenres: [],
+  };
+}
+
+async function loadTimelineBase(
+  params: TimelineQueryParams,
   client?: SupabaseClient<Database>,
-): Promise<TimelineEntriesResult> {
+): Promise<TimelineBaseData | null> {
   const page = Math.max(1, Math.floor(params.page ?? 1));
   const pageSize = Math.min(
     100,
     Math.max(1, Math.floor(params.pageSize ?? DEFAULT_PAGE_SIZE)),
   );
 
-  const supabase = client ?? (await createClient());
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    return {
-      entries: [],
-      totalCount: 0,
-      page,
-      pageSize,
-      totalPages: 0,
-      currentUserId: "",
-      availableYears: [],
-      availableGenres: [],
-    };
+  const user = await getCurrentUser(client);
+  if (!user) {
+    return null;
   }
 
+  const supabase = client ?? (await getRequestSupabaseClient());
   const [{ data, error }, roleIds, profiles] = await Promise.all([
     supabase
       .from("entries")
-      .select(ENTRY_SELECT)
+      .select(TIMELINE_ENTRY_SELECT)
       .order("watched_on", { ascending: false })
       .order("created_at", { ascending: false }),
     resolveRoleUserIds(),
-    getDiaryProfiles(supabase),
+    client === undefined ? getDiaryProfiles() : getDiaryProfiles(client),
   ]);
 
   if (error) {
@@ -681,7 +809,7 @@ export async function getTimelineEntries(
 
   const rows = (data ?? []) as unknown as RawEntryRecord[];
   // Critical privacy invariant: always redact blind partner ratings BEFORE
-  // evaluating minScore, maxScore, or higherBy filters.
+  // evaluating minScore, maxScore filters, or On This Day memories.
   const redactedEntries = rows.map((row) => ({
     ...redactBlindPartnerRating(row, user.id),
     ownerUserId: roleIds.ownerUserId,
@@ -699,31 +827,134 @@ export async function getTimelineEntries(
   const totalPages = totalCount === 0 ? 0 : Math.ceil(totalCount / pageSize);
   const from = (page - 1) * pageSize;
   const slicedEntries = filteredEntries.slice(from, from + pageSize);
-  const entries = await attachSignedMediaUrls(slicedEntries, supabase, {
-    includeEntryPhotos: false,
-  });
 
   return {
-    entries,
+    supabase,
+    userId: user.id,
+    redactedEntries,
+    slicedEntries,
     totalCount,
     page,
     pageSize,
     totalPages,
-    currentUserId: user.id,
     availableYears,
     availableGenres,
   };
 }
 
 /**
- * Fetches all diary member profiles so UI views can display partner identity
- * before both users have submitted ratings.
+ * Fetches paginated, filtered diary entries joined with movies, ratings, and profiles,
+ * ordered by `watched_on desc, created_at desc` with blind-rating protection applied
+ * strictly BEFORE score or comparison filtering.
  */
-export async function getDiaryProfiles(
+export async function getTimelineEntries(
+  params: TimelineQueryParams = {},
   client?: SupabaseClient<Database>,
+): Promise<TimelineEntriesResult> {
+  const page = Math.max(1, Math.floor(params.page ?? 1));
+  const pageSize = Math.min(
+    100,
+    Math.max(1, Math.floor(params.pageSize ?? DEFAULT_PAGE_SIZE)),
+  );
+
+  const base = await loadTimelineBase(params, client);
+  if (!base) {
+    return emptyTimelineResult(page, pageSize);
+  }
+
+  const entries = await attachSignedMediaUrls(base.slicedEntries, base.supabase, {
+    includeEntryPhotos: false,
+    useServerCache: client === undefined && !isTestRuntime,
+  });
+
+  return {
+    entries,
+    totalCount: base.totalCount,
+    page: base.page,
+    pageSize: base.pageSize,
+    totalPages: base.totalPages,
+    currentUserId: base.userId,
+    availableYears: base.availableYears,
+    availableGenres: base.availableGenres,
+  };
+}
+
+/**
+ * Consolidated home-page loader that executes a single `entries` query (without
+ * `entry_photos`), applies blind-rating redaction once, and derives both the
+ * paginated/filtered timeline and prior-year "On This Day" memories with signed media.
+ */
+export async function getHomeDiaryData(
+  params: HomeDiaryQueryParams = {},
+  client?: SupabaseClient<Database>,
+): Promise<HomeDiaryData> {
+  const page = Math.max(1, Math.floor(params.page ?? 1));
+  const pageSize = Math.min(
+    100,
+    Math.max(1, Math.floor(params.pageSize ?? DEFAULT_PAGE_SIZE)),
+  );
+
+  const base = await loadTimelineBase(params, client);
+  if (!base) {
+    return {
+      timeline: emptyTimelineResult(page, pageSize),
+      onThisDayEntries: [],
+    };
+  }
+
+  const refParts = parseReferenceDate(params.monthDay);
+  const matchedOnThisDay = refParts
+    ? selectOnThisDayEntries(
+        base.redactedEntries,
+        formatReferenceParts(refParts),
+      )
+    : [];
+
+  const uniqueEntriesMap = new Map<string, DiaryEntry>();
+  for (const entry of base.slicedEntries) {
+    uniqueEntriesMap.set(entry.id, entry);
+  }
+  for (const item of matchedOnThisDay) {
+    if (!uniqueEntriesMap.has(item.entry.id)) {
+      uniqueEntriesMap.set(item.entry.id, item.entry);
+    }
+  }
+
+  const signedEntries = await attachSignedMediaUrls(
+    Array.from(uniqueEntriesMap.values()),
+    base.supabase,
+    {
+      includeEntryPhotos: false,
+      useServerCache: client === undefined && !isTestRuntime,
+    },
+  );
+  const signedById = new Map(signedEntries.map((entry) => [entry.id, entry]));
+
+  return {
+    timeline: {
+      entries: base.slicedEntries.map(
+        (entry) => signedById.get(entry.id) ?? entry,
+      ),
+      totalCount: base.totalCount,
+      page: base.page,
+      pageSize: base.pageSize,
+      totalPages: base.totalPages,
+      currentUserId: base.userId,
+      availableYears: base.availableYears,
+      availableGenres: base.availableGenres,
+    },
+    onThisDayEntries: matchedOnThisDay.map((item) => ({
+      entry: signedById.get(item.entry.id) ?? item.entry,
+      yearsAgo: item.yearsAgo,
+    })),
+  };
+}
+
+async function loadDiaryProfiles(
+  supabase: SupabaseClient<Database>,
+  useServerCache: boolean,
 ): Promise<EntryProfile[]> {
   try {
-    const supabase = client ?? (await createClient());
     const { data, error } = await supabase
       .from("profiles")
       .select("id, display_name, avatar_url, accent_color")
@@ -742,7 +973,9 @@ export async function getDiaryProfiles(
       return profiles;
     }
 
-    const signedAvatars = await getSignedMediaUrls(avatarPaths, supabase);
+    const signedAvatars = await getSignedMediaUrls(avatarPaths, supabase, {
+      useServerCache,
+    });
     return profiles.map((profile) => ({
       ...profile,
       avatarSignedUrl: profile.avatar_url
@@ -752,4 +985,22 @@ export async function getDiaryProfiles(
   } catch {
     return [];
   }
+}
+
+const getCachedDiaryProfiles = cache(async (): Promise<EntryProfile[]> => {
+  return loadDiaryProfiles(await getRequestSupabaseClient(), !isTestRuntime);
+});
+
+/**
+ * Fetches all diary member profiles so UI views can display partner identity
+ * before both users have submitted ratings. Default-client calls are
+ * deduplicated per request via `React.cache()`.
+ */
+export async function getDiaryProfiles(
+  client?: SupabaseClient<Database>,
+): Promise<EntryProfile[]> {
+  if (client === undefined) {
+    return getCachedDiaryProfiles();
+  }
+  return loadDiaryProfiles(client, false);
 }

@@ -5,17 +5,14 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowLeft,
-  Calendar,
-  EyeOff,
   Film,
   Loader2,
-  MapPin,
   PenLine,
   Search,
-  Sparkles,
 } from "lucide-react";
 
 import { createEntryAction } from "@/app/(app)/entries/actions";
+import { EntryMetadataFields } from "@/components/entries/entry-metadata-fields";
 import { TmdbRatingBadge } from "@/components/imdb-badge";
 import {
   PhotoUploader,
@@ -587,121 +584,24 @@ export function NewEntryForm({
 
       {/* Step 2 & 3: Diary details + optional initial rating */}
       <form onSubmit={handleEntrySubmit} className="space-y-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>{COPY.entryForm.step2Title}</CardTitle>
-            <CardDescription>{COPY.entryForm.logSubtitle}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label
-                  htmlFor="watched-on"
-                  className="inline-flex items-center gap-1.5"
-                >
-                  <Calendar className="size-3.5" aria-hidden="true" />
-                  <span>{COPY.entryForm.watchedOnLabel} *</span>
-                </Label>
-                <Input
-                  id="watched-on"
-                  name="watched_on"
-                  type="date"
-                  required
-                  value={watchedOn}
-                  onChange={(event) => setWatchedOn(event.target.value)}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label
-                  htmlFor="watched-where"
-                  className="inline-flex items-center gap-1.5"
-                >
-                  <MapPin className="size-3.5" aria-hidden="true" />
-                  <span>{COPY.entryForm.watchedWhereLabel}</span>
-                </Label>
-                <Input
-                  id="watched-where"
-                  name="watched_where"
-                  value={watchedWhere}
-                  onChange={(event) => setWatchedWhere(event.target.value)}
-                  placeholder={COPY.entryForm.watchedWherePlaceholder}
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label
-                htmlFor="occasion"
-                className="inline-flex items-center gap-1.5"
-              >
-                <Sparkles className="size-3.5" aria-hidden="true" />
-                <span>{COPY.entryForm.occasionLabel}</span>
-              </Label>
-              <Input
-                id="occasion"
-                name="occasion"
-                value={occasion}
-                onChange={(event) => setOccasion(event.target.value)}
-                placeholder={COPY.entryForm.occasionPlaceholder}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="shared-note">
-                {COPY.entryForm.sharedNoteLabel}
-              </Label>
-              <Textarea
-                id="shared-note"
-                name="shared_note"
-                rows={3}
-                value={sharedNote}
-                onChange={(event) => setSharedNote(event.target.value)}
-                placeholder={COPY.entryForm.sharedNotePlaceholder}
-              />
-            </div>
-
-            <label
-              htmlFor="blind-rating"
-              className="flex cursor-pointer items-start gap-3 rounded-xl border border-border/80 bg-muted/40 p-3.5 transition-colors hover:bg-muted/70"
-            >
-              <input
-                id="blind-rating"
-                name="blind_rating"
-                type="checkbox"
-                checked={blindRating}
-                onChange={(event) => setBlindRating(event.target.checked)}
-                className="mt-1 size-4 accent-primary"
-              />
-              <div className="space-y-0.5">
-                <span className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground">
-                  <EyeOff className="size-3.5 text-primary" aria-hidden="true" />
-                  <span>{COPY.entryForm.blindRatingLabel}</span>
-                </span>
-                <p className="text-xs text-muted-foreground">
-                  {COPY.entryForm.blindRatingDesc}
-                </p>
-              </div>
-            </label>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>{COPY.entryForm.step3Title}</CardTitle>
-            <CardDescription>{COPY.entryForm.step3Desc}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <PhotoUploader
-              mode="entry"
-              maxFiles={5}
-              value={entryPhotos}
-              onChange={setEntryPhotos}
-              onUploadingChange={setIsUploadingPhotos}
-              disabled={isPending}
-            />
-          </CardContent>
-        </Card>
+        <EntryMetadataFields
+          detailsDescription={COPY.entryForm.logSubtitle}
+          watchedOn={watchedOn}
+          onWatchedOnChange={setWatchedOn}
+          watchedWhere={watchedWhere}
+          onWatchedWhereChange={setWatchedWhere}
+          occasion={occasion}
+          onOccasionChange={setOccasion}
+          sharedNote={sharedNote}
+          onSharedNoteChange={setSharedNote}
+          blindRating={blindRating}
+          onBlindRatingChange={setBlindRating}
+          photosTitle={COPY.entryForm.step3Title}
+          photos={entryPhotos}
+          onPhotosChange={setEntryPhotos}
+          onUploadingPhotosChange={setIsUploadingPhotos}
+          disabled={isPending}
+        />
 
         <Card>
           <CardHeader>

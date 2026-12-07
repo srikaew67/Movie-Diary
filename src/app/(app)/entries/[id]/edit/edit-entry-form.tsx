@@ -4,32 +4,16 @@ import * as React from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
-  Calendar,
-  EyeOff,
   ImageOff,
   Loader2,
-  MapPin,
   RotateCcw,
-  Sparkles,
   Trash2,
 } from "lucide-react";
 
 import { updateEntryAction } from "@/app/(app)/entries/actions";
-import {
-  PhotoUploader,
-  type UploadedPhotoItem,
-} from "@/components/photo-uploader";
+import { EntryMetadataFields } from "@/components/entries/entry-metadata-fields";
+import type { UploadedPhotoItem } from "@/components/photo-uploader";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { COPY } from "@/lib/copy";
 import type { DiaryEntryPhoto } from "@/lib/entries";
 import { MAX_ENTRY_PHOTOS } from "@/lib/storage-shared";
@@ -135,113 +119,29 @@ export function EditEntryForm({
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>{COPY.entryForm.step2Title}</CardTitle>
-            <CardDescription>{COPY.entryForm.editSubtitle}</CardDescription>
-          </CardHeader>
-
-          <CardContent className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label
-                  htmlFor="edit-watched-on"
-                  className="inline-flex items-center gap-1.5"
-                >
-                  <Calendar className="size-3.5" aria-hidden="true" />
-                  <span>{COPY.entryForm.watchedOnLabel} *</span>
-                </Label>
-                <Input
-                  id="edit-watched-on"
-                  name="watched_on"
-                  type="date"
-                  required
-                  value={watchedOn}
-                  onChange={(event) => setWatchedOn(event.target.value)}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label
-                  htmlFor="edit-watched-where"
-                  className="inline-flex items-center gap-1.5"
-                >
-                  <MapPin className="size-3.5" aria-hidden="true" />
-                  <span>{COPY.entryForm.watchedWhereLabel}</span>
-                </Label>
-                <Input
-                  id="edit-watched-where"
-                  name="watched_where"
-                  value={watchedWhere}
-                  onChange={(event) => setWatchedWhere(event.target.value)}
-                  placeholder={COPY.entryForm.watchedWherePlaceholder}
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label
-                htmlFor="edit-occasion"
-                className="inline-flex items-center gap-1.5"
-              >
-                <Sparkles className="size-3.5" aria-hidden="true" />
-                <span>{COPY.entryForm.occasionLabel}</span>
-              </Label>
-              <Input
-                id="edit-occasion"
-                name="occasion"
-                value={occasion}
-                onChange={(event) => setOccasion(event.target.value)}
-                placeholder={COPY.entryForm.occasionPlaceholder}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="edit-shared-note">
-                {COPY.entryForm.sharedNoteLabel}
-              </Label>
-              <Textarea
-                id="edit-shared-note"
-                name="shared_note"
-                rows={4}
-                value={sharedNote}
-                onChange={(event) => setSharedNote(event.target.value)}
-                placeholder={COPY.entryForm.sharedNotePlaceholder}
-              />
-            </div>
-
-            <label
-              htmlFor="edit-blind-rating"
-              className="flex cursor-pointer items-start gap-3 rounded-xl border border-border/80 bg-muted/40 p-3.5 transition-colors hover:bg-muted/70"
-            >
-              <input
-                id="edit-blind-rating"
-                name="blind_rating"
-                type="checkbox"
-                checked={blindRating}
-                onChange={(event) => setBlindRating(event.target.checked)}
-                className="mt-1 size-4 accent-primary"
-              />
-              <div className="space-y-0.5">
-                <span className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground">
-                  <EyeOff className="size-3.5 text-primary" aria-hidden="true" />
-                  <span>{COPY.entryForm.blindRatingLabel}</span>
-                </span>
-                <p className="text-xs text-muted-foreground">
-                  {COPY.entryForm.blindRatingDesc}
-                </p>
-              </div>
-            </label>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>{COPY.entryDetail.memoriesAndPhotos}</CardTitle>
-            <CardDescription>{COPY.entryForm.step3Desc}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {initialPhotos.length > 0 ? (
+        <EntryMetadataFields
+          idPrefix="edit-"
+          detailsDescription={COPY.entryForm.editSubtitle}
+          watchedOn={watchedOn}
+          onWatchedOnChange={setWatchedOn}
+          watchedWhere={watchedWhere}
+          onWatchedWhereChange={setWatchedWhere}
+          occasion={occasion}
+          onOccasionChange={setOccasion}
+          sharedNote={sharedNote}
+          onSharedNoteChange={setSharedNote}
+          sharedNoteRows={4}
+          blindRating={blindRating}
+          onBlindRatingChange={setBlindRating}
+          photosTitle={COPY.entryDetail.memoriesAndPhotos}
+          photos={newPhotos}
+          onPhotosChange={setNewPhotos}
+          onUploadingPhotosChange={setIsUploadingPhotos}
+          disabled={isPending}
+          existingPhotosCount={activeExistingCount}
+          photoUploaderLabel="Add more photos"
+          beforePhotoUploader={
+            initialPhotos.length > 0 ? (
               <ul className="grid gap-3 sm:grid-cols-2">
                 {initialPhotos.map((photo, index) => {
                   const isMarkedForRemoval = removedSet.has(photo.id);
@@ -312,20 +212,9 @@ export function EditEntryForm({
                   );
                 })}
               </ul>
-            ) : null}
-
-            <PhotoUploader
-              mode="entry"
-              maxFiles={MAX_ENTRY_PHOTOS}
-              existingCount={activeExistingCount}
-              value={newPhotos}
-              onChange={setNewPhotos}
-              onUploadingChange={setIsUploadingPhotos}
-              disabled={isPending}
-              label="Add more photos"
-            />
-          </CardContent>
-        </Card>
+            ) : null
+          }
+        />
 
         {error ? (
           <div

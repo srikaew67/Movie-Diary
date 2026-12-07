@@ -56,7 +56,7 @@ export function ProfileMenuToggle({
 }: ProfileMenuToggleProps) {
   const [open, setOpen] = React.useState(false);
   const [fetchedUser, setFetchedUser] = React.useState<ProfileMenuUser | null>(
-    () => initialUser ?? cachedProfileUser,
+    () => (initialUser ? null : cachedProfileUser),
   );
   const containerRef = React.useRef<HTMLDivElement>(null);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
@@ -66,13 +66,9 @@ export function ProfileMenuToggle({
   const mounted = useSyncExternalStoreMounted();
   const isDark = mounted && resolvedTheme === "dark";
 
-  const activeUser = initialUser ?? fetchedUser ?? DEFAULT_USER;
+  const activeUser = fetchedUser ?? initialUser ?? DEFAULT_USER;
 
   React.useEffect(() => {
-    if (initialUser) {
-      return;
-    }
-
     let cancelled = false;
 
     const loadProfile = async () => {
@@ -96,7 +92,9 @@ export function ProfileMenuToggle({
       }
     };
 
-    void loadProfile();
+    if (!initialUser) {
+      void loadProfile();
+    }
 
     const handleProfileUpdated = () => {
       void loadProfile();

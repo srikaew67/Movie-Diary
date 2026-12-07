@@ -40,7 +40,11 @@ import {
 } from "@/lib/entries";
 import { getDictionary } from "@/lib/i18n";
 import { getServerLocale } from "@/lib/i18n-server";
-import { createClient } from "@/lib/supabase/server";
+import { getNavShellUser } from "@/lib/nav-user";
+import {
+  getCurrentUser,
+  getRequestSupabaseClient,
+} from "@/lib/supabase/request-context";
 import { buildImdbUrl, getTmdbMovieDetails } from "@/lib/tmdb";
 
 export const dynamic = "force-dynamic";
@@ -58,21 +62,21 @@ function formatAverage(score: number): string {
 export default async function EntryDetailPage({
   params,
 }: EntryDetailPageProps) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const [supabase, user] = await Promise.all([
+    getRequestSupabaseClient(),
+    getCurrentUser(),
+  ]);
 
-  if (authError || !user) {
+  if (!user) {
     redirect("/login");
   }
 
   const { id } = await params;
-  const [locale, entry, profiles] = await Promise.all([
+  const [locale, entry, profiles, navUser] = await Promise.all([
     getServerLocale(),
-    getEntryById(id, supabase),
-    getDiaryProfiles(supabase),
+    getEntryById(id),
+    getDiaryProfiles(),
+    getNavShellUser(),
   ]);
 
   if (!entry) {
@@ -159,7 +163,7 @@ export default async function EntryDetailPage({
     !isPartnerHidden;
 
   return (
-    <NavShell>
+    <NavShell initialUser={navUser}>
       <div className="space-y-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link

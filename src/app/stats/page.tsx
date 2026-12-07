@@ -28,6 +28,7 @@ import {
 import { formatWatchedDate } from "@/lib/date";
 import { getDictionary } from "@/lib/i18n";
 import { getServerLocale } from "@/lib/i18n-server";
+import { getNavShellUser } from "@/lib/nav-user";
 import { formatTotalRuntime, getDiaryStatsData } from "@/lib/stats";
 
 export const dynamic = "force-dynamic";
@@ -37,9 +38,10 @@ function formatScore(score: number | null): string {
 }
 
 export default async function StatsPage() {
-  const [locale, data] = await Promise.all([
+  const [locale, data, navUser] = await Promise.all([
     getServerLocale(),
     getDiaryStatsData(),
+    getNavShellUser(),
   ]);
 
   if (!data) {
@@ -58,7 +60,7 @@ export default async function StatsPage() {
   } = data;
 
   return (
-    <NavShell>
+    <NavShell initialUser={navUser}>
       <div className="space-y-8">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-1">

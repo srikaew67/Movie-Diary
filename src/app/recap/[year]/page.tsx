@@ -29,6 +29,7 @@ import {
 import { formatWatchedDate } from "@/lib/date";
 import { getDictionary } from "@/lib/i18n";
 import { getServerLocale } from "@/lib/i18n-server";
+import { getNavShellUser } from "@/lib/nav-user";
 import { getYearlyRecap, isValidRecapYear } from "@/lib/recap";
 import { formatTotalRuntime } from "@/lib/stats";
 
@@ -62,9 +63,10 @@ export default async function YearlyRecapPage({
     notFound();
   }
 
-  const [locale, recap] = await Promise.all([
+  const [locale, recap, navUser] = await Promise.all([
     getServerLocale(),
     getYearlyRecap(year),
+    getNavShellUser(),
   ]);
   if (!recap) {
     redirect("/login");
@@ -89,7 +91,7 @@ export default async function YearlyRecapPage({
     : [year, ...availableYears].sort((a, b) => b - a);
 
   return (
-    <NavShell>
+    <NavShell initialUser={navUser}>
       <div className="space-y-8">
         <header className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">

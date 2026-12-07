@@ -484,7 +484,7 @@ export async function loadStatsAndScopedEntries(
     currentUserId: user.id,
     partnerId,
     ownerName: ownerProfile?.display_name?.trim() || "You",
-    partnerName: partnerProfile?.display_name?.trim() || "Co-viewer",
+    partnerName: partnerProfile?.display_name?.trim() || "Partner",
     ownerAccentColor: resolveAccentColor(ownerProfile?.accent_color, "#a84b2f"),
     partnerAccentColor: resolveAccentColor(
       partnerProfile?.accent_color,

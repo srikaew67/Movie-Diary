@@ -33,6 +33,7 @@ export interface Dictionary {
     subtitle: string;
     logMovie: string;
     onThisDay: string;
+    onThisDaySubtitle: string;
     yearAgo: string;
     yearsAgo: string;
     searchLabel: string;
@@ -70,6 +71,7 @@ export interface Dictionary {
     backToDiary: string;
     edit: string;
     delete: string;
+    logRewatch: string;
     synopsis: string;
     watchedOn: string;
     where: string;
@@ -86,6 +88,7 @@ export interface Dictionary {
     waitingForSecondRating: string;
     noScoresYet: string;
     sharedMemory: string;
+    addSharedMemory: string;
     noSharedNote: string;
     myPersonalNote: string;
     othersNote: (name: string) => string;
@@ -93,6 +96,7 @@ export interface Dictionary {
     noPersonalNoteYet: string;
     noPersonalNoteAddedYet: string;
     memoriesAndPhotos: string;
+    managePhotos: string;
     noPhotosAdded: string;
     min: string;
     youFallback: string;
@@ -183,6 +187,19 @@ export interface Dictionary {
     remove: string;
     emptyTitle: string;
     emptyDesc: string;
+    addFormTitle: string;
+    addFormDesc: string;
+    enterManually: string;
+    searchTmdb: string;
+    manualTitleLabel: string;
+    manualYearLabel: string;
+    manualGenresLabel: string;
+    noTmdbResults: string;
+    tmdbUnavailableNotice: string;
+    tmdbReachError: string;
+    selectOrManualError: string;
+    enterTitleError: string;
+    searchErrorFallback: string;
   };
   settings: {
     title: string;
@@ -259,6 +276,10 @@ export interface Dictionary {
     favoritePlacesDesc: string;
     emptyTitle: string;
     emptyDesc: string;
+    monthsChartEmpty: string;
+    genresChartEmpty: string;
+    topTogetherEmpty: string;
+    disagreementsEmpty: string;
     filmsCount: (count: number) => string;
     avgPrefix: string;
   };
@@ -279,6 +300,11 @@ export interface Dictionary {
     busiestMonth: string;
     screenings: (count: number) => string;
     topOfYear: (year: number) => string;
+    emptyTitle: (year: number) => string;
+    emptyDesc: (year: number) => string;
+    backToAllTimeStats: string;
+    topTogetherEmpty: (year: number) => string;
+    disagreementsEmpty: (year: number) => string;
   };
   login: {
     title: string;
@@ -382,8 +408,9 @@ const en: Dictionary = {
   home: {
     title: "Movie Diary",
     subtitle: "A private cinema journal for the films we watch together.",
-    logMovie: "Log a movie",
+    logMovie: "Save a memory",
     onThisDay: "On this day",
+    onThisDaySubtitle: "Memories from this date in years past",
     yearAgo: "1 year ago",
     yearsAgo: "years ago",
     searchLabel: "Search movies",
@@ -404,11 +431,11 @@ const en: Dictionary = {
       `Showing ${shown} of ${total} ${total === 1 ? "film" : "films"}`,
     noEntriesFilteredTitle: "No matching movies found",
     noEntriesFilteredDesc:
-      "No screenings match your active search or filters.",
+      "No memories match your active search or filters.",
     noEntriesEmptyTitle: "No movies logged yet",
     noEntriesEmptyDesc:
-      "Start your private cinema journal by logging the next film you watch together, along with where you watched it and your ratings.",
-    emptyCta: "Log your first movie",
+      "Start your private cinema journal by saving your next movie night together — where you watched it, the occasion, and both of your ratings.",
+    emptyCta: "Save your first memory",
     previous: "Previous",
     next: "Next",
     pageOf: (page, totalPages) => `Page ${page} of ${totalPages}`,
@@ -424,6 +451,7 @@ const en: Dictionary = {
     backToDiary: "Back to diary",
     edit: "Edit",
     delete: "Delete",
+    logRewatch: "Save a rewatch",
     synopsis: "Synopsis",
     watchedOn: "Watched on",
     where: "Where",
@@ -440,7 +468,8 @@ const en: Dictionary = {
     waitingForSecondRating: "Waiting for second rating",
     noScoresYet: "No scores yet",
     sharedMemory: "Shared memory",
-    noSharedNote: "No shared memory was recorded for this screening.",
+    addSharedMemory: "Add one",
+    noSharedNote: "No shared memory added for this watch yet.",
     myPersonalNote: "My personal note",
     othersNote: (name) => `${name}'s note`,
     hiddenNotePrompt:
@@ -448,17 +477,18 @@ const en: Dictionary = {
     noPersonalNoteYet: "No personal note yet.",
     noPersonalNoteAddedYet: "No personal note added yet.",
     memoriesAndPhotos: "Memories & photos",
-    noPhotosAdded: "No photos added for this screening yet.",
+    managePhotos: "Manage photos",
+    noPhotosAdded: "No photos added for this memory yet.",
     min: "min",
     youFallback: "You",
-    coViewerFallback: "Co-viewer",
+    coViewerFallback: "Partner",
   },
   ratingForm: {
     rateNow: "Rate now",
     editYourRating: "Edit your rating",
     editMyRating: "Edit my rating",
     close: "Close",
-    revisePrompt: "Want to revise your score or personal thoughts?",
+    revisePrompt: "Want to revisit your score or personal thoughts?",
     blindPrompt:
       "Submit your rating to unlock and reveal each other's score and note.",
     regularPrompt: "Your score and personal note are saved under your own profile.",
@@ -476,11 +506,12 @@ const en: Dictionary = {
     clear: "Clear",
   },
   entryForm: {
-    logTitle: "Log a movie",
-    logSubtitle: "Record when you watched it, where you were, and your ratings.",
+    logTitle: "Save a memory",
+    logSubtitle:
+      "Capture when and where you watched it together, along with your thoughts.",
     editTitle: "Edit entry",
-    editSubtitle: "Update watch details, shared memories, and photos.",
-    step1Title: "1. Choose the film",
+    editSubtitle: "Update memory details, notes, and photos.",
+    step1Title: "1. What did you watch?",
     step1Desc: "Search TMDB for poster & runtime, or enter the film manually.",
     searchPlaceholder: "Search movie title (e.g. In the Mood for Love)...",
     searchBtn: "Search",
@@ -498,19 +529,19 @@ const en: Dictionary = {
     overviewPlaceholder: "Brief plot summary...",
     customPosterLabel: "Custom poster (optional)",
     customPosterDesc: "Upload a private poster image if not using TMDB.",
-    step2Title: "2. Screening details",
+    step2Title: "2. Memory details",
     watchedOnLabel: "Watched on",
     watchedWhereLabel: "Where",
     watchedWherePlaceholder: "Living room, House Samyan...",
     occasionLabel: "Occasion",
     occasionPlaceholder: "Friday film night, Birthday...",
     sharedNoteLabel: "Shared memory",
-    sharedNotePlaceholder: "Write a shared memory about this screening...",
+    sharedNotePlaceholder: "Write a shared memory from this night together...",
     blindRatingLabel: "Blind rating",
     blindRatingDesc:
       "Hide each other's score and note until you both submit a rating.",
     step3Title: "3. Memories & photos (optional)",
-    step3Desc: "Add up to 5 private photos from the screening.",
+    step3Desc: "Add up to 5 private photos from this watch.",
     step4Title: "4. Your rating (optional)",
     step4Desc: "Rate now or leave blank and score it after discussing.",
     saveEntry: "Save entry",
@@ -528,7 +559,7 @@ const en: Dictionary = {
   watchlist: {
     title: "Watchlist",
     subtitle:
-      "Films you both want to watch next — mark any item watched in one tap.",
+      "Movies & series for your upcoming nights together — turn any pick into a memory in one tap.",
     filmSingular: "film",
     filmPlural: "films",
     addTitle: "Add a film to watch together",
@@ -544,6 +575,24 @@ const en: Dictionary = {
     emptyTitle: "Your shared watchlist is empty",
     emptyDesc:
       "Search for a film above or add one manually to queue it up for your next movie night.",
+    addFormTitle: "Add to watchlist",
+    addFormDesc:
+      "Search TMDB or add a title manually for your next movie night.",
+    enterManually: "Enter manually",
+    searchTmdb: "Search TMDB",
+    manualTitleLabel: "Movie title",
+    manualYearLabel: "Release year",
+    manualGenresLabel: "Genres (comma-separated)",
+    noTmdbResults:
+      "No matching movies found on TMDB. Try another search or enter the details manually.",
+    tmdbUnavailableNotice:
+      "TMDB search is unavailable right now — enter the movie details manually below.",
+    tmdbReachError:
+      "Could not reach TMDB search — enter the movie details manually below.",
+    selectOrManualError:
+      "Please select a movie from search results or switch to manual entry.",
+    enterTitleError: "Please enter a movie title.",
+    searchErrorFallback: "Could not search TMDB right now.",
   },
   settings: {
     title: "Settings",
@@ -563,7 +612,7 @@ const en: Dictionary = {
     saving: "Saving...",
     profileSaved: "Profile updated.",
     accountTitle: "Account",
-    accountDesc: "Signed in to your private two-person Movie Diary.",
+    accountDesc: "Signed in to your private diary for two.",
     emailLabel: "Email",
     accountNameLabel: "Account name",
     accountNamePlaceholder: "e.g. tnk",
@@ -614,20 +663,28 @@ const en: Dictionary = {
     totalMinutes: (mins) => `${mins} total minutes`,
     tasteMatch: "Taste Match",
     withinOnePt: "Both scores within 1.0 point",
-    rateSameToCalc: "Rate the same film together to calculate",
+    rateSameToCalc: "Rate the same title together to calculate",
     averageScores: "Average Scores",
     moviesPerMonth: "Movies per Month",
-    monthlyRhythm: "Your screening rhythm over time",
+    monthlyRhythm: "Your movie nights over time",
     favoriteGenres: "Favorite Genres",
     mostWatchedGenres: "Most-watched genres in your shared diary",
     topTogether: "Top 10 Together",
-    topTogetherDesc: "Highest-rated films by combined visible score",
+    topTogetherDesc: "Highest-rated picks by combined visible score",
     biggestDisagreements: "Biggest Disagreements",
-    biggestDisagreementsDesc: "Films where your ratings drifted furthest apart",
-    favoritePlaces: "Favorite Screening Places",
-    favoritePlacesDesc: "Where you watched the most films",
+    biggestDisagreementsDesc:
+      "Movies & series where your ratings drifted furthest apart",
+    favoritePlaces: "Favorite Watch Spots",
+    favoritePlacesDesc: "Where you watched together most often",
     emptyTitle: "No diary entries yet",
-    emptyDesc: "Log your first screening to unlock stats and charts.",
+    emptyDesc: "Save your first memory together to unlock stats and charts.",
+    monthsChartEmpty:
+      "Save memories with watch dates to see your monthly cadence.",
+    genresChartEmpty:
+      "Genre breakdowns appear once saved memories include genres.",
+    topTogetherEmpty: "Score a few watched titles to build your shared top 10.",
+    disagreementsEmpty:
+      "No disagreements yet — titles rated differently by both of you will show up here.",
     filmsCount: (count) => `${count} ${count === 1 ? "film" : "films"}`,
     avgPrefix: "Avg",
   },
@@ -635,7 +692,7 @@ const en: Dictionary = {
     eyebrow: "Yearly Recap",
     title: (year) => `${year} in Film`,
     subtitle: (year) =>
-      `Your shared screening recap, top picks, and highlights from ${year}.`,
+      `Your shared movie memories, top picks, and highlights from ${year}.`,
     viewAllTimeStats: "View all-time stats",
     filmsWatched: "Films Watched",
     hoursTogether: "Hours Together",
@@ -644,11 +701,19 @@ const en: Dictionary = {
     topPick: "Top Pick",
     combinedScore: (score) => `Combined score ${score}`,
     crownFavorite: "Score a film to crown a favorite",
-    firstScreening: "First Screening",
-    lastScreening: "Last Screening",
+    firstScreening: "First Watch",
+    lastScreening: "Latest Watch",
     busiestMonth: "Busiest Month",
-    screenings: (count) => `${count} ${count === 1 ? "screening" : "screenings"}`,
+    screenings: (count) => `${count} ${count === 1 ? "watch" : "watches"}`,
     topOfYear: (year) => `Top 10 of ${year}`,
+    emptyTitle: (year) => `No memories saved for ${year} yet`,
+    emptyDesc: (year) =>
+      `Once you save a movie or series watched in ${year}, your highlights, monthly cadence, and shared rankings will appear here.`,
+    backToAllTimeStats: "Back to all-time stats",
+    topTogetherEmpty: (year) =>
+      `Score watched titles from ${year} to build your top 10.`,
+    disagreementsEmpty: (year) =>
+      `No disagreements recorded for ${year} yet.`,
   },
   login: {
     title: "Movie Diary",
@@ -709,7 +774,7 @@ const en: Dictionary = {
     addWatchlist: "+ Watchlist",
     addingWatchlist: "Adding...",
     inWatchlist: "In Watchlist",
-    logMovie: "Log movie",
+    logMovie: "Save memory",
     detailsFor: (title) => `Details for ${title}`,
     noSynopsis: "No synopsis available on TMDB yet.",
     loadMore: "Load more",

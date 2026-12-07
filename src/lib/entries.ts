@@ -1,10 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { unstable_cache } from "next/cache";
+import { cache } from "react";
 import { z } from "zod";
 
 import { RATING_MAX, RATING_MIN } from "@/lib/config";
 import { parseIsoDate } from "@/lib/date";
 import { getSignedMediaUrls } from "@/lib/storage";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getRequestSupabaseClient } from "@/lib/supabase/request-context";
 import { createClient } from "@/lib/supabase/server";
 import { getTmdbPosterUrl } from "@/lib/tmdb";
 import type { Database, Movie } from "@/types/database";
@@ -202,7 +205,8 @@ export function redactBlindPartnerRating(
   const hasCurrentUserRated = rawRatings.some(
     (rating) => rating.user_id === currentUserId,
   );
-  const shouldRedactPartner = entry.blind_rating === true && !hasCurrentUserRated;
+  const shouldRedactPartner =
+    entry.blind_rating === true && !hasCurrentUserRated;
 
   const projectedRatings: DiaryRatingView[] = rawRatings.map((rating) => {
     const isMine = rating.user_id === currentUserId;
@@ -332,7 +336,9 @@ async function attachSignedMediaUrls(
     ...entry,
     myRating: attachProfileAvatar(entry.myRating),
     partnerRating: attachProfileAvatar(entry.partnerRating),
-    ratings: entry.ratings.map((rating) => attachProfileAvatar(rating) ?? rating),
+    ratings: entry.ratings.map(
+      (rating) => attachProfileAvatar(rating) ?? rating,
+    ),
     posterSignedUrl:
       !entry.movie.poster_path && entry.movie.poster_storage_path
         ? (signedUrls[entry.movie.poster_storage_path] ?? null)
@@ -568,7 +574,11 @@ function matchesTimelineFilters(
   return true;
 }
 
-async function resolveRoleUserIds(): Promise<{
+const isTestRuntime = Boolean(
+  process.env.VITEST || process.env.NODE_ENV === "test",
+);
+
+async function fetchRoleUserIdsUncached(): Promise<{
   ownerUserId: string | null;
   partnerUserId: string | null;
 }> {
@@ -612,6 +622,25 @@ async function resolveRoleUserIds(): Promise<{
   } catch {
     return { ownerUserId: null, partnerUserId: null };
   }
+}
+
+const getCachedRoleUserIds = isTestRuntime
+  ? fetchRoleUserIdsUncached
+  : unstable_cache(fetchRoleUserIdsUncached, ["diary-role-user-ids"], {
+      tags: ["diary-roles"],
+      revalidate: 3600,
+    });
+
+/**
+ * Resolves the diary owner and partner Supabase user IDs from `allowed_users`
+ * and Auth Admin `listUsers()`, cached across requests outside the test
+ * runtime with a 1-hour TTL and `"diary-roles"` tag.
+ */
+export async function resolveRoleUserIds(): Promise<{
+  ownerUserId: string | null;
+  partnerUserId: string | null;
+}> {
+  return getCachedRoleUserIds();
 }
 
 /**
@@ -715,15 +744,10 @@ export async function getTimelineEntries(
   };
 }
 
-/**
- * Fetches all diary member profiles so UI views can display partner identity
- * before both users have submitted ratings.
- */
-export async function getDiaryProfiles(
-  client?: SupabaseClient<Database>,
+async function loadDiaryProfiles(
+  supabase: SupabaseClient<Database>,
 ): Promise<EntryProfile[]> {
   try {
-    const supabase = client ?? (await createClient());
     const { data, error } = await supabase
       .from("profiles")
       .select("id, display_name, avatar_url, accent_color")
@@ -752,4 +776,22 @@ export async function getDiaryProfiles(
   } catch {
     return [];
   }
+}
+
+const getCachedDiaryProfiles = cache(async (): Promise<EntryProfile[]> => {
+  return loadDiaryProfiles(await getRequestSupabaseClient());
+});
+
+/**
+ * Fetches all diary member profiles so UI views can display partner identity
+ * before both users have submitted ratings. Default-client calls are
+ * deduplicated per request via `React.cache()`.
+ */
+export async function getDiaryProfiles(
+  client?: SupabaseClient<Database>,
+): Promise<EntryProfile[]> {
+  if (client === undefined) {
+    return getCachedDiaryProfiles();
+  }
+  return loadDiaryProfiles(client);
 }

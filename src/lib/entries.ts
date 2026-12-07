@@ -582,46 +582,51 @@ async function fetchRoleUserIdsUncached(): Promise<{
   ownerUserId: string | null;
   partnerUserId: string | null;
 }> {
-  try {
-    const admin = createAdminClient();
-    if (!admin) {
-      return { ownerUserId: null, partnerUserId: null };
-    }
-
-    const [{ data: allowedRows }, { data: usersData }] = await Promise.all([
-      admin.from("allowed_users").select("email, role"),
-      admin.auth.admin.listUsers({ page: 1, perPage: 200 }),
-    ]);
-
-    if (!allowedRows || !usersData?.users) {
-      return { ownerUserId: null, partnerUserId: null };
-    }
-
-    const emailToId = new Map<string, string>();
-    for (const user of usersData.users) {
-      if (user.email) {
-        emailToId.set(user.email.trim().toLowerCase(), user.id);
-      }
-    }
-
-    const ownerEmail = allowedRows
-      .find((row) => row.role === "owner")
-      ?.email.trim()
-      .toLowerCase();
-    const partnerEmail = allowedRows
-      .find((row) => row.role === "partner")
-      ?.email.trim()
-      .toLowerCase();
-
-    return {
-      ownerUserId: ownerEmail ? (emailToId.get(ownerEmail) ?? null) : null,
-      partnerUserId: partnerEmail
-        ? (emailToId.get(partnerEmail) ?? null)
-        : null,
-    };
-  } catch {
+  const admin = createAdminClient();
+  if (!admin) {
     return { ownerUserId: null, partnerUserId: null };
   }
+
+  const [
+    { data: allowedRows, error: allowedError },
+    { data: usersData, error: usersError },
+  ] = await Promise.all([
+    admin.from("allowed_users").select("email, role"),
+    admin.auth.admin.listUsers({ page: 1, perPage: 200 }),
+  ]);
+
+  if (allowedError || !allowedRows) {
+    throw new Error(
+      `Failed to fetch allowed_users: ${allowedError?.message ?? "missing data"}`,
+    );
+  }
+
+  if (usersError || !usersData?.users) {
+    throw new Error(
+      `Failed to list auth users: ${usersError?.message ?? "missing data"}`,
+    );
+  }
+
+  const emailToId = new Map<string, string>();
+  for (const user of usersData.users) {
+    if (user.email) {
+      emailToId.set(user.email.trim().toLowerCase(), user.id);
+    }
+  }
+
+  const ownerEmail = allowedRows
+    .find((row) => row.role === "owner")
+    ?.email.trim()
+    .toLowerCase();
+  const partnerEmail = allowedRows
+    .find((row) => row.role === "partner")
+    ?.email.trim()
+    .toLowerCase();
+
+  return {
+    ownerUserId: ownerEmail ? (emailToId.get(ownerEmail) ?? null) : null,
+    partnerUserId: partnerEmail ? (emailToId.get(partnerEmail) ?? null) : null,
+  };
 }
 
 const getCachedRoleUserIds = isTestRuntime
@@ -640,7 +645,11 @@ export async function resolveRoleUserIds(): Promise<{
   ownerUserId: string | null;
   partnerUserId: string | null;
 }> {
-  return getCachedRoleUserIds();
+  try {
+    return await getCachedRoleUserIds();
+  } catch {
+    return { ownerUserId: null, partnerUserId: null };
+  }
 }
 
 /**

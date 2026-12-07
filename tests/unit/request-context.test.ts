@@ -258,4 +258,88 @@ describe("entries request-cached profiles and role resolution", () => {
       },
     );
   });
+
+  it("rejects inside unstable_cache callback on transient errors so failures are not cached, while resolveRoleUserIds() falls back to nulls", async () => {
+    vi.stubEnv("VITEST", "");
+    vi.stubEnv("NODE_ENV", "production");
+    vi.resetModules();
+
+    const entriesProd = await import("@/lib/entries");
+    const cachedCallback = mockUnstableCache.mock.calls[0]?.[0] as
+      (() => Promise<unknown>) | undefined;
+    expect(cachedCallback).toBeTypeOf("function");
+
+    // 1. allowed_users error
+    mockCreateAdminClient.mockReturnValue({
+      from: vi.fn(() => ({
+        select: vi.fn().mockResolvedValue({
+          data: null,
+          error: { message: "db timeout" },
+        }),
+      })),
+      auth: {
+        admin: {
+          listUsers: vi.fn().mockResolvedValue({
+            data: { users: [] },
+            error: null,
+          }),
+        },
+      },
+    });
+
+    await expect(cachedCallback!()).rejects.toThrow(
+      "Failed to fetch allowed_users",
+    );
+    await expect(entriesProd.resolveRoleUserIds()).resolves.toEqual({
+      ownerUserId: null,
+      partnerUserId: null,
+    });
+
+    // 2. auth.admin.listUsers error
+    mockCreateAdminClient.mockReturnValue({
+      from: vi.fn(() => ({
+        select: vi.fn().mockResolvedValue({
+          data: [{ email: "owner@example.com", role: "owner" }],
+          error: null,
+        }),
+      })),
+      auth: {
+        admin: {
+          listUsers: vi.fn().mockResolvedValue({
+            data: { users: [] },
+            error: { message: "auth rate limit" },
+          }),
+        },
+      },
+    });
+
+    await expect(cachedCallback!()).rejects.toThrow(
+      "Failed to list auth users",
+    );
+    await expect(entriesProd.resolveRoleUserIds()).resolves.toEqual({
+      ownerUserId: null,
+      partnerUserId: null,
+    });
+
+    // 3. Thrown network rejection
+    mockCreateAdminClient.mockReturnValue({
+      from: vi.fn(() => ({
+        select: vi.fn().mockRejectedValue(new Error("network failure")),
+      })),
+      auth: {
+        admin: {
+          listUsers: vi.fn().mockResolvedValue({
+            data: { users: [] },
+            error: null,
+          }),
+        },
+      },
+    });
+
+    await expect(cachedCallback!()).rejects.toThrow("network failure");
+    await expect(entriesProd.resolveRoleUserIds()).resolves.toEqual({
+      ownerUserId: null,
+      partnerUserId: null,
+    });
+  });
 });

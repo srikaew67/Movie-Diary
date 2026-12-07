@@ -10,7 +10,6 @@ import {
   YAxis,
 } from "recharts";
 
-import { useI18n } from "@/components/i18n-provider";
 import {
   Card,
   CardContent,
@@ -18,6 +17,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { COPY } from "@/lib/copy";
 import type { GenreStat, MonthlyCount } from "@/lib/stats";
 
 export interface StatsChartsProps {
@@ -82,7 +82,6 @@ export function StatsCharts({
   moviesPerMonth,
   favoriteGenres,
 }: StatsChartsProps) {
-  const { dict } = useI18n();
   const topGenres = favoriteGenres.slice(0, 8);
 
   return (
@@ -92,13 +91,13 @@ export function StatsCharts({
     >
       <Card className="border-border/90">
         <CardHeader>
-          <CardTitle className="text-lg">{dict.stats.moviesPerMonth}</CardTitle>
-          <CardDescription>{dict.stats.monthlyRhythm}</CardDescription>
+          <CardTitle className="text-lg">{COPY.stats.moviesPerMonth}</CardTitle>
+          <CardDescription>{COPY.stats.monthlyRhythm}</CardDescription>
         </CardHeader>
         <CardContent>
           {moviesPerMonth.length === 0 ? (
             <div className="flex h-64 items-center justify-center rounded-lg border border-dashed border-border/80 bg-muted/30 px-4 text-center text-sm text-muted-foreground">
-              {dict.stats.monthsChartEmpty}
+              {COPY.stats.monthsChartEmpty}
             </div>
           ) : (
             <div className="h-64 w-full min-w-0" data-testid="movies-per-month-chart">
@@ -150,13 +149,13 @@ export function StatsCharts({
 
       <Card className="border-border/90">
         <CardHeader>
-          <CardTitle className="text-lg">{dict.stats.favoriteGenres}</CardTitle>
-          <CardDescription>{dict.stats.mostWatchedGenres}</CardDescription>
+          <CardTitle className="text-lg">{COPY.stats.favoriteGenres}</CardTitle>
+          <CardDescription>{COPY.stats.mostWatchedGenres}</CardDescription>
         </CardHeader>
         <CardContent>
           {topGenres.length === 0 ? (
             <div className="flex h-64 items-center justify-center rounded-lg border border-dashed border-border/80 bg-muted/30 px-4 text-center text-sm text-muted-foreground">
-              {dict.stats.genresChartEmpty}
+              {COPY.stats.genresChartEmpty}
             </div>
           ) : (
             <div className="h-64 w-full min-w-0" data-testid="favorite-genres-chart">

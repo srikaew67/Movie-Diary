@@ -13,8 +13,8 @@ import {
 import { useTheme } from "next-themes";
 
 import { signOutAction } from "@/app/login/actions";
-import { useI18n } from "@/components/i18n-provider";
 import { ProfileAvatar } from "@/components/profile-avatar";
+import { COPY } from "@/lib/copy";
 import { cn } from "@/lib/utils";
 
 export const PROFILE_UPDATED_EVENT = "movie-diary:profile-updated";
@@ -61,7 +61,6 @@ export function ProfileMenuToggle({
   const triggerRef = React.useRef<HTMLButtonElement>(null);
 
   const { resolvedTheme, setTheme } = useTheme();
-  const { dict } = useI18n();
   const mounted = useSyncExternalStoreMounted();
   const isDark = mounted && resolvedTheme === "dark";
 
@@ -145,7 +144,7 @@ export function ProfileMenuToggle({
         onClick={() => setOpen((prev) => !prev)}
         className="inline-flex h-9 touch-manipulation items-center gap-2 rounded-xl border border-border/80 bg-card px-2.5 text-sm font-medium text-card-foreground shadow-xs transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-w-[10.5rem]"
       >
-        <span className="sr-only">{dict.profileMenu.profileMenu}</span>
+        <span className="sr-only">{COPY.profileMenu.profileMenu}</span>
         <ProfileAvatar
           name={activeUser.displayName}
           avatarUrl={activeUser.avatarUrl}
@@ -205,7 +204,7 @@ export function ProfileMenuToggle({
                 className="size-4 shrink-0 text-muted-foreground"
                 aria-hidden="true"
               />
-              <span>{dict.profileMenu.profileSettings}</span>
+              <span>{COPY.profileMenu.profileSettings}</span>
             </Link>
 
             <Link
@@ -218,7 +217,7 @@ export function ProfileMenuToggle({
                 className="size-4 shrink-0 text-muted-foreground"
                 aria-hidden="true"
               />
-              <span>{dict.profileMenu.appSettings}</span>
+              <span>{COPY.profileMenu.appSettings}</span>
             </Link>
 
             <button
@@ -233,7 +232,7 @@ export function ProfileMenuToggle({
                     className="size-4 shrink-0 text-muted-foreground"
                     aria-hidden="true"
                   />
-                  <span>{dict.profileMenu.lightMode}</span>
+                  <span>{COPY.profileMenu.lightMode}</span>
                 </>
               ) : (
                 <>
@@ -241,7 +240,7 @@ export function ProfileMenuToggle({
                     className="size-4 shrink-0 text-muted-foreground"
                     aria-hidden="true"
                   />
-                  <span>{dict.profileMenu.darkMode}</span>
+                  <span>{COPY.profileMenu.darkMode}</span>
                 </>
               )}
             </button>
@@ -265,7 +264,7 @@ export function ProfileMenuToggle({
                 className="size-4 shrink-0 text-muted-foreground"
                 aria-hidden="true"
               />
-              <span>{dict.profileMenu.signOut}</span>
+              <span>{COPY.profileMenu.signOut}</span>
             </button>
           </form>
         </div>

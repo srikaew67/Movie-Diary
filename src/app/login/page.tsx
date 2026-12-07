@@ -1,8 +1,7 @@
 import { Film } from "lucide-react";
 
 import { LoginForm } from "@/app/login/login-form";
-import { getDictionary } from "@/lib/i18n";
-import { getServerLocale } from "@/lib/i18n-server";
+import { COPY } from "@/lib/copy";
 import {
   Card,
   CardContent,
@@ -12,9 +11,6 @@ import {
 } from "@/components/ui/card";
 
 export default async function LoginPage() {
-  const locale = await getServerLocale();
-  const dict = getDictionary(locale);
-
   return (
     <main
       id="main-content"
@@ -29,9 +25,9 @@ export default async function LoginPage() {
             </div>
             <div className="space-y-1">
               <CardTitle className="font-heading text-2xl tracking-tight">
-                {dict.login.title}
+                {COPY.login.title}
               </CardTitle>
-              <CardDescription>{dict.login.subtitle}</CardDescription>
+              <CardDescription>{COPY.login.subtitle}</CardDescription>
             </div>
           </CardHeader>
           <CardContent className="pt-5">

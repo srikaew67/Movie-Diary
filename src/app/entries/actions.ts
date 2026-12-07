@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
-import { getServerLocale } from "@/lib/i18n-server";
 import { upsertCachedMovie } from "@/lib/movies";
 import { MAX_ENTRY_PHOTOS, removeDiaryMediaObjects } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
@@ -133,10 +132,9 @@ async function resolveMovieIdForEntry(
       process.env.TMDB_API_KEY?.trim()
     ) {
       try {
-        const locale = await getServerLocale();
         movieToCache = await getTmdbMovieDetails(
           movieToCache.tmdbId,
-          locale,
+          "en",
           movieToCache.mediaType ?? "movie",
         );
       } catch {

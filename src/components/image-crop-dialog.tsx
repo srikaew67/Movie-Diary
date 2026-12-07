@@ -3,7 +3,6 @@
 import * as React from "react";
 import { Crop, Loader2, RotateCcw, Upload } from "lucide-react";
 
-import { useI18n } from "@/components/i18n-provider";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
+import { COPY } from "@/lib/copy";
 import {
   computeCropRect,
   computeResizedDimensions,
@@ -81,7 +81,6 @@ function ImageCropDialogInner({
   onConfirm,
   onCancel,
 }: ImageCropDialogInnerProps) {
-  const { dict } = useI18n();
   const [aspect, setAspect] = React.useState<CropAspectPreset>(defaultAspect);
   const [maxDimension, setMaxDimension] = React.useState<number | null>(
     defaultMaxDimension,
@@ -266,9 +265,9 @@ function ImageCropDialogInner({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 font-heading text-xl">
             <Crop className="size-5 text-primary" aria-hidden="true" />
-            <span>{dict.crop.title}</span>
+            <span>{COPY.crop.title}</span>
           </DialogTitle>
-          <DialogDescription>{dict.crop.desc}</DialogDescription>
+          <DialogDescription>{COPY.crop.desc}</DialogDescription>
         </DialogHeader>
 
         {file ? (
@@ -304,7 +303,7 @@ function ImageCropDialogInner({
               ) : previewUnavailable ? (
                 <p className="px-4 text-center text-xs text-muted-foreground">
                   Preview unavailable for this image format. Tap &ldquo;
-                  {dict.crop.uploadOriginal}&rdquo; to upload it directly.
+                  {COPY.crop.uploadOriginal}&rdquo; to upload it directly.
                 </p>
               ) : (
                 <p className="text-xs text-muted-foreground">
@@ -321,7 +320,7 @@ function ImageCropDialogInner({
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <Label className="text-xs font-medium">{dict.crop.aspect}</Label>
+                <Label className="text-xs font-medium">{COPY.crop.aspect}</Label>
                 <Button
                   type="button"
                   variant="ghost"
@@ -351,7 +350,7 @@ function ImageCropDialogInner({
                     }}
                   >
                     {option.value === "free"
-                      ? dict.crop.originalAspect
+                      ? COPY.crop.originalAspect
                       : option.label}
                   </Button>
                 ))}
@@ -360,7 +359,7 @@ function ImageCropDialogInner({
 
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <Label>{dict.crop.zoom}</Label>
+                <Label>{COPY.crop.zoom}</Label>
                 <span className="font-medium tabular-nums">
                   {zoom.toFixed(1)}×
                 </span>
@@ -381,7 +380,7 @@ function ImageCropDialogInner({
             </div>
 
             <div className="space-y-2">
-              <Label className="text-xs font-medium">{dict.crop.maxSize}</Label>
+              <Label className="text-xs font-medium">{COPY.crop.maxSize}</Label>
               <div className="flex flex-wrap gap-1.5">
                 {RESIZE_OPTIONS.map((option) => (
                   <Button
@@ -394,7 +393,7 @@ function ImageCropDialogInner({
                     onClick={() => setMaxDimension(option.value)}
                   >
                     {option.value === null
-                      ? dict.crop.originalSize
+                      ? COPY.crop.originalSize
                       : option.label}
                   </Button>
                 ))}
@@ -416,7 +415,7 @@ function ImageCropDialogInner({
             disabled={isApplying}
             onClick={onCancel}
           >
-            {dict.entryForm.cancel}
+            {COPY.entryForm.cancel}
           </Button>
           <Button
             type="button"
@@ -428,7 +427,7 @@ function ImageCropDialogInner({
               }
             }}
           >
-            {dict.crop.uploadOriginal}
+            {COPY.crop.uploadOriginal}
           </Button>
           <Button
             type="button"
@@ -441,7 +440,7 @@ function ImageCropDialogInner({
             ) : (
               <Upload className="size-4" aria-hidden="true" />
             )}
-            <span>{dict.crop.applyUpload}</span>
+            <span>{COPY.crop.applyUpload}</span>
           </Button>
         </DialogFooter>
       </DialogContent>

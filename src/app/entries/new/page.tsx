@@ -4,7 +4,6 @@ import { z } from "zod";
 import { NewEntryForm } from "@/app/entries/new/new-entry-form";
 import { NavShell } from "@/components/nav-shell";
 import { getTodayDateString } from "@/lib/date";
-import { getServerLocale } from "@/lib/i18n-server";
 import { getNavShellUser } from "@/lib/nav-user";
 import { getSignedMediaUrls, isTestRuntime } from "@/lib/storage";
 import {
@@ -102,10 +101,9 @@ async function resolvePreselectedMovie({
       preselectedMovie = existingMovie;
     } else if (process.env.TMDB_API_KEY?.trim()) {
       try {
-        const locale = await getServerLocale();
         initialTmdbMovie = await getTmdbMovieDetails(
           tmdbId,
-          locale,
+          "en",
           requestedMediaType,
         );
       } catch {

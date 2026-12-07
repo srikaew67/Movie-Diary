@@ -3,23 +3,21 @@ import Link from "next/link";
 import { Calendar, Film, Lock, Sparkles } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
+import { COPY } from "@/lib/copy";
 import { formatWatchedDate } from "@/lib/date";
 import type { DiaryRatingView } from "@/lib/entries";
-import { getDictionary, type Locale } from "@/lib/i18n";
 import type { OnThisDayEntry } from "@/lib/recap";
 import { getTmdbPosterUrl } from "@/lib/tmdb";
 import { resolveAccentColor } from "@/lib/utils";
 
 export interface OnThisDayBannerProps {
   entries: OnThisDayEntry[];
-  locale?: Locale;
 }
 
-function formatYearsAgo(yearsAgo: number, locale: Locale): string {
-  const dict = getDictionary(locale);
+function formatYearsAgo(yearsAgo: number): string {
   return yearsAgo === 1
-    ? dict.home.yearAgo
-    : `${yearsAgo} ${dict.home.yearsAgo}`;
+    ? COPY.home.yearAgo
+    : `${yearsAgo} ${COPY.home.yearsAgo}`;
 }
 
 function MemoryRatingPill({
@@ -78,15 +76,10 @@ function MemoryRatingPill({
  * Displays prior-year cinema memories watched on today's calendar month and day.
  * Returns `null` when no matching memories exist and strictly hides blind scores.
  */
-export function OnThisDayBanner({
-  entries,
-  locale = "en",
-}: OnThisDayBannerProps) {
+export function OnThisDayBanner({ entries }: OnThisDayBannerProps) {
   if (entries.length === 0) {
     return null;
   }
-
-  const dict = getDictionary(locale);
 
   return (
     <section
@@ -100,10 +93,10 @@ export function OnThisDayBanner({
           </span>
           <div>
             <h2 className="font-heading text-base font-semibold tracking-tight text-foreground sm:text-lg">
-              {dict.home.onThisDay}
+              {COPY.home.onThisDay}
             </h2>
             <p className="text-xs text-muted-foreground">
-              {dict.home.onThisDaySubtitle}
+              {COPY.home.onThisDaySubtitle}
             </p>
           </div>
         </div>
@@ -115,10 +108,10 @@ export function OnThisDayBanner({
           const posterUrl = tmdbPosterUrl ?? entry.posterSignedUrl ?? null;
           const myLabel =
             entry.myRating?.profile?.display_name?.trim() ||
-            dict.entryDetail.youFallback;
+            COPY.entryDetail.youFallback;
           const partnerLabel =
             entry.partnerRating?.profile?.display_name?.trim() ||
-            dict.entryDetail.coViewerFallback;
+            COPY.entryDetail.coViewerFallback;
 
           return (
             <Link
@@ -149,11 +142,11 @@ export function OnThisDayBanner({
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant="secondary" className="text-[11px] font-semibold">
-                    {formatYearsAgo(yearsAgo, locale)}
+                    {formatYearsAgo(yearsAgo)}
                   </Badge>
                   <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                     <Calendar className="size-3" aria-hidden="true" />
-                    <span>{formatWatchedDate(entry.watched_on, locale)}</span>
+                    <span>{formatWatchedDate(entry.watched_on, "en")}</span>
                   </span>
                 </div>
 
@@ -171,13 +164,13 @@ export function OnThisDayBanner({
                     label={myLabel}
                     rating={entry.myRating}
                     fallbackColor="#a84b2f"
-                    hiddenLabel={dict.entryCard.hidden}
+                    hiddenLabel={COPY.entryCard.hidden}
                   />
                   <MemoryRatingPill
                     label={partnerLabel}
                     rating={entry.partnerRating}
                     fallbackColor="#4A7C7C"
-                    hiddenLabel={dict.entryCard.hidden}
+                    hiddenLabel={COPY.entryCard.hidden}
                   />
                 </div>
               </div>

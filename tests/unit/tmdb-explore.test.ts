@@ -2,12 +2,10 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockCreateClient, mockIsUserAllowlisted, mockGetServerLocale } =
-  vi.hoisted(() => ({
-    mockCreateClient: vi.fn(),
-    mockIsUserAllowlisted: vi.fn(),
-    mockGetServerLocale: vi.fn(),
-  }));
+const { mockCreateClient, mockIsUserAllowlisted } = vi.hoisted(() => ({
+  mockCreateClient: vi.fn(),
+  mockIsUserAllowlisted: vi.fn(),
+}));
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: () => mockCreateClient(),
@@ -15,10 +13,6 @@ vi.mock("@/lib/supabase/server", () => ({
 
 vi.mock("@/lib/supabase/allowlist", () => ({
   isUserAllowlisted: (...args: unknown[]) => mockIsUserAllowlisted(...args),
-}));
-
-vi.mock("@/lib/i18n-server", () => ({
-  getServerLocale: () => mockGetServerLocale(),
 }));
 
 import { GET as exploreRouteGet } from "@/app/api/tmdb/explore/route";
@@ -251,7 +245,6 @@ describe("GET /api/tmdb/explore", () => {
     vi.clearAllMocks();
     process.env.TMDB_API_KEY = "test-tmdb-key";
     vi.stubGlobal("fetch", mockFetch);
-    mockGetServerLocale.mockResolvedValue("en");
   });
 
   afterEach(() => {

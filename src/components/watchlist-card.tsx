@@ -7,11 +7,11 @@ import { useRouter } from "next/navigation";
 import { CheckCircle2, Clock, Film, Loader2, Trash2 } from "lucide-react";
 
 import { removeFromWatchlistAction } from "@/app/watchlist/actions";
-import { useI18n } from "@/components/i18n-provider";
 import { TmdbRatingBadge } from "@/components/imdb-badge";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { COPY } from "@/lib/copy";
 import { getTmdbPosterUrl } from "@/lib/tmdb";
 import { resolveAccentColor } from "@/lib/utils";
 import type { WatchlistEntryView } from "@/lib/watchlist";
@@ -25,7 +25,6 @@ export interface WatchlistCardProps {
  * a one-tap link to mark the film as watched, and a remove action.
  */
 export function WatchlistCard({ item }: WatchlistCardProps) {
-  const { dict } = useI18n();
   const router = useRouter();
   const [error, setError] = React.useState<string | null>(null);
   const [isPending, startTransition] = React.useTransition();
@@ -98,14 +97,14 @@ export function WatchlistCard({ item }: WatchlistCardProps) {
               <div className="flex flex-wrap items-center gap-2">
                 {item.movie.media_type === "tv" ? (
                   <Badge variant="default" className="text-[11px]">
-                    {dict.entryCard.seriesBadge}
+                    {COPY.entryCard.seriesBadge}
                   </Badge>
                 ) : null}
                 {item.movie.runtime_min ? (
                   <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                     <Clock className="size-3.5" aria-hidden="true" />
                     <span>
-                      {item.movie.runtime_min} {dict.entryDetail.min}
+                      {item.movie.runtime_min} {COPY.entryDetail.min}
                     </span>
                   </p>
                 ) : null}
@@ -124,7 +123,7 @@ export function WatchlistCard({ item }: WatchlistCardProps) {
                 size="xs"
               />
               <span>
-                {dict.watchlist.addedBy} {addedByName}
+                {COPY.watchlist.addedBy} {addedByName}
               </span>
             </span>
           </div>
@@ -164,7 +163,7 @@ export function WatchlistCard({ item }: WatchlistCardProps) {
               href={`/entries/new?movieId=${item.movie_id}&watchlistId=${item.id}`}
             >
               <CheckCircle2 className="size-4" aria-hidden="true" />
-              <span>{dict.watchlist.markAsWatched}</span>
+              <span>{COPY.watchlist.markAsWatched}</span>
             </Link>
           </Button>
 
@@ -181,7 +180,7 @@ export function WatchlistCard({ item }: WatchlistCardProps) {
             ) : (
               <Trash2 className="size-3.5" aria-hidden="true" />
             )}
-            <span>{dict.watchlist.remove}</span>
+            <span>{COPY.watchlist.remove}</span>
           </Button>
         </div>
       </div>

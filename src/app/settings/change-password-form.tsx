@@ -4,10 +4,10 @@ import * as React from "react";
 import { Check, KeyRound, Loader2 } from "lucide-react";
 
 import { changePasswordAction } from "@/app/settings/actions";
-import { useI18n } from "@/components/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { COPY } from "@/lib/copy";
 import {
   getLocalizedPasswordIssueMessage,
   PASSWORD_MIN_LENGTH,
@@ -15,7 +15,6 @@ import {
 } from "@/lib/password";
 
 export function ChangePasswordForm() {
-  const { dict } = useI18n();
   const [currentPassword, setCurrentPassword] = React.useState("");
   const [newPassword, setNewPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
@@ -31,7 +30,7 @@ export function ChangePasswordForm() {
     setSuccessMessage(null);
 
     if (!currentPassword) {
-      setError(dict.settings.incorrectCurrentPassword);
+      setError(COPY.settings.incorrectCurrentPassword);
       return;
     }
 
@@ -41,7 +40,7 @@ export function ChangePasswordForm() {
       currentPassword,
     );
     if (issue) {
-      setError(getLocalizedPasswordIssueMessage(issue, dict.settings));
+      setError(getLocalizedPasswordIssueMessage(issue, COPY.settings));
       return;
     }
 
@@ -55,9 +54,9 @@ export function ChangePasswordForm() {
 
       if (result.error || !result.success) {
         if (result.error === "Current password is incorrect.") {
-          setError(dict.settings.incorrectCurrentPassword);
+          setError(COPY.settings.incorrectCurrentPassword);
         } else {
-          setError(result.error ?? dict.settings.passwordTooShort);
+          setError(result.error ?? COPY.settings.passwordTooShort);
         }
         return;
       }
@@ -65,7 +64,7 @@ export function ChangePasswordForm() {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      setSuccessMessage(dict.settings.passwordUpdated);
+      setSuccessMessage(COPY.settings.passwordUpdated);
     } catch {
       setError("Could not update password right now. Please try again.");
     } finally {
@@ -78,17 +77,17 @@ export function ChangePasswordForm() {
       <div className="space-y-1">
         <h3 className="flex items-center gap-2 text-sm font-medium text-foreground">
           <KeyRound className="size-4 text-primary" aria-hidden="true" />
-          <span>{dict.settings.changePasswordTitle}</span>
+          <span>{COPY.settings.changePasswordTitle}</span>
         </h3>
         <p className="text-xs text-muted-foreground">
-          {dict.settings.changePasswordDesc}
+          {COPY.settings.changePasswordDesc}
         </p>
       </div>
 
       <div className="grid gap-3 sm:max-w-md">
         <div className="space-y-1.5">
           <Label htmlFor="current-password">
-            {dict.settings.currentPasswordLabel}
+            {COPY.settings.currentPasswordLabel}
           </Label>
           <Input
             id="current-password"
@@ -105,7 +104,7 @@ export function ChangePasswordForm() {
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="new-password">{dict.settings.newPasswordLabel}</Label>
+          <Label htmlFor="new-password">{COPY.settings.newPasswordLabel}</Label>
           <Input
             id="new-password"
             name="new_password"
@@ -123,7 +122,7 @@ export function ChangePasswordForm() {
 
         <div className="space-y-1.5">
           <Label htmlFor="confirm-new-password">
-            {dict.settings.confirmPasswordLabel}
+            {COPY.settings.confirmPasswordLabel}
           </Label>
           <Input
             id="confirm-new-password"
@@ -165,10 +164,10 @@ export function ChangePasswordForm() {
           {isPending ? (
             <>
               <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />
-              <span>{dict.settings.updatingPassword}</span>
+              <span>{COPY.settings.updatingPassword}</span>
             </>
           ) : (
-            <span>{dict.settings.updatePasswordBtn}</span>
+            <span>{COPY.settings.updatePasswordBtn}</span>
           )}
         </Button>
       </div>

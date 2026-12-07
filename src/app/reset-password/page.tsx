@@ -8,8 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { getDictionary } from "@/lib/i18n";
-import { getServerLocale } from "@/lib/i18n-server";
+import { COPY } from "@/lib/copy";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -25,9 +24,6 @@ export default async function ResetPasswordPage() {
     redirect("/forgot-password?error=expired");
   }
 
-  const locale = await getServerLocale();
-  const dict = getDictionary(locale);
-
   return (
     <main
       id="main-content"
@@ -42,7 +38,7 @@ export default async function ResetPasswordPage() {
             </div>
             <div className="space-y-1">
               <CardTitle className="font-heading text-2xl tracking-tight">
-                {dict.resetPassword.title}
+                {COPY.resetPassword.title}
               </CardTitle>
             </div>
           </CardHeader>

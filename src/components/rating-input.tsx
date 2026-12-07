@@ -3,11 +3,11 @@
 import * as React from "react";
 import { Minus, Plus, RotateCcw } from "lucide-react";
 
-import { useI18n } from "@/components/i18n-provider";
 import { StarGlyph, getStarFill } from "@/components/star-rating-display";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RATING_MAX, RATING_MIN, RATING_STEP } from "@/lib/config";
+import { COPY } from "@/lib/copy";
 import { cn } from "@/lib/utils";
 
 export interface RatingInputProps {
@@ -45,7 +45,6 @@ export function RatingInput({
   label = "Rating",
   className,
 }: RatingInputProps) {
-  const { dict } = useI18n();
   const inputId = React.useId();
   const resolvedId = id ?? inputId;
   const [editingDraft, setEditingDraft] = React.useState<string | null>(null);
@@ -174,7 +173,7 @@ export function RatingInput({
               className="text-muted-foreground hover:text-foreground"
             >
               <RotateCcw className="size-3" aria-hidden="true" />
-              <span>{dict.ratingForm.clear}</span>
+              <span>{COPY.ratingForm.clear}</span>
             </Button>
           ) : null}
         </div>
@@ -187,7 +186,7 @@ export function RatingInput({
           size="icon-lg"
           onClick={handleDecrement}
           disabled={disabled || (value !== null && value <= RATING_MIN)}
-          aria-label={dict.ratingForm.decreaseLabel}
+          aria-label={COPY.ratingForm.decreaseLabel}
           className="size-10 shrink-0 rounded-xl"
         >
           <Minus className="size-4" aria-hidden="true" />
@@ -205,7 +204,7 @@ export function RatingInput({
             disabled={disabled}
             onClick={() => handleSelectStarScore(0)}
             onMouseEnter={() => setHoverScore(0)}
-            aria-label={dict.ratingForm.rateZeroLabel(RATING_MAX)}
+            aria-label={COPY.ratingForm.rateZeroLabel(RATING_MAX)}
             aria-pressed={value === 0}
             className={cn(
               "mr-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors",
@@ -238,7 +237,7 @@ export function RatingInput({
                     disabled={disabled}
                     onClick={() => handleSelectStarScore(halfScore)}
                     onMouseEnter={() => setHoverScore(halfScore)}
-                    aria-label={dict.ratingForm.rateScoreLabel(
+                    aria-label={COPY.ratingForm.rateScoreLabel(
                       halfScore.toFixed(1),
                       RATING_MAX,
                     )}
@@ -250,7 +249,7 @@ export function RatingInput({
                     disabled={disabled}
                     onClick={() => handleSelectStarScore(fullScore)}
                     onMouseEnter={() => setHoverScore(fullScore)}
-                    aria-label={dict.ratingForm.rateScoreLabel(
+                    aria-label={COPY.ratingForm.rateScoreLabel(
                       fullScore.toFixed(1),
                       RATING_MAX,
                     )}
@@ -269,7 +268,7 @@ export function RatingInput({
           size="icon-lg"
           onClick={handleIncrement}
           disabled={disabled || (value !== null && value >= RATING_MAX)}
-          aria-label={dict.ratingForm.increaseLabel}
+          aria-label={COPY.ratingForm.increaseLabel}
           className="size-10 shrink-0 rounded-xl"
         >
           <Plus className="size-4" aria-hidden="true" />

@@ -5,7 +5,6 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { useI18n } from "@/components/i18n-provider";
 import {
   Dialog,
   DialogContent,
@@ -14,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { COPY } from "@/lib/copy";
 import { getTodayDateString } from "@/lib/date";
 
 const DynamicNewEntryForm = dynamic(
@@ -54,7 +54,6 @@ export function LogMovieProvider({
 }: {
   children: React.ReactNode;
 }) {
-  const { dict } = useI18n();
   const pathname = usePathname() ?? "/";
   const [prevPathname, setPrevPathname] = React.useState(pathname);
   const [open, setOpen] = React.useState(false);
@@ -84,10 +83,10 @@ export function LogMovieProvider({
         <DialogContent className="max-h-[90dvh] overflow-y-auto bg-background p-6 sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle className="font-heading text-2xl font-semibold tracking-tight">
-              {dict.entryForm.logTitle}
+              {COPY.entryForm.logTitle}
             </DialogTitle>
             <DialogDescription>
-              {dict.entryForm.logSubtitle}
+              {COPY.entryForm.logSubtitle}
             </DialogDescription>
           </DialogHeader>
           {open ? (

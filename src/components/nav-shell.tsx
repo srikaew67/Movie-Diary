@@ -12,12 +12,12 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { useI18n } from "@/components/i18n-provider";
 import { LogMovieProvider } from "@/components/log-movie-dialog";
 import {
   ProfileMenuToggle,
   type ProfileMenuUser,
 } from "@/components/profile-menu-toggle";
+import { COPY } from "@/lib/copy";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS: ReadonlyArray<{
@@ -74,7 +74,6 @@ function TmdbLogo() {
  */
 export function NavShell({ children, initialUser }: NavShellProps) {
   const pathname = usePathname() ?? "/";
-  const { dict } = useI18n();
 
   return (
     <LogMovieProvider>
@@ -86,7 +85,7 @@ export function NavShell({ children, initialUser }: NavShellProps) {
               className="flex items-center gap-2 font-heading text-xl font-semibold tracking-tight text-foreground"
             >
               <Film className="size-5 text-primary" aria-hidden="true" />
-              <span>{dict.nav.brand}</span>
+              <span>{COPY.nav.brand}</span>
             </Link>
 
             <nav
@@ -108,7 +107,7 @@ export function NavShell({ children, initialUser }: NavShellProps) {
                     )}
                   >
                     <Icon className="size-4" aria-hidden="true" />
-                    <span>{dict.nav[labelKey]}</span>
+                    <span>{COPY.nav[labelKey]}</span>
                   </Link>
                 );
               })}
@@ -130,10 +129,10 @@ export function NavShell({ children, initialUser }: NavShellProps) {
           <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-2 px-4 py-5 text-center text-xs text-muted-foreground sm:flex-row sm:text-left md:px-6">
             <div className="flex items-center gap-2.5">
               <TmdbLogo />
-              <p>{dict.nav.tmdbAttribution}</p>
+              <p>{COPY.nav.tmdbAttribution}</p>
             </div>
             <span className="font-heading text-xs text-muted-foreground">
-              {dict.nav.tagline}
+              {COPY.nav.tagline}
             </span>
           </div>
         </footer>
@@ -158,7 +157,7 @@ export function NavShell({ children, initialUser }: NavShellProps) {
                   )}
                 >
                   <Icon className="size-4" aria-hidden="true" />
-                  <span>{dict.nav[labelKey]}</span>
+                  <span>{COPY.nav[labelKey]}</span>
                 </Link>
               );
             })}

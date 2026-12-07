@@ -4,7 +4,6 @@ import * as React from "react";
 import { Loader2, Trash2 } from "lucide-react";
 
 import { deleteEntryAction } from "@/app/entries/actions";
-import { useI18n } from "@/components/i18n-provider";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -16,6 +15,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { COPY } from "@/lib/copy";
 
 export interface DeleteEntryDialogProps {
   entryId: string;
@@ -29,7 +29,6 @@ export function DeleteEntryDialog({
   entryId,
   movieTitle,
 }: DeleteEntryDialogProps) {
-  const { dict } = useI18n();
   const [open, setOpen] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [isPending, startTransition] = React.useTransition();
@@ -49,16 +48,16 @@ export function DeleteEntryDialog({
       <DialogTrigger asChild>
         <Button type="button" variant="destructive" size="sm">
           <Trash2 className="size-3.5" aria-hidden="true" />
-          <span>{dict.entryDetail.delete}</span>
+          <span>{COPY.entryDetail.delete}</span>
         </Button>
       </DialogTrigger>
 
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{dict.entryForm.deleteEntryTitle}</DialogTitle>
+          <DialogTitle>{COPY.entryForm.deleteEntryTitle}</DialogTitle>
           <DialogDescription>
             <span className="font-medium text-foreground">{movieTitle}</span> —{" "}
-            {dict.entryForm.deleteEntryDesc}
+            {COPY.entryForm.deleteEntryDesc}
           </DialogDescription>
         </DialogHeader>
 
@@ -71,7 +70,7 @@ export function DeleteEntryDialog({
         <DialogFooter>
           <DialogClose asChild>
             <Button type="button" variant="outline" disabled={isPending}>
-              {dict.entryForm.cancel}
+              {COPY.entryForm.cancel}
             </Button>
           </DialogClose>
           <Button
@@ -83,10 +82,10 @@ export function DeleteEntryDialog({
             {isPending ? (
               <>
                 <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                <span>{dict.entryForm.deleting}</span>
+                <span>{COPY.entryForm.deleting}</span>
               </>
             ) : (
-              <span>{dict.entryForm.confirmDelete}</span>
+              <span>{COPY.entryForm.confirmDelete}</span>
             )}
           </Button>
         </DialogFooter>

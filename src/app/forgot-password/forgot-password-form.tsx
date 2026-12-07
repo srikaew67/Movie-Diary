@@ -9,10 +9,10 @@ import {
   requestPasswordResetAction,
   type ForgotPasswordActionState,
 } from "@/app/login/actions";
-import { useI18n } from "@/components/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { COPY } from "@/lib/copy";
 
 const INITIAL_STATE: ForgotPasswordActionState = { error: null, sent: false };
 
@@ -23,7 +23,6 @@ export interface ForgotPasswordFormProps {
 export function ForgotPasswordForm({
   expiredLink = false,
 }: ForgotPasswordFormProps) {
-  const { dict } = useI18n();
   const [state, formAction, isPending] = useActionState(
     requestPasswordResetAction,
     INITIAL_STATE,
@@ -36,14 +35,14 @@ export function ForgotPasswordForm({
           role="alert"
           className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
         >
-          {dict.forgotPassword.expiredLinkError}
+          {COPY.forgotPassword.expiredLinkError}
         </p>
       ) : null}
 
       <form action={formAction} className="space-y-4">
         <div className="space-y-2">
           <Label htmlFor="identifier">
-            {dict.forgotPassword.identifierLabel}
+            {COPY.forgotPassword.identifierLabel}
           </Label>
           <Input
             id="identifier"
@@ -51,7 +50,7 @@ export function ForgotPasswordForm({
             type="text"
             autoComplete="username"
             required
-            placeholder={dict.forgotPassword.identifierPlaceholder}
+            placeholder={COPY.forgotPassword.identifierPlaceholder}
             className="h-10 bg-background/60"
           />
         </div>
@@ -71,7 +70,7 @@ export function ForgotPasswordForm({
             className="flex items-start gap-2 rounded-lg border border-primary/25 bg-primary/10 px-3 py-2.5 text-sm text-primary"
           >
             <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            <span>{dict.forgotPassword.sentMessage}</span>
+            <span>{COPY.forgotPassword.sentMessage}</span>
           </p>
         ) : null}
 
@@ -81,8 +80,8 @@ export function ForgotPasswordForm({
           className="h-10 w-full font-medium"
         >
           {isPending
-            ? dict.forgotPassword.sending
-            : dict.forgotPassword.sendResetLink}
+            ? COPY.forgotPassword.sending
+            : COPY.forgotPassword.sendResetLink}
         </Button>
       </form>
 
@@ -92,7 +91,7 @@ export function ForgotPasswordForm({
           className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
         >
           <ArrowLeft className="size-3.5" aria-hidden="true" />
-          <span>{dict.forgotPassword.backToLogin}</span>
+          <span>{COPY.forgotPassword.backToLogin}</span>
         </Link>
       </div>
     </div>

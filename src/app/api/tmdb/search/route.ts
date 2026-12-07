@@ -1,8 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { normalizeLocale } from "@/lib/i18n";
-import { getServerLocale } from "@/lib/i18n-server";
 import { requireAllowlistedApiUser } from "@/lib/supabase/api-auth";
 import {
   TmdbUnavailableError,
@@ -49,16 +47,12 @@ export async function GET(request: Request) {
     return NextResponse.json({ results: [] }, { status: 200 });
   }
 
-  const rawLang = searchParams.get("lang");
-  const locale = rawLang
-    ? normalizeLocale(rawLang)
-    : await getServerLocale();
   const rawType = searchParams.get("type");
   const mediaType: ExploreMediaType =
     rawType === "tv" || rawType === "all" ? rawType : "movie";
 
   try {
-    const results = await searchTmdbMovies(parsedQuery.data, locale, mediaType);
+    const results = await searchTmdbMovies(parsedQuery.data, "en", mediaType);
     return NextResponse.json({ results }, { status: 200 });
   } catch (error) {
     if (error instanceof TmdbUnavailableError) {

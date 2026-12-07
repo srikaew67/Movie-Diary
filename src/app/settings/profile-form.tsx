@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { Check, Loader2, Palette, Save, Trash2 } from "lucide-react";
 
 import { updateProfileAction } from "@/app/settings/actions";
-import { useI18n } from "@/components/i18n-provider";
 import {
   PhotoUploader,
   type UploadedPhotoItem,
@@ -22,6 +21,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { COPY } from "@/lib/copy";
 import { cn, resolveAccentColor } from "@/lib/utils";
 
 const ACCENT_PRESETS = [
@@ -53,7 +53,6 @@ export function ProfileSettingsForm({
   initialAvatarPath = null,
   initialAvatarSignedUrl = null,
 }: ProfileSettingsFormProps) {
-  const { dict } = useI18n();
   const router = useRouter();
   const resolvedInitialAccent = resolveAccentColor(
     initialAccentColor,
@@ -147,7 +146,7 @@ export function ProfileSettingsForm({
       setAccentColor(trimmedColor);
       setUploadedAvatar([]);
       setRemovedExistingAvatar(false);
-      setStatusMessage(dict.settings.profileSaved);
+      setStatusMessage(COPY.settings.profileSaved);
       window.dispatchEvent(new Event(PROFILE_UPDATED_EVENT));
       router.refresh();
     });
@@ -159,9 +158,9 @@ export function ProfileSettingsForm({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-1">
             <CardTitle className="font-heading text-xl">
-              {dict.settings.profileTitle}
+              {COPY.settings.profileTitle}
             </CardTitle>
-            <CardDescription>{dict.settings.profileDesc}</CardDescription>
+            <CardDescription>{COPY.settings.profileDesc}</CardDescription>
           </div>
           <span
             className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-background py-1 pr-3 pl-1.5 text-xs font-medium text-foreground"
@@ -190,10 +189,10 @@ export function ProfileSettingsForm({
               />
               <div className="min-w-0 flex-1 space-y-1">
                 <p className="text-sm font-medium text-foreground">
-                  {dict.settings.avatarLabel}
+                  {COPY.settings.avatarLabel}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {dict.settings.avatarDesc}
+                  {COPY.settings.avatarDesc}
                 </p>
                 {hasExistingAvatar && uploadedAvatar.length === 0 ? (
                   <Button
@@ -207,7 +206,7 @@ export function ProfileSettingsForm({
                     className="h-7 gap-1 px-2 text-xs text-destructive hover:text-destructive"
                   >
                     <Trash2 className="size-3.5" aria-hidden="true" />
-                    <span>{dict.settings.removePhoto}</span>
+                    <span>{COPY.settings.removePhoto}</span>
                   </Button>
                 ) : null}
               </div>
@@ -233,7 +232,7 @@ export function ProfileSettingsForm({
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="settings-display-name">
-              {dict.settings.displayName}
+              {COPY.settings.displayName}
             </Label>
             <Input
               id="settings-display-name"
@@ -257,7 +256,7 @@ export function ProfileSettingsForm({
           <div className="space-y-3">
             <Label className="inline-flex items-center gap-1.5">
               <Palette className="size-4 text-muted-foreground" aria-hidden="true" />
-              <span>{dict.settings.accentColor}</span>
+              <span>{COPY.settings.accentColor}</span>
             </Label>
 
             <div
@@ -372,7 +371,7 @@ export function ProfileSettingsForm({
                 <Save className="size-4" aria-hidden="true" />
               )}
               <span>
-                {isPending ? dict.settings.saving : dict.settings.saveProfile}
+                {isPending ? COPY.settings.saving : COPY.settings.saveProfile}
               </span>
             </Button>
           </div>

@@ -8,8 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { getDictionary } from "@/lib/i18n";
-import { getServerLocale } from "@/lib/i18n-server";
+import { COPY } from "@/lib/copy";
 
 export default async function ForgotPasswordPage({
   searchParams,
@@ -18,8 +17,6 @@ export default async function ForgotPasswordPage({
 } = {}) {
   const resolvedSearchParams = searchParams ? await searchParams : undefined;
   const expiredLink = resolvedSearchParams?.error === "expired";
-  const locale = await getServerLocale();
-  const dict = getDictionary(locale);
 
   return (
     <main
@@ -35,9 +32,9 @@ export default async function ForgotPasswordPage({
             </div>
             <div className="space-y-1">
               <CardTitle className="font-heading text-2xl tracking-tight">
-                {dict.forgotPassword.title}
+                {COPY.forgotPassword.title}
               </CardTitle>
-              <CardDescription>{dict.forgotPassword.subtitle}</CardDescription>
+              <CardDescription>{COPY.forgotPassword.subtitle}</CardDescription>
             </div>
           </CardHeader>
           <CardContent className="pt-5">

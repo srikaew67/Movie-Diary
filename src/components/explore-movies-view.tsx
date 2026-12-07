@@ -17,7 +17,6 @@ import {
 import { toast } from "sonner";
 
 import { addToWatchlistAction } from "@/app/watchlist/actions";
-import { useI18n } from "@/components/i18n-provider";
 import { TmdbRatingBadge } from "@/components/imdb-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,6 +29,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { COPY } from "@/lib/copy";
 import {
   getTmdbGenres,
   getTmdbPosterUrl,
@@ -105,7 +105,6 @@ export function ExploreMoviesView({
   initialWatchedKeys,
   initialError = null,
 }: ExploreMoviesViewProps) {
-  const { locale, dict } = useI18n();
   const [movies, setMovies] = React.useState<TmdbMovieResult[]>(initialMovies);
   const [page, setPage] = React.useState(initialPage);
   const [totalPages, setTotalPages] = React.useState(initialTotalPages);
@@ -131,8 +130,8 @@ export function ExploreMoviesView({
   );
 
   const genres = React.useMemo(
-    () => getTmdbGenres(locale, mediaType),
-    [locale, mediaType],
+    () => getTmdbGenres("en", mediaType),
+    [mediaType],
   );
   const requestIdRef = React.useRef(0);
 
@@ -169,7 +168,7 @@ export function ExploreMoviesView({
           category: nextCategory,
           type: nextMediaType,
           page: String(nextPage),
-          lang: locale,
+          lang: "en",
         });
         if (nextGenreId) {
           params.set("genre", String(nextGenreId));
@@ -196,7 +195,7 @@ export function ExploreMoviesView({
         ) {
           setError(
             ("error" in payload && payload.error) ||
-              dict.explore.unavailableError,
+              COPY.explore.unavailableError,
           );
           return;
         }
@@ -209,7 +208,7 @@ export function ExploreMoviesView({
         setTotalPages(typed.totalPages);
       } catch {
         if (requestIdRef.current === reqId) {
-          setError(dict.explore.unavailableError);
+          setError(COPY.explore.unavailableError);
         }
       } finally {
         if (requestIdRef.current === reqId) {
@@ -218,30 +217,30 @@ export function ExploreMoviesView({
         }
       }
     },
-    [dict.explore.unavailableError, locale],
+    [],
   );
 
   const getMediaTypeLabel = (value: ExploreMediaType): string => {
     switch (value) {
       case "all":
-        return dict.explore.mediaAll;
+        return COPY.explore.mediaAll;
       case "movie":
-        return dict.explore.mediaMovies;
+        return COPY.explore.mediaMovies;
       case "tv":
-        return dict.explore.mediaSeries;
+        return COPY.explore.mediaSeries;
     }
   };
 
   const getCategoryLabel = (value: ExploreCategory): string => {
     switch (value) {
       case "trending":
-        return dict.explore.trending;
+        return COPY.explore.trending;
       case "now_playing":
-        return dict.explore.nowPlaying;
+        return COPY.explore.nowPlaying;
       case "top_rated":
-        return dict.explore.topRated;
+        return COPY.explore.topRated;
       case "upcoming":
-        return dict.explore.upcoming;
+        return COPY.explore.upcoming;
     }
   };
 
@@ -356,9 +355,9 @@ export function ExploreMoviesView({
       }
 
       setWatchlistKeys((prev) => new Set(prev).add(key));
-      toast.success(dict.explore.addedToWatchlistToast(movie.title));
+      toast.success(COPY.explore.addedToWatchlistToast(movie.title));
     } catch {
-      toast.error(dict.explore.unavailableError);
+      toast.error(COPY.explore.unavailableError);
     } finally {
       setAddingKeys((prev) => {
         const next = new Set(prev);
@@ -436,13 +435,13 @@ export function ExploreMoviesView({
                 type="search"
                 value={searchInput}
                 onChange={(event) => setSearchInput(event.target.value)}
-                placeholder={dict.explore.searchPlaceholder}
-                aria-label={dict.explore.searchPlaceholder}
+                placeholder={COPY.explore.searchPlaceholder}
+                aria-label={COPY.explore.searchPlaceholder}
                 className="h-9 bg-background pl-9"
               />
             </div>
             <Button type="submit" size="sm" variant="secondary" className="h-9">
-              {dict.explore.searchBtn}
+              {COPY.explore.searchBtn}
             </Button>
             {activeQuery ? (
               <Button
@@ -451,7 +450,7 @@ export function ExploreMoviesView({
                 variant="ghost"
                 onClick={handleClearSearch}
                 className="h-9 px-2.5"
-                aria-label={dict.explore.clearSearch}
+                aria-label={COPY.explore.clearSearch}
               >
                 <X className="size-4" aria-hidden="true" />
               </Button>
@@ -460,12 +459,12 @@ export function ExploreMoviesView({
 
           <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
             <select
-              aria-label={dict.explore.allGenres}
+              aria-label={COPY.explore.allGenres}
               value={genreId ? String(genreId) : ""}
               onChange={(event) => handleGenreChange(event.target.value)}
               className="h-9 rounded-lg border border-input bg-background px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
             >
-              <option value="">{dict.explore.allGenres}</option>
+              <option value="">{COPY.explore.allGenres}</option>
               {genres.map((genre) => (
                 <option key={genre.id} value={String(genre.id)}>
                   {genre.name}
@@ -474,17 +473,17 @@ export function ExploreMoviesView({
             </select>
 
             <select
-              aria-label={dict.explore.sortLabel}
+              aria-label={COPY.explore.sortLabel}
               value={sort ?? ""}
               onChange={(event) => handleSortChange(event.target.value)}
               className="h-9 rounded-lg border border-input bg-background px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
             >
-              <option value="">{dict.explore.sortPopular}</option>
+              <option value="">{COPY.explore.sortPopular}</option>
               <option value="vote_average.desc">
-                {dict.explore.sortTopRated}
+                {COPY.explore.sortTopRated}
               </option>
               <option value="primary_release_date.desc">
-                {dict.explore.sortNewest}
+                {COPY.explore.sortNewest}
               </option>
             </select>
           </div>
@@ -519,10 +518,10 @@ export function ExploreMoviesView({
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 px-6 py-14 text-center">
           <Sparkles className="mb-3 size-8 text-primary/70" aria-hidden="true" />
           <h2 className="font-heading text-xl font-semibold text-foreground">
-            {dict.explore.emptyTitle}
+            {COPY.explore.emptyTitle}
           </h2>
           <p className="mt-1.5 max-w-md text-sm text-muted-foreground">
-            {dict.explore.emptyDesc}
+            {COPY.explore.emptyDesc}
           </p>
         </div>
       ) : (
@@ -542,7 +541,7 @@ export function ExploreMoviesView({
               >
                 <button
                   type="button"
-                  aria-label={dict.explore.detailsFor(movie.title)}
+                  aria-label={COPY.explore.detailsFor(movie.title)}
                   onClick={() => setDetailMovie(movie)}
                   className="group flex flex-1 flex-col text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
@@ -565,7 +564,7 @@ export function ExploreMoviesView({
                     <div className="absolute top-2 left-2 flex flex-wrap gap-1">
                       {isSeries ? (
                         <span className="inline-flex items-center rounded-full bg-primary/90 px-2 py-0.5 text-[10px] font-semibold text-primary-foreground shadow-xs">
-                          {dict.explore.seriesBadge}
+                          {COPY.explore.seriesBadge}
                         </span>
                       ) : null}
                       {isWatched ? (
@@ -574,7 +573,7 @@ export function ExploreMoviesView({
                             className="size-3 text-emerald-600 dark:text-emerald-400"
                             aria-hidden="true"
                           />
-                          <span>{dict.explore.watchedBadge}</span>
+                          <span>{COPY.explore.watchedBadge}</span>
                         </span>
                       ) : null}
                     </div>
@@ -627,17 +626,17 @@ export function ExploreMoviesView({
                           className="size-3 animate-spin"
                           aria-hidden="true"
                         />
-                        <span>{dict.explore.addingWatchlist}</span>
+                        <span>{COPY.explore.addingWatchlist}</span>
                       </>
                     ) : inWatchlist ? (
                       <>
                         <BookmarkCheck className="size-3" aria-hidden="true" />
-                        <span>{dict.explore.inWatchlist}</span>
+                        <span>{COPY.explore.inWatchlist}</span>
                       </>
                     ) : (
                       <>
                         <Bookmark className="size-3" aria-hidden="true" />
-                        <span>{dict.explore.addWatchlist}</span>
+                        <span>{COPY.explore.addWatchlist}</span>
                       </>
                     )}
                   </Button>
@@ -645,7 +644,7 @@ export function ExploreMoviesView({
                   <Button asChild size="xs" className="flex-1 gap-1">
                     <Link href={getLogEntryHref(movie)}>
                       <PlusCircle className="size-3" aria-hidden="true" />
-                      <span>{dict.explore.logMovie}</span>
+                      <span>{COPY.explore.logMovie}</span>
                     </Link>
                   </Button>
                 </div>
@@ -680,10 +679,10 @@ export function ExploreMoviesView({
                   className="mr-2 size-4 animate-spin"
                   aria-hidden="true"
                 />
-                <span>{dict.explore.loading}</span>
+                <span>{COPY.explore.loading}</span>
               </>
             ) : (
-              <span>{dict.explore.loadMore}</span>
+              <span>{COPY.explore.loadMore}</span>
             )}
           </Button>
         </div>
@@ -735,7 +734,7 @@ export function ExploreMoviesView({
                   <div className="flex flex-wrap items-center gap-2">
                     {detailMovie.mediaType === "tv" ? (
                       <Badge variant="default" className="text-xs">
-                        {dict.explore.seriesBadge}
+                        {COPY.explore.seriesBadge}
                       </Badge>
                     ) : null}
                     {detailMovie.tmdbRating != null ? (
@@ -747,7 +746,7 @@ export function ExploreMoviesView({
                     {watchedKeys.has(getMediaKey(detailMovie)) ? (
                       <Badge variant="secondary" className="gap-1">
                         <Check className="size-3" aria-hidden="true" />
-                        <span>{dict.explore.watchedBadge}</span>
+                        <span>{COPY.explore.watchedBadge}</span>
                       </Badge>
                     ) : null}
                   </div>
@@ -767,7 +766,7 @@ export function ExploreMoviesView({
                   ) : null}
 
                   <p className="text-sm leading-relaxed text-muted-foreground">
-                    {detailMovie.overview ?? dict.explore.noSynopsis}
+                    {detailMovie.overview ?? COPY.explore.noSynopsis}
                   </p>
                 </div>
               </div>
@@ -790,12 +789,12 @@ export function ExploreMoviesView({
                   {watchlistKeys.has(getMediaKey(detailMovie)) ? (
                     <>
                       <BookmarkCheck className="size-4" aria-hidden="true" />
-                      <span>{dict.explore.inWatchlist}</span>
+                      <span>{COPY.explore.inWatchlist}</span>
                     </>
                   ) : (
                     <>
                       <Bookmark className="size-4" aria-hidden="true" />
-                      <span>{dict.explore.addWatchlist}</span>
+                      <span>{COPY.explore.addWatchlist}</span>
                     </>
                   )}
                 </Button>
@@ -803,7 +802,7 @@ export function ExploreMoviesView({
                 <Button asChild className="gap-1.5">
                   <Link href={getLogEntryHref(detailMovie)}>
                     <PlusCircle className="size-4" aria-hidden="true" />
-                    <span>{dict.explore.logMovie}</span>
+                    <span>{COPY.explore.logMovie}</span>
                   </Link>
                 </Button>
               </DialogFooter>

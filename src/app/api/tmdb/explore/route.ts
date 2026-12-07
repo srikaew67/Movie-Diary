@@ -1,8 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { normalizeLocale } from "@/lib/i18n";
-import { getServerLocale } from "@/lib/i18n-server";
 import { requireAllowlistedApiUser } from "@/lib/supabase/api-auth";
 import {
   TmdbUnavailableError,
@@ -51,9 +49,6 @@ export async function GET(request: Request) {
     );
   }
 
-  const rawLang = searchParams.get("lang");
-  const locale = rawLang ? normalizeLocale(rawLang) : await getServerLocale();
-
   try {
     const data = await exploreTmdbMovies({
       category: (parsed.data.category as ExploreCategory) ?? "trending",
@@ -62,7 +57,7 @@ export async function GET(request: Request) {
       sort: (parsed.data.sort as ExploreSort) ?? null,
       query: parsed.data.q ?? null,
       page: parsed.data.page ?? 1,
-      locale,
+      locale: "en",
     });
     return NextResponse.json(data, { status: 200 });
   } catch (error) {

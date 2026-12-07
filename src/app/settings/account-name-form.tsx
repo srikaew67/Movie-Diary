@@ -5,12 +5,12 @@ import { useRouter } from "next/navigation";
 import { Check, Loader2, Save } from "lucide-react";
 
 import { updateAccountNameAction } from "@/app/settings/actions";
-import { useI18n } from "@/components/i18n-provider";
 import { PROFILE_UPDATED_EVENT } from "@/components/profile-menu-toggle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { isValidAccountName, normalizeAccountName } from "@/lib/account-name";
+import { COPY } from "@/lib/copy";
 
 export interface AccountNameFormProps {
   initialUsername: string | null;
@@ -22,7 +22,6 @@ export function AccountNameForm({
   userEmail,
 }: AccountNameFormProps) {
   const router = useRouter();
-  const { dict } = useI18n();
   const [savedUsername, setSavedUsername] = React.useState(
     initialUsername ?? "",
   );
@@ -46,7 +45,7 @@ export function AccountNameForm({
     setSuccessMessage(null);
 
     if (!isValidAccountName(normalizedInput)) {
-      setError(dict.settings.accountNameInvalid);
+      setError(COPY.settings.accountNameInvalid);
       return;
     }
 
@@ -57,9 +56,9 @@ export function AccountNameForm({
       });
       if (result.error || !result.success) {
         if (result.error === "This account name is already taken.") {
-          setError(dict.settings.accountNameTaken);
+          setError(COPY.settings.accountNameTaken);
         } else {
-          setError(result.error ?? dict.settings.accountNameInvalid);
+          setError(result.error ?? COPY.settings.accountNameInvalid);
         }
         return;
       }
@@ -67,7 +66,7 @@ export function AccountNameForm({
       const nextSavedUsername = result.username ?? normalizedInput;
       setUsername(nextSavedUsername);
       setSavedUsername(nextSavedUsername);
-      setSuccessMessage(dict.settings.accountNameSaved);
+      setSuccessMessage(COPY.settings.accountNameSaved);
       window.dispatchEvent(new Event(PROFILE_UPDATED_EVENT));
       router.refresh();
     } catch {
@@ -81,19 +80,19 @@ export function AccountNameForm({
     <div className="space-y-4">
       <div className="space-y-1 text-sm">
         <p className="text-xs font-medium text-muted-foreground">
-          {dict.settings.emailLabel}
+          {COPY.settings.emailLabel}
         </p>
         <p className="font-medium text-foreground">
           {userEmail ?? "Authenticated member"}
         </p>
         <p className="text-xs text-muted-foreground">
-          {dict.settings.allowlistedSession}
+          {COPY.settings.allowlistedSession}
         </p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-3" noValidate>
         <div className="space-y-2">
-          <Label htmlFor="account-name">{dict.settings.accountNameLabel}</Label>
+          <Label htmlFor="account-name">{COPY.settings.accountNameLabel}</Label>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <Input
               id="account-name"
@@ -104,7 +103,7 @@ export function AccountNameForm({
                 if (error) setError(null);
                 if (successMessage) setSuccessMessage(null);
               }}
-              placeholder={dict.settings.accountNamePlaceholder}
+              placeholder={COPY.settings.accountNamePlaceholder}
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
@@ -120,18 +119,18 @@ export function AccountNameForm({
               {isPending ? (
                 <>
                   <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                  <span>{dict.settings.saving}</span>
+                  <span>{COPY.settings.saving}</span>
                 </>
               ) : (
                 <>
                   <Save className="size-4" aria-hidden="true" />
-                  <span>{dict.settings.saveAccountName}</span>
+                  <span>{COPY.settings.saveAccountName}</span>
                 </>
               )}
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">
-            {dict.settings.accountNameDesc}
+            {COPY.settings.accountNameDesc}
           </p>
         </div>
 

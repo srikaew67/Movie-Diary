@@ -4,7 +4,6 @@ import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Search, SlidersHorizontal, X } from "lucide-react";
 
-import { useI18n } from "@/components/i18n-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +19,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { RATING_MAX, RATING_MIN, RATING_STEP } from "@/lib/config";
+import { COPY } from "@/lib/copy";
 import { cn } from "@/lib/utils";
 
 export interface TimelineFiltersProps {
@@ -101,7 +101,6 @@ function FilterFields({
   onMaxScoreBlur,
   className,
 }: FilterFieldsProps) {
-  const { dict } = useI18n();
   const yearOptions = React.useMemo(() => {
     const years = new Set(availableYears);
     if (currentYear && /^\d{4}$/.test(currentYear)) {
@@ -125,16 +124,16 @@ function FilterFields({
     <div className={cn("grid gap-3", className)}>
       <div className="space-y-1.5">
         <Label htmlFor="filter-year" className="text-xs text-muted-foreground">
-          {dict.home.yearLabel}
+          {COPY.home.yearLabel}
         </Label>
         <select
           id="filter-year"
-          aria-label={dict.home.yearLabel}
+          aria-label={COPY.home.yearLabel}
           value={currentYear}
           onChange={(event) => onYearChange(event.target.value)}
           className={SELECT_CLASS_NAME}
         >
-          <option value="">{dict.home.allYears}</option>
+          <option value="">{COPY.home.allYears}</option>
           {yearOptions.map((year) => (
             <option key={year} value={String(year)}>
               {year}
@@ -145,16 +144,16 @@ function FilterFields({
 
       <div className="space-y-1.5">
         <Label htmlFor="filter-genre" className="text-xs text-muted-foreground">
-          {dict.home.genreLabel}
+          {COPY.home.genreLabel}
         </Label>
         <select
           id="filter-genre"
-          aria-label={dict.home.genreLabel}
+          aria-label={COPY.home.genreLabel}
           value={currentGenre}
           onChange={(event) => onGenreChange(event.target.value)}
           className={SELECT_CLASS_NAME}
         >
-          <option value="">{dict.home.allGenres}</option>
+          <option value="">{COPY.home.allGenres}</option>
           {genreOptions.map((genre) => (
             <option key={genre} value={genre}>
               {genre}
@@ -168,7 +167,7 @@ function FilterFields({
           htmlFor="filter-min-score"
           className="text-xs text-muted-foreground"
         >
-          {dict.home.minScore}
+          {COPY.home.minScore}
         </Label>
         <Input
           id="filter-min-score"
@@ -178,7 +177,7 @@ function FilterFields({
           max={RATING_MAX}
           step={RATING_STEP}
           placeholder={RATING_MIN.toFixed(1)}
-          aria-label={dict.home.minScore}
+          aria-label={COPY.home.minScore}
           value={minScoreDraft}
           onChange={(event) => onMinScoreChange(event.target.value)}
           onBlur={onMinScoreBlur}
@@ -191,7 +190,7 @@ function FilterFields({
           htmlFor="filter-max-score"
           className="text-xs text-muted-foreground"
         >
-          {dict.home.maxScore}
+          {COPY.home.maxScore}
         </Label>
         <Input
           id="filter-max-score"
@@ -201,7 +200,7 @@ function FilterFields({
           max={RATING_MAX}
           step={RATING_STEP}
           placeholder={RATING_MAX.toFixed(1)}
-          aria-label={dict.home.maxScore}
+          aria-label={COPY.home.maxScore}
           value={maxScoreDraft}
           onChange={(event) => onMaxScoreChange(event.target.value)}
           onBlur={onMaxScoreBlur}
@@ -288,7 +287,6 @@ export function TimelineFilters({
   availableGenres,
 }: TimelineFiltersProps) {
   const pathname = usePathname() ?? "/";
-  const { dict } = useI18n();
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -411,7 +409,7 @@ export function TimelineFilters({
           role="search"
         >
           <Label htmlFor="timeline-search" className="sr-only">
-            {dict.home.searchLabel}
+            {COPY.home.searchLabel}
           </Label>
           <Search
             className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -422,8 +420,8 @@ export function TimelineFilters({
             type="search"
             value={searchText}
             onChange={(event) => handleSearchChange(event.target.value)}
-            placeholder={dict.home.searchPlaceholder}
-            aria-label={dict.home.searchLabel}
+            placeholder={COPY.home.searchPlaceholder}
+            aria-label={COPY.home.searchLabel}
             className="h-9 pl-9"
           />
         </form>
@@ -438,7 +436,7 @@ export function TimelineFilters({
                 className="h-9 gap-1.5 md:hidden"
               >
                 <SlidersHorizontal className="size-4" aria-hidden="true" />
-                <span>{dict.home.filtersButton}</span>
+                <span>{COPY.home.filtersButton}</span>
                 {drawerActiveCount > 0 ? (
                   <Badge variant="secondary" className="ml-0.5 px-1.5 text-xs">
                     {drawerActiveCount}
@@ -449,9 +447,9 @@ export function TimelineFilters({
 
             <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-2xl">
               <SheetHeader>
-                <SheetTitle>{dict.home.filtersHeading}</SheetTitle>
+                <SheetTitle>{COPY.home.filtersHeading}</SheetTitle>
                 <SheetDescription>
-                  {dict.home.subtitle}
+                  {COPY.home.subtitle}
                 </SheetDescription>
               </SheetHeader>
 
@@ -478,7 +476,7 @@ export function TimelineFilters({
               className="h-9 gap-1 text-muted-foreground hover:text-foreground"
             >
               <X className="size-3.5" aria-hidden="true" />
-              <span>{dict.home.clearFilters}</span>
+              <span>{COPY.home.clearFilters}</span>
             </Button>
           ) : null}
         </div>

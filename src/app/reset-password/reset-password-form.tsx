@@ -5,10 +5,10 @@ import { useRouter } from "next/navigation";
 import { Check, Loader2 } from "lucide-react";
 
 import { resetPasswordAction } from "@/app/reset-password/actions";
-import { useI18n } from "@/components/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { COPY } from "@/lib/copy";
 import {
   getLocalizedPasswordIssueMessage,
   PASSWORD_MIN_LENGTH,
@@ -21,7 +21,6 @@ export interface ResetPasswordFormProps {
 
 export function ResetPasswordForm({ userEmail }: ResetPasswordFormProps) {
   const router = useRouter();
-  const { dict } = useI18n();
   const [newPassword, setNewPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
@@ -37,7 +36,7 @@ export function ResetPasswordForm({ userEmail }: ResetPasswordFormProps) {
 
     const issue = validatePasswordPair(newPassword, confirmPassword);
     if (issue) {
-      setError(getLocalizedPasswordIssueMessage(issue, dict.settings));
+      setError(getLocalizedPasswordIssueMessage(issue, COPY.settings));
       return;
     }
 
@@ -49,11 +48,11 @@ export function ResetPasswordForm({ userEmail }: ResetPasswordFormProps) {
       });
 
       if (result.error || !result.success) {
-        setError(result.error ?? dict.settings.passwordTooShort);
+        setError(result.error ?? COPY.settings.passwordTooShort);
         return;
       }
 
-      setSuccessMessage(dict.resetPassword.successMessage);
+      setSuccessMessage(COPY.resetPassword.successMessage);
       router.push("/");
       router.refresh();
     } catch {
@@ -67,13 +66,13 @@ export function ResetPasswordForm({ userEmail }: ResetPasswordFormProps) {
     <form onSubmit={handleSubmit} className="space-y-4" noValidate>
       {userEmail ? (
         <p className="text-center text-xs text-muted-foreground">
-          {dict.resetPassword.subtitle(userEmail)}
+          {COPY.resetPassword.subtitle(userEmail)}
         </p>
       ) : null}
 
       <div className="space-y-2">
         <Label htmlFor="reset-new-password">
-          {dict.resetPassword.newPasswordLabel}
+          {COPY.resetPassword.newPasswordLabel}
         </Label>
         <Input
           id="reset-new-password"
@@ -92,7 +91,7 @@ export function ResetPasswordForm({ userEmail }: ResetPasswordFormProps) {
 
       <div className="space-y-2">
         <Label htmlFor="reset-confirm-password">
-          {dict.resetPassword.confirmPasswordLabel}
+          {COPY.resetPassword.confirmPasswordLabel}
         </Label>
         <Input
           id="reset-confirm-password"
@@ -136,10 +135,10 @@ export function ResetPasswordForm({ userEmail }: ResetPasswordFormProps) {
         {isPending ? (
           <>
             <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />
-            <span>{dict.resetPassword.saving}</span>
+            <span>{COPY.resetPassword.saving}</span>
           </>
         ) : (
-          <span>{dict.resetPassword.saveNewPassword}</span>
+          <span>{COPY.resetPassword.saveNewPassword}</span>
         )}
       </Button>
     </form>

@@ -4,11 +4,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { Calendar, Film, Lock, MapPin, Sparkles } from "lucide-react";
 
-import { useI18n } from "@/components/i18n-provider";
 import { TmdbRatingBadge } from "@/components/imdb-badge";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { StarRatingDisplay } from "@/components/star-rating-display";
 import { Badge } from "@/components/ui/badge";
+import { COPY } from "@/lib/copy";
 import { formatWatchedDate } from "@/lib/date";
 import type { DiaryEntry, DiaryRatingView, EntryProfile } from "@/lib/entries";
 import { getTmdbPosterUrl } from "@/lib/tmdb";
@@ -197,20 +197,19 @@ function resolveOwnerPartnerRatings(entry: DiaryEntry): {
  * and 2-line owner/partner star ratings (respecting blind-rating hiding).
  */
 export function EntryCard({ entry, view = "grid" }: EntryCardProps) {
-  const { locale, dict } = useI18n();
   const isList = view === "list";
   const tmdbPosterUrl = getTmdbPosterUrl(entry.movie.poster_path, "w342");
   const posterUrl = tmdbPosterUrl ?? entry.posterSignedUrl ?? null;
-  const formattedDate = formatWatchedDate(entry.watched_on, locale);
+  const formattedDate = formatWatchedDate(entry.watched_on, "en");
   const { ownerRating, partnerRoleRating } = resolveOwnerPartnerRatings(entry);
   const ownerLabel =
     ownerRating?.profile?.display_name?.trim() ||
     entry.ownerProfile?.display_name?.trim() ||
-    dict.entryCard.member1;
+    COPY.entryCard.member1;
   const partnerLabel =
     partnerRoleRating?.profile?.display_name?.trim() ||
     entry.partnerProfile?.display_name?.trim() ||
-    dict.entryCard.member2;
+    COPY.entryCard.member2;
 
   return (
     <Link
@@ -261,7 +260,7 @@ export function EntryCard({ entry, view = "grid" }: EntryCardProps) {
             <div className="flex flex-wrap gap-1.5 pt-0.5">
               {entry.movie.media_type === "tv" ? (
                 <Badge variant="default" className="text-[11px]">
-                  {dict.entryCard.seriesBadge}
+                  {COPY.entryCard.seriesBadge}
                 </Badge>
               ) : null}
               {entry.watched_where ? (
@@ -303,7 +302,7 @@ export function EntryCard({ entry, view = "grid" }: EntryCardProps) {
             fallbackColor="#a84b2f"
             variantClassName="border-primary/25 bg-primary/5"
             scoreClassName="text-primary"
-            hiddenLabel={dict.entryCard.hidden}
+            hiddenLabel={COPY.entryCard.hidden}
           />
           <RatingBadge
             testId="partner-rating-row"
@@ -313,7 +312,7 @@ export function EntryCard({ entry, view = "grid" }: EntryCardProps) {
             fallbackColor="#4A7C7C"
             variantClassName="border-teal-700/20 bg-teal-700/5 dark:border-teal-400/20 dark:bg-teal-400/5"
             scoreClassName="text-teal-800 dark:text-teal-300"
-            hiddenLabel={dict.entryCard.hidden}
+            hiddenLabel={COPY.entryCard.hidden}
           />
         </div>
       </div>

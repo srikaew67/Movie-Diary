@@ -3,8 +3,7 @@ import { Compass } from "lucide-react";
 
 import { ExploreMoviesView } from "@/components/explore-movies-view";
 import { NavShell } from "@/components/nav-shell";
-import { getDictionary } from "@/lib/i18n";
-import { getServerLocale } from "@/lib/i18n-server";
+import { COPY } from "@/lib/copy";
 import { getNavShellUser } from "@/lib/nav-user";
 import {
   getCurrentUser,
@@ -43,9 +42,6 @@ export default async function ExplorePage() {
     redirect("/login");
   }
 
-  const locale = await getServerLocale();
-  const dict = getDictionary(locale);
-
   let exploreData: TmdbExploreResponse = {
     results: [],
     page: 1,
@@ -58,7 +54,7 @@ export default async function ExplorePage() {
       category: "trending",
       mediaType: "all",
       page: 1,
-      locale,
+      locale: "en",
     }).catch(() => null),
     supabase
       .from("watchlist")
@@ -71,7 +67,7 @@ export default async function ExplorePage() {
   if (exploreResult) {
     exploreData = exploreResult;
   } else {
-    initialError = dict.explore.unavailableError;
+    initialError = COPY.explore.unavailableError;
   }
 
   const initialWatchlistKeys = extractMediaKeys(
@@ -87,10 +83,10 @@ export default async function ExplorePage() {
         <div className="space-y-1">
           <h1 className="flex items-center gap-2.5 font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
             <Compass className="size-7 text-primary" aria-hidden="true" />
-            <span>{dict.explore.title}</span>
+            <span>{COPY.explore.title}</span>
           </h1>
           <p className="text-sm text-muted-foreground">
-            {dict.explore.subtitle}
+            {COPY.explore.subtitle}
           </p>
         </div>
 

@@ -5,8 +5,7 @@ import { AddToWatchlistForm } from "@/app/watchlist/add-to-watchlist-form";
 import { NavShell } from "@/components/nav-shell";
 import { Badge } from "@/components/ui/badge";
 import { WatchlistCard } from "@/components/watchlist-card";
-import { getDictionary } from "@/lib/i18n";
-import { getServerLocale } from "@/lib/i18n-server";
+import { COPY } from "@/lib/copy";
 import { getNavShellUser } from "@/lib/nav-user";
 import { getCurrentUser } from "@/lib/supabase/request-context";
 import { getActiveWatchlist } from "@/lib/watchlist";
@@ -20,13 +19,10 @@ export default async function WatchlistPage() {
     redirect("/login");
   }
 
-  const [locale, items, navUser] = await Promise.all([
-    getServerLocale(),
+  const [items, navUser] = await Promise.all([
     getActiveWatchlist(),
     getNavShellUser(),
   ]);
-
-  const dict = getDictionary(locale);
 
   return (
     <NavShell initialUser={navUser}>
@@ -35,19 +31,19 @@ export default async function WatchlistPage() {
           <div className="space-y-1">
             <div className="flex items-center gap-2.5">
               <h1 className="font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
-                {dict.watchlist.title}
+                {COPY.watchlist.title}
               </h1>
               {items.length > 0 ? (
                 <Badge variant="secondary" className="tabular-nums">
                   {items.length}{" "}
                   {items.length === 1
-                    ? dict.watchlist.filmSingular
-                    : dict.watchlist.filmPlural}
+                    ? COPY.watchlist.filmSingular
+                    : COPY.watchlist.filmPlural}
                 </Badge>
               ) : null}
             </div>
             <p className="text-sm text-muted-foreground">
-              {dict.watchlist.subtitle}
+              {COPY.watchlist.subtitle}
             </p>
           </div>
         </header>
@@ -61,10 +57,10 @@ export default async function WatchlistPage() {
             </div>
             <div className="space-y-1">
               <h2 className="font-heading text-xl font-semibold text-foreground">
-                {dict.watchlist.emptyTitle}
+                {COPY.watchlist.emptyTitle}
               </h2>
               <p className="max-w-md text-sm text-muted-foreground">
-                {dict.watchlist.emptyDesc}
+                {COPY.watchlist.emptyDesc}
               </p>
             </div>
           </div>

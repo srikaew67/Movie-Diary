@@ -4,7 +4,6 @@ import * as React from "react";
 import { Loader2, Pencil, Star } from "lucide-react";
 
 import { upsertMyRatingAction } from "@/app/entries/actions";
-import { useI18n } from "@/components/i18n-provider";
 import { RatingInput } from "@/components/rating-input";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,6 +15,7 @@ import {
 } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { COPY } from "@/lib/copy";
 
 export interface MyRatingFormProps {
   entryId: string;
@@ -36,7 +36,6 @@ export function MyRatingForm({
   hasExistingRating,
   blindRatingActive = false,
 }: MyRatingFormProps) {
-  const { dict } = useI18n();
   const [isOpen, setIsOpen] = React.useState(!hasExistingRating);
   const [score, setScore] = React.useState<number | null>(initialScore ?? 3.5);
   const [note, setNote] = React.useState(initialNote ?? "");
@@ -50,7 +49,7 @@ export function MyRatingForm({
     setSavedMessage(null);
 
     if (score === null) {
-      setError(dict.ratingForm.chooseScoreError);
+      setError(COPY.ratingForm.chooseScoreError);
       return;
     }
 
@@ -66,7 +65,7 @@ export function MyRatingForm({
         return;
       }
 
-      setSavedMessage(dict.ratingForm.ratingSaved);
+      setSavedMessage(COPY.ratingForm.ratingSaved);
       setIsOpen(false);
     });
   };
@@ -78,7 +77,7 @@ export function MyRatingForm({
           {savedMessage ? (
             <span className="font-medium text-primary">{savedMessage}</span>
           ) : (
-            <span>{dict.ratingForm.revisePrompt}</span>
+            <span>{COPY.ratingForm.revisePrompt}</span>
           )}
         </div>
         <Button
@@ -91,7 +90,7 @@ export function MyRatingForm({
           }}
         >
           <Pencil className="size-3.5" aria-hidden="true" />
-          <span>{dict.ratingForm.editMyRating}</span>
+          <span>{COPY.ratingForm.editMyRating}</span>
         </Button>
       </div>
     );
@@ -106,14 +105,14 @@ export function MyRatingForm({
               <Star className="size-4 text-primary" aria-hidden="true" />
               <span>
                 {hasExistingRating
-                  ? dict.ratingForm.editYourRating
-                  : dict.ratingForm.rateNow}
+                  ? COPY.ratingForm.editYourRating
+                  : COPY.ratingForm.rateNow}
               </span>
             </CardTitle>
             <CardDescription>
               {blindRatingActive && !hasExistingRating
-                ? dict.ratingForm.blindPrompt
-                : dict.ratingForm.regularPrompt}
+                ? COPY.ratingForm.blindPrompt
+                : COPY.ratingForm.regularPrompt}
             </CardDescription>
           </div>
           {hasExistingRating ? (
@@ -123,7 +122,7 @@ export function MyRatingForm({
               size="sm"
               onClick={() => setIsOpen(false)}
             >
-              {dict.ratingForm.close}
+              {COPY.ratingForm.close}
             </Button>
           ) : null}
         </div>
@@ -134,20 +133,20 @@ export function MyRatingForm({
           <RatingInput
             value={score}
             onChange={setScore}
-            label={dict.ratingForm.yourScore}
+            label={COPY.ratingForm.yourScore}
             name="score"
           />
 
           <div className="space-y-1.5">
             <Label htmlFor="my-rating-note">
-              {dict.ratingForm.yourPersonalNote}
+              {COPY.ratingForm.yourPersonalNote}
             </Label>
             <Textarea
               id="my-rating-note"
               rows={3}
               value={note}
               onChange={(event) => setNote(event.target.value)}
-              placeholder={dict.ratingForm.notePlaceholder}
+              placeholder={COPY.ratingForm.notePlaceholder}
             />
           </div>
 
@@ -165,20 +164,20 @@ export function MyRatingForm({
                 onClick={() => setIsOpen(false)}
                 disabled={isPending}
               >
-                {dict.entryForm.cancel}
+                {COPY.entryForm.cancel}
               </Button>
             ) : null}
             <Button type="submit" disabled={isPending}>
               {isPending ? (
                 <>
                   <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                  <span>{dict.entryForm.saving}</span>
+                  <span>{COPY.entryForm.saving}</span>
                 </>
               ) : (
                 <span>
                   {hasExistingRating
-                    ? dict.ratingForm.updateMyRating
-                    : dict.ratingForm.saveMyRating}
+                    ? COPY.ratingForm.updateMyRating
+                    : COPY.ratingForm.saveMyRating}
                 </span>
               )}
             </Button>

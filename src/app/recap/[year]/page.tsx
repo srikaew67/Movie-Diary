@@ -27,8 +27,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { formatWatchedDate } from "@/lib/date";
-import { getDictionary } from "@/lib/i18n";
-import { getServerLocale } from "@/lib/i18n-server";
+import { COPY } from "@/lib/copy";
 import { getNavShellUser } from "@/lib/nav-user";
 import { getYearlyRecap, isValidRecapYear } from "@/lib/recap";
 import { formatTotalRuntime } from "@/lib/stats";
@@ -63,15 +62,13 @@ export default async function YearlyRecapPage({
     notFound();
   }
 
-  const [locale, recap, navUser] = await Promise.all([
-    getServerLocale(),
+  const [recap, navUser] = await Promise.all([
     getYearlyRecap(year),
     getNavShellUser(),
   ]);
   if (!recap) {
     redirect("/login");
   }
-  const dict = getDictionary(locale);
 
   const {
     stats,
@@ -98,7 +95,7 @@ export default async function YearlyRecapPage({
             <Button asChild variant="ghost" size="sm" className="-ml-2 gap-1.5">
               <Link href="/stats">
                 <ArrowLeft className="size-4" aria-hidden="true" />
-                <span>{dict.recap.viewAllTimeStats}</span>
+                <span>{COPY.recap.viewAllTimeStats}</span>
               </Link>
             </Button>
 
@@ -132,13 +129,13 @@ export default async function YearlyRecapPage({
           <div className="space-y-1.5">
             <p className="inline-flex items-center gap-1.5 text-xs font-medium tracking-wide text-primary uppercase">
               <Sparkles className="size-3.5" aria-hidden="true" />
-              <span>{dict.recap.eyebrow}</span>
+              <span>{COPY.recap.eyebrow}</span>
             </p>
             <h1 className="font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
-              {dict.recap.title(year)}
+              {COPY.recap.title(year)}
             </h1>
             <p className="text-sm text-muted-foreground">
-              {dict.recap.subtitle(year)}
+              {COPY.recap.subtitle(year)}
             </p>
           </div>
         </header>
@@ -150,21 +147,21 @@ export default async function YearlyRecapPage({
             </div>
             <div className="space-y-1.5">
               <h2 className="font-heading text-xl font-semibold text-foreground">
-                {dict.recap.emptyTitle(year)}
+                {COPY.recap.emptyTitle(year)}
               </h2>
               <p className="max-w-md text-sm text-muted-foreground">
-                {dict.recap.emptyDesc(year)}
+                {COPY.recap.emptyDesc(year)}
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-3">
               <Button asChild className="gap-2">
                 <LogMovieTrigger>
                   <PlusCircle className="size-4" aria-hidden="true" />
-                  <span>{dict.home.logMovie}</span>
+                  <span>{COPY.home.logMovie}</span>
                 </LogMovieTrigger>
               </Button>
               <Button asChild variant="outline">
-                <Link href="/stats">{dict.recap.backToAllTimeStats}</Link>
+                <Link href="/stats">{COPY.recap.backToAllTimeStats}</Link>
               </Button>
             </div>
           </div>
@@ -178,14 +175,14 @@ export default async function YearlyRecapPage({
                 <CardHeader className="pb-1">
                   <CardDescription className="flex items-center gap-1.5">
                     <Film className="size-4 text-primary" aria-hidden="true" />
-                    <span>{dict.recap.filmsWatched}</span>
+                    <span>{COPY.recap.filmsWatched}</span>
                   </CardDescription>
                   <CardTitle className="text-3xl font-semibold tabular-nums">
                     {stats.totalMovies}
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="text-xs text-muted-foreground">
-                  {dict.stats.filmsCount(stats.totalMovies)}
+                  {COPY.stats.filmsCount(stats.totalMovies)}
                 </CardContent>
               </Card>
 
@@ -193,14 +190,14 @@ export default async function YearlyRecapPage({
                 <CardHeader className="pb-1">
                   <CardDescription className="flex items-center gap-1.5">
                     <Clock className="size-4 text-primary" aria-hidden="true" />
-                    <span>{dict.recap.hoursTogether}</span>
+                    <span>{COPY.recap.hoursTogether}</span>
                   </CardDescription>
                   <CardTitle className="text-3xl font-semibold tabular-nums">
                     {formatTotalRuntime(stats.totalRuntimeMin)}
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="text-xs text-muted-foreground tabular-nums">
-                  {dict.stats.totalMinutes(
+                  {COPY.stats.totalMinutes(
                     stats.totalRuntimeMin.toLocaleString(),
                   )}
                 </CardContent>
@@ -213,7 +210,7 @@ export default async function YearlyRecapPage({
                       className="size-4 text-primary"
                       aria-hidden="true"
                     />
-                    <span>{dict.recap.tasteMatch}</span>
+                    <span>{COPY.recap.tasteMatch}</span>
                   </CardDescription>
                   <CardTitle className="text-3xl font-semibold tabular-nums">
                     {stats.tasteMatchPct !== null
@@ -223,8 +220,8 @@ export default async function YearlyRecapPage({
                 </CardHeader>
                 <CardContent className="text-xs text-muted-foreground">
                   {stats.tasteMatchPct !== null
-                    ? dict.stats.withinOnePt
-                    : dict.stats.rateSameToCalc}
+                    ? COPY.stats.withinOnePt
+                    : COPY.stats.rateSameToCalc}
                 </CardContent>
               </Card>
 
@@ -232,7 +229,7 @@ export default async function YearlyRecapPage({
                 <CardHeader className="pb-1">
                   <CardDescription className="flex items-center gap-1.5">
                     <Star className="size-4 text-primary" aria-hidden="true" />
-                    <span>{dict.recap.averageScores}</span>
+                    <span>{COPY.recap.averageScores}</span>
                   </CardDescription>
                   <CardTitle className="text-3xl font-semibold tabular-nums">
                     {formatScore(stats.combinedAvg)}
@@ -273,7 +270,7 @@ export default async function YearlyRecapPage({
                 <CardHeader className="pb-1">
                   <CardDescription className="flex items-center gap-1.5">
                     <Trophy className="size-4 text-primary" aria-hidden="true" />
-                    <span>{dict.recap.topPick}</span>
+                    <span>{COPY.recap.topPick}</span>
                   </CardDescription>
                   <CardTitle className="truncate text-lg font-semibold">
                     {topMovie ? (
@@ -284,14 +281,14 @@ export default async function YearlyRecapPage({
                         {topMovie.title}
                       </Link>
                     ) : (
-                      dict.entryDetail.noScoresYet
+                      COPY.entryDetail.noScoresYet
                     )}
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="text-xs text-muted-foreground tabular-nums">
                   {topMovie
-                    ? dict.recap.combinedScore(topMovie.averageScore.toFixed(1))
-                    : dict.recap.crownFavorite}
+                    ? COPY.recap.combinedScore(topMovie.averageScore.toFixed(1))
+                    : COPY.recap.crownFavorite}
                 </CardContent>
               </Card>
 
@@ -302,7 +299,7 @@ export default async function YearlyRecapPage({
                       className="size-4 text-primary"
                       aria-hidden="true"
                     />
-                    <span>{dict.recap.firstScreening}</span>
+                    <span>{COPY.recap.firstScreening}</span>
                   </CardDescription>
                   <CardTitle className="truncate text-lg font-semibold">
                     {firstMovie ? (
@@ -319,7 +316,7 @@ export default async function YearlyRecapPage({
                 </CardHeader>
                 <CardContent className="text-xs text-muted-foreground">
                   {firstMovie
-                    ? formatWatchedDate(firstMovie.watched_on, locale)
+                    ? formatWatchedDate(firstMovie.watched_on, "en")
                     : "—"}
                 </CardContent>
               </Card>
@@ -331,7 +328,7 @@ export default async function YearlyRecapPage({
                       className="size-4 text-primary"
                       aria-hidden="true"
                     />
-                    <span>{dict.recap.lastScreening}</span>
+                    <span>{COPY.recap.lastScreening}</span>
                   </CardDescription>
                   <CardTitle className="truncate text-lg font-semibold">
                     {lastMovie ? (
@@ -348,7 +345,7 @@ export default async function YearlyRecapPage({
                 </CardHeader>
                 <CardContent className="text-xs text-muted-foreground">
                   {lastMovie
-                    ? formatWatchedDate(lastMovie.watched_on, locale)
+                    ? formatWatchedDate(lastMovie.watched_on, "en")
                     : "—"}
                 </CardContent>
               </Card>
@@ -357,7 +354,7 @@ export default async function YearlyRecapPage({
                 <CardHeader className="pb-1">
                   <CardDescription className="flex items-center gap-1.5">
                     <Flame className="size-4 text-primary" aria-hidden="true" />
-                    <span>{dict.recap.busiestMonth}</span>
+                    <span>{COPY.recap.busiestMonth}</span>
                   </CardDescription>
                   <CardTitle className="text-lg font-semibold">
                     {busiestMonth ? busiestMonth.label : "—"}
@@ -365,7 +362,7 @@ export default async function YearlyRecapPage({
                 </CardHeader>
                 <CardContent className="text-xs text-muted-foreground tabular-nums">
                   {busiestMonth
-                    ? dict.recap.screenings(busiestMonth.count)
+                    ? COPY.recap.screenings(busiestMonth.count)
                     : "—"}
                 </CardContent>
               </Card>
@@ -384,16 +381,16 @@ export default async function YearlyRecapPage({
                       className="size-4 text-primary"
                       aria-hidden="true"
                     />
-                    <span>{dict.recap.topOfYear(year)}</span>
+                    <span>{COPY.recap.topOfYear(year)}</span>
                   </CardTitle>
                   <CardDescription>
-                    {dict.stats.topTogetherDesc}
+                    {COPY.stats.topTogetherDesc}
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
                   {stats.top10Together.length === 0 ? (
                     <p className="rounded-lg border border-dashed border-border/80 bg-muted/30 px-4 py-6 text-center text-sm text-muted-foreground">
-                      {dict.recap.topTogetherEmpty(year)}
+                      {COPY.recap.topTogetherEmpty(year)}
                     </p>
                   ) : (
                     <ol className="divide-y divide-border/70">
@@ -421,7 +418,7 @@ export default async function YearlyRecapPage({
                                 </p>
                                 <p className="flex items-center gap-2 text-xs text-muted-foreground">
                                   <span>
-                                    {formatWatchedDate(item.watchedOn, locale)}
+                                    {formatWatchedDate(item.watchedOn, "en")}
                                   </span>
                                   <span>•</span>
                                   <span className="tabular-nums">
@@ -454,16 +451,16 @@ export default async function YearlyRecapPage({
                       className="size-4 text-primary"
                       aria-hidden="true"
                     />
-                    <span>{dict.stats.biggestDisagreements}</span>
+                    <span>{COPY.stats.biggestDisagreements}</span>
                   </CardTitle>
                   <CardDescription>
-                    {dict.stats.biggestDisagreementsDesc}
+                    {COPY.stats.biggestDisagreementsDesc}
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
                   {stats.biggestDisagreements.length === 0 ? (
                     <p className="rounded-lg border border-dashed border-border/80 bg-muted/30 px-4 py-6 text-center text-sm text-muted-foreground">
-                      {dict.recap.disagreementsEmpty(year)}
+                      {COPY.recap.disagreementsEmpty(year)}
                     </p>
                   ) : (
                     <ul className="divide-y divide-border/70">
@@ -487,7 +484,7 @@ export default async function YearlyRecapPage({
                               </p>
                               <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
                                 <span>
-                                  {formatWatchedDate(item.watchedOn, locale)}
+                                  {formatWatchedDate(item.watchedOn, "en")}
                                 </span>
                                 <span>•</span>
                                 <span className="tabular-nums">

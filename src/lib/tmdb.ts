@@ -1,5 +1,3 @@
-import type { Locale } from "@/lib/i18n";
-
 const TMDB_API_BASE_URL = "https://api.themoviedb.org/3";
 const IMDB_ID_PATTERN = /^tt\d{5,}$/i;
 
@@ -175,11 +173,11 @@ export interface ExploreTmdbMoviesOptions {
   sort?: ExploreSort | null;
   query?: string | null;
   page?: number;
-  locale?: Locale;
+  locale?: string;
 }
 
 export function getTmdbGenres(
-  _locale: Locale = "en",
+  _locale: string = "en",
   mediaType: ExploreMediaType = "movie",
 ): Array<{ id: number; name: string }> {
   void _locale;
@@ -251,30 +249,19 @@ function normalizePosterPath(posterPath?: string | null): string | null {
 
 function normalizeGenres(
   raw: RawTmdbMovie,
-  _locale: Locale = "en",
   mediaType: TmdbMediaType = "movie",
 ): string[] {
-  void _locale;
   if (Array.isArray(raw.genres)) {
     return raw.genres
       .map((genre) => genre.name?.trim() ?? "")
       .filter((name) => name.length > 0);
   }
   if (Array.isArray(raw.genre_ids)) {
-    const movieMap = TMDB_MOVIE_GENRE_MAP;
-    const tvMap = TMDB_TV_GENRE_MAP;
-    const primaryMap = mediaType === "tv" ? tvMap : movieMap;
-    const fallbackMap =
+    const primaryMap =
       mediaType === "tv" ? TMDB_TV_GENRE_MAP : TMDB_MOVIE_GENRE_MAP;
 
     return raw.genre_ids
-      .map(
-        (id) =>
-          primaryMap[id] ??
-          fallbackMap[id] ??
-          movieMap[id] ??
-          TMDB_MOVIE_GENRE_MAP[id],
-      )
+      .map((id) => primaryMap[id] ?? TMDB_MOVIE_GENRE_MAP[id])
       .filter((name): name is string => Boolean(name));
   }
   return [];
@@ -295,7 +282,6 @@ function normalizeTmdbRating(
 
 function normalizeTmdbMovie(
   raw: RawTmdbMovie,
-  locale: Locale = "en",
   defaultMediaType: TmdbMediaType = "movie",
 ): TmdbMovieResult {
   const mediaType: TmdbMediaType =
@@ -337,7 +323,7 @@ function normalizeTmdbMovie(
     title,
     originalTitle,
     year: extractYear(raw.release_date ?? raw.first_air_date),
-    genres: normalizeGenres(raw, locale, mediaType),
+    genres: normalizeGenres(raw, mediaType),
     runtimeMin,
     overview: normalizeOptionalText(raw.overview),
     posterPath: normalizePosterPath(raw.poster_path),
@@ -400,10 +386,9 @@ function isSupportedMediaItem(raw: RawTmdbMovie): boolean {
   return true;
 }
 
-async function fetchLocalizedMoviePage(
+async function fetchTmdbPage(
   path: string,
   params: Record<string, string>,
-  _locale: Locale,
   defaultMediaType: TmdbMediaType = "movie",
   revalidateSeconds?: number,
 ): Promise<TmdbExploreResponse> {
@@ -416,7 +401,7 @@ async function fetchLocalizedMoviePage(
   const rawResults = Array.isArray(data.results) ? data.results : [];
   const normalized = rawResults
     .filter(isSupportedMediaItem)
-    .map((item) => normalizeTmdbMovie(item, "en", defaultMediaType));
+    .map((item) => normalizeTmdbMovie(item, defaultMediaType));
 
   const page =
     typeof data.page === "number" && data.page >= 1 ? Math.round(data.page) : 1;
@@ -438,9 +423,10 @@ async function fetchLocalizedMoviePage(
  */
 export async function searchTmdbMovies(
   query: string,
-  locale: Locale = "en",
+  _locale: string = "en",
   mediaType: ExploreMediaType = "movie",
 ): Promise<TmdbMovieResult[]> {
+  void _locale;
   const trimmed = query.trim();
   if (!trimmed) {
     return [];
@@ -454,14 +440,13 @@ export async function searchTmdbMovies(
         : "/search/movie";
   const defaultType: TmdbMediaType = mediaType === "tv" ? "tv" : "movie";
 
-  const pageData = await fetchLocalizedMoviePage(
+  const pageData = await fetchTmdbPage(
     searchPath,
     {
       query: trimmed,
       include_adult: "false",
       page: "1",
     },
-    locale,
     defaultType,
   );
 
@@ -503,14 +488,12 @@ async function exploreSingleMediaType({
   genreId,
   sort,
   safePage,
-  locale,
 }: {
   category: ExploreCategory;
   singleType: TmdbMediaType;
   genreId: number | null;
   sort: ExploreSort | null;
   safePage: number;
-  locale: Locale;
 }): Promise<TmdbExploreResponse> {
   const hasGenre =
     typeof genreId === "number" && Number.isInteger(genreId) && genreId > 0;
@@ -533,10 +516,9 @@ async function exploreSingleMediaType({
     if (sortBy === "vote_average.desc") {
       params["vote_count.gte"] = "200";
     }
-    return fetchLocalizedMoviePage(
+    return fetchTmdbPage(
       singleType === "tv" ? "/discover/tv" : "/discover/movie",
       params,
-      locale,
       singleType,
       EXPLORE_REVALIDATE_SECONDS,
     );
@@ -547,13 +529,12 @@ async function exploreSingleMediaType({
       ? EXPLORE_TV_PATHS[category]
       : EXPLORE_MOVIE_PATHS[category];
 
-  return fetchLocalizedMoviePage(
+  return fetchTmdbPage(
     path,
     {
       include_adult: "false",
       page: String(safePage),
     },
-    locale,
     singleType,
     EXPLORE_REVALIDATE_SECONDS,
   );
@@ -569,8 +550,9 @@ export async function exploreTmdbMovies({
   sort = null,
   query = null,
   page = 1,
-  locale = "en",
+  locale: _locale = "en",
 }: ExploreTmdbMoviesOptions = {}): Promise<TmdbExploreResponse> {
+  void _locale;
   const safePage = Math.max(1, Math.min(500, Math.round(page)));
   const trimmedQuery = query?.trim() ?? "";
 
@@ -582,14 +564,13 @@ export async function exploreTmdbMovies({
           ? "/search/multi"
           : "/search/movie";
     const defaultType: TmdbMediaType = mediaType === "tv" ? "tv" : "movie";
-    return fetchLocalizedMoviePage(
+    return fetchTmdbPage(
       searchPath,
       {
         query: trimmedQuery,
         include_adult: "false",
         page: String(safePage),
       },
-      locale,
       defaultType,
       EXPLORE_REVALIDATE_SECONDS,
     );
@@ -601,13 +582,12 @@ export async function exploreTmdbMovies({
     const hasCustomSort = Boolean(sort);
 
     if (!hasGenre && !hasCustomSort && category === "trending") {
-      return fetchLocalizedMoviePage(
+      return fetchTmdbPage(
         "/trending/all/week",
         {
           include_adult: "false",
           page: String(safePage),
         },
-        locale,
         "movie",
         EXPLORE_REVALIDATE_SECONDS,
       );
@@ -620,7 +600,6 @@ export async function exploreTmdbMovies({
         genreId,
         sort,
         safePage,
-        locale,
       }),
       exploreSingleMediaType({
         category,
@@ -628,7 +607,6 @@ export async function exploreTmdbMovies({
         genreId,
         sort,
         safePage,
-        locale,
       }),
     ]);
 
@@ -645,7 +623,6 @@ export async function exploreTmdbMovies({
     genreId,
     sort,
     safePage,
-    locale,
   });
 }
 
@@ -657,7 +634,7 @@ const DETAIL_REVALIDATE_SECONDS = 86400;
  */
 export async function getTmdbMovieDetails(
   tmdbId: number,
-  _locale: Locale = "en",
+  _locale: string = "en",
   mediaType: TmdbMediaType = "movie",
 ): Promise<TmdbMovieResult> {
   void _locale;
@@ -678,5 +655,5 @@ export async function getTmdbMovieDetails(
     DETAIL_REVALIDATE_SECONDS,
   );
 
-  return normalizeTmdbMovie(data, "en", mediaType);
+  return normalizeTmdbMovie(data, mediaType);
 }

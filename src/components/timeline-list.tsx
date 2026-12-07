@@ -13,12 +13,11 @@ import {
 } from "lucide-react";
 
 import { EntryCard } from "@/components/entry-card";
-import { useI18n } from "@/components/i18n-provider";
 import { LogMovieTrigger } from "@/components/log-movie-dialog";
 import { Button } from "@/components/ui/button";
+import { COPY } from "@/lib/copy";
 import { formatMonthYearLabel, parseIsoDate } from "@/lib/date";
 import type { DiaryEntry } from "@/lib/entries";
-import type { Locale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface TimelineListProps {
@@ -38,7 +37,6 @@ interface MonthGroup {
 
 function groupEntriesByMonth(
   entries: DiaryEntry[],
-  locale: Locale,
   unknownDateLabel: string,
 ): MonthGroup[] {
   const groups = new Map<string, MonthGroup>();
@@ -49,7 +47,7 @@ function groupEntriesByMonth(
       ? `${parts.year}-${String(parts.month).padStart(2, "0")}`
       : "unknown";
     const label = parts
-      ? formatMonthYearLabel(parts.year, parts.month, locale)
+      ? formatMonthYearLabel(parts.year, parts.month, "en")
       : unknownDateLabel;
 
     const existing = groups.get(key);
@@ -94,7 +92,6 @@ export function TimelineList({
   view = "grid",
   hasActiveFilters = false,
 }: TimelineListProps) {
-  const { locale, dict } = useI18n();
   const pathname = usePathname() ?? "/";
   const searchParams = useSearchParams();
   const urlViewParam = searchParams?.get("view");
@@ -110,7 +107,7 @@ export function TimelineList({
   }
 
   const resolvedTotal = totalCount ?? entries.length;
-  const groups = groupEntriesByMonth(entries, locale, dict.home.unknownDate);
+  const groups = groupEntriesByMonth(entries, COPY.home.unknownDate);
 
   const gridHref = buildTimelineHref(pathname, searchParams, { view: "grid" });
   const listHref = buildTimelineHref(pathname, searchParams, { view: "list" });
@@ -172,10 +169,10 @@ export function TimelineList({
         <section className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 px-6 py-14 text-center">
           <Film className="size-9 text-primary/70" aria-hidden="true" />
           <h2 className="mt-4 font-heading text-2xl font-semibold tracking-tight">
-            {dict.home.noEntriesFilteredTitle}
+            {COPY.home.noEntriesFilteredTitle}
           </h2>
           <p className="mt-1.5 max-w-md text-sm text-muted-foreground">
-            {dict.home.noEntriesFilteredDesc}
+            {COPY.home.noEntriesFilteredDesc}
           </p>
           <Button asChild variant="outline" className="mt-6">
             <Link href={clearFiltersHref}>Show all movies</Link>
@@ -190,15 +187,15 @@ export function TimelineList({
           <Film className="size-7" aria-hidden="true" />
         </div>
         <h2 className="mt-5 font-heading text-2xl font-semibold tracking-tight">
-          {dict.home.noEntriesEmptyTitle}
+          {COPY.home.noEntriesEmptyTitle}
         </h2>
         <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
-          {dict.home.noEntriesEmptyDesc}
+          {COPY.home.noEntriesEmptyDesc}
         </p>
         <Button asChild className="mt-6 gap-2">
           <LogMovieTrigger>
             <PlusCircle className="size-4" aria-hidden="true" />
-            <span>{dict.home.emptyCta}</span>
+            <span>{COPY.home.emptyCta}</span>
           </LogMovieTrigger>
         </Button>
       </section>
@@ -218,7 +215,7 @@ export function TimelineList({
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-3">
         <p className="text-sm text-muted-foreground">
-          {dict.home.showingFilms(entries.length, resolvedTotal)}
+          {COPY.home.showingFilms(entries.length, resolvedTotal)}
         </p>
 
         <div
@@ -229,7 +226,7 @@ export function TimelineList({
           <Link
             href={gridHref}
             onClick={(event) => handleViewToggle(event, "grid", gridHref)}
-            aria-label={dict.home.gridView}
+            aria-label={COPY.home.gridView}
             aria-current={activeView === "grid" ? "true" : undefined}
             className={cn(
               "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
@@ -244,7 +241,7 @@ export function TimelineList({
           <Link
             href={listHref}
             onClick={(event) => handleViewToggle(event, "list", listHref)}
-            aria-label={dict.home.listView}
+            aria-label={COPY.home.listView}
             aria-current={activeView === "list" ? "true" : undefined}
             className={cn(
               "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
@@ -305,30 +302,30 @@ export function TimelineList({
             <Button variant="outline" size="sm" asChild>
               <Link href={prevHref}>
                 <ChevronLeft className="size-4" aria-hidden="true" />
-                <span>{dict.home.previous}</span>
+                <span>{COPY.home.previous}</span>
               </Link>
             </Button>
           ) : (
             <Button variant="outline" size="sm" disabled>
               <ChevronLeft className="size-4" aria-hidden="true" />
-              <span>{dict.home.previous}</span>
+              <span>{COPY.home.previous}</span>
             </Button>
           )}
 
           <p className="text-sm font-medium text-muted-foreground tabular-nums">
-            {dict.home.pageOf(page, totalPages)}
+            {COPY.home.pageOf(page, totalPages)}
           </p>
 
           {page < totalPages ? (
             <Button variant="outline" size="sm" asChild>
               <Link href={nextHref}>
-                <span>{dict.home.next}</span>
+                <span>{COPY.home.next}</span>
                 <ChevronRight className="size-4" aria-hidden="true" />
               </Link>
             </Button>
           ) : (
             <Button variant="outline" size="sm" disabled>
-              <span>{dict.home.next}</span>
+              <span>{COPY.home.next}</span>
               <ChevronRight className="size-4" aria-hidden="true" />
             </Button>
           )}

@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { getServerLocale } from "@/lib/i18n-server";
 import { createClient } from "@/lib/supabase/server";
 import { getTmdbMovieDetails, type TmdbMovieResult } from "@/lib/tmdb";
 import {
@@ -84,10 +83,9 @@ export async function addToWatchlistAction(
       process.env.TMDB_API_KEY?.trim()
     ) {
       try {
-        const locale = await getServerLocale();
         tmdbMovie = await getTmdbMovieDetails(
           tmdbMovie.tmdbId,
-          locale,
+          "en",
           tmdbMovie.mediaType ?? "movie",
         );
       } catch {

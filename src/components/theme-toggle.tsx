@@ -4,8 +4,8 @@ import { useSyncExternalStore } from "react";
 import { Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 
-import { useI18n } from "@/components/i18n-provider";
 import { Button } from "@/components/ui/button";
+import { COPY } from "@/lib/copy";
 
 type ThemeOption = {
   value: "light" | "dark" | "system";
@@ -26,7 +26,6 @@ const emptySubscribe = () => () => {};
  */
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
-  const { dict } = useI18n();
   const mounted = useSyncExternalStore(
     emptySubscribe,
     () => true,
@@ -53,7 +52,7 @@ export function ThemeToggle() {
             className="gap-2"
           >
             <Icon className="size-4" aria-hidden="true" />
-            <span>{dict.settings[labelKey]}</span>
+            <span>{COPY.settings[labelKey]}</span>
           </Button>
         );
       })}

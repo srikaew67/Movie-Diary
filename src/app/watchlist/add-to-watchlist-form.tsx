@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { BookmarkPlus, Film, Loader2, PenLine, Search } from "lucide-react";
 
 import { addToWatchlistAction } from "@/app/watchlist/actions";
-import { useI18n } from "@/components/i18n-provider";
 import { TmdbRatingBadge } from "@/components/imdb-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,6 +19,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { COPY } from "@/lib/copy";
 import { getTmdbPosterUrl, type TmdbMovieResult } from "@/lib/tmdb";
 
 type AddMode = "tmdb" | "manual";
@@ -59,7 +59,6 @@ function SearchPosterThumb({
  * manual movie fallback, and an optional recommendation note.
  */
 export function AddToWatchlistForm() {
-  const { locale, dict } = useI18n();
   const router = useRouter();
   const [mode, setMode] = React.useState<AddMode>("tmdb");
 
@@ -105,7 +104,7 @@ export function AddToWatchlistForm() {
 
     try {
       const response = await fetch(
-        `/api/tmdb/search?q=${encodeURIComponent(trimmed)}&lang=${locale}&type=all`,
+        `/api/tmdb/search?q=${encodeURIComponent(trimmed)}&lang=en&type=all`,
       );
       const data = (await response.json().catch(() => ({}))) as {
         results?: TmdbMovieResult[];
@@ -114,7 +113,7 @@ export function AddToWatchlistForm() {
       };
 
       if (response.status === 503 || data.fallbackToManual) {
-        setFallbackNotice(dict.watchlist.tmdbUnavailableNotice);
+        setFallbackNotice(COPY.watchlist.tmdbUnavailableNotice);
         setManualTitle(trimmed);
         setMode("manual");
         setSearchResults([]);
@@ -122,14 +121,14 @@ export function AddToWatchlistForm() {
       }
 
       if (!response.ok) {
-        setSearchError(data.error ?? dict.watchlist.searchErrorFallback);
+        setSearchError(data.error ?? COPY.watchlist.searchErrorFallback);
         return;
       }
 
       setSearchResults(Array.isArray(data.results) ? data.results : []);
       setHasSearched(true);
     } catch {
-      setFallbackNotice(dict.watchlist.tmdbReachError);
+      setFallbackNotice(COPY.watchlist.tmdbReachError);
       setManualTitle(trimmed);
       setMode("manual");
     } finally {
@@ -157,7 +156,7 @@ export function AddToWatchlistForm() {
     setStatusMessage(null);
 
     if (mode === "tmdb" && !selectedTmdbMovie) {
-      setSubmitError(dict.watchlist.selectOrManualError);
+      setSubmitError(COPY.watchlist.selectOrManualError);
       return;
     }
 
@@ -167,7 +166,7 @@ export function AddToWatchlistForm() {
     if (mode === "manual") {
       const trimmedTitle = manualTitle.trim();
       if (!trimmedTitle) {
-        setSubmitError(dict.watchlist.enterTitleError);
+        setSubmitError(COPY.watchlist.enterTitleError);
         return;
       }
 
@@ -207,9 +206,9 @@ export function AddToWatchlistForm() {
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <CardTitle>{dict.watchlist.addFormTitle}</CardTitle>
+            <CardTitle>{COPY.watchlist.addFormTitle}</CardTitle>
             <CardDescription>
-              {dict.watchlist.addFormDesc}
+              {COPY.watchlist.addFormDesc}
             </CardDescription>
           </div>
           {mode !== "manual" ? (
@@ -224,7 +223,7 @@ export function AddToWatchlistForm() {
               }}
             >
               <PenLine className="size-3.5" aria-hidden="true" />
-              <span>{dict.watchlist.enterManually}</span>
+              <span>{COPY.watchlist.enterManually}</span>
             </Button>
           ) : (
             <Button
@@ -238,7 +237,7 @@ export function AddToWatchlistForm() {
               }}
             >
               <Search className="size-3.5" aria-hidden="true" />
-              <span>{dict.watchlist.searchTmdb}</span>
+              <span>{COPY.watchlist.searchTmdb}</span>
             </Button>
           )}
         </div>
@@ -316,7 +315,7 @@ export function AddToWatchlistForm() {
                 type="search"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder={dict.watchlist.searchPlaceholder}
+                placeholder={COPY.watchlist.searchPlaceholder}
                 aria-label="Search TMDB movies"
                 className="h-10"
               />
@@ -333,7 +332,7 @@ export function AddToWatchlistForm() {
                 ) : (
                   <Search className="size-4" aria-hidden="true" />
                 )}
-                <span>{dict.entryForm.searchBtn}</span>
+                <span>{COPY.entryForm.searchBtn}</span>
               </Button>
             </form>
 
@@ -369,7 +368,7 @@ export function AddToWatchlistForm() {
                           </span>
                           {movie.mediaType === "tv" ? (
                             <Badge variant="default" className="px-1.5 py-0 text-[10px]">
-                              {dict.entryCard.seriesBadge}
+                              {COPY.entryCard.seriesBadge}
                             </Badge>
                           ) : null}
                           {movie.year ? (
@@ -399,7 +398,7 @@ export function AddToWatchlistForm() {
               </ul>
             ) : hasSearched && !isSearching ? (
               <p className="rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
-                {dict.watchlist.noTmdbResults}
+                {COPY.watchlist.noTmdbResults}
               </p>
             ) : null}
           </div>
@@ -407,7 +406,7 @@ export function AddToWatchlistForm() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="watchlist-manual-title">
-                {dict.watchlist.manualTitleLabel} *
+                {COPY.watchlist.manualTitleLabel} *
               </Label>
               <Input
                 id="watchlist-manual-title"
@@ -419,7 +418,7 @@ export function AddToWatchlistForm() {
 
             <div className="space-y-1.5">
               <Label htmlFor="watchlist-manual-year">
-                {dict.watchlist.manualYearLabel}
+                {COPY.watchlist.manualYearLabel}
               </Label>
               <Input
                 id="watchlist-manual-year"
@@ -434,7 +433,7 @@ export function AddToWatchlistForm() {
 
             <div className="space-y-1.5">
               <Label htmlFor="watchlist-manual-genres">
-                {dict.watchlist.manualGenresLabel}
+                {COPY.watchlist.manualGenresLabel}
               </Label>
               <Input
                 id="watchlist-manual-genres"
@@ -449,13 +448,13 @@ export function AddToWatchlistForm() {
         {(mode === "manual" || selectedTmdbMovie) && (
           <form onSubmit={handleSubmit} className="space-y-3 border-t border-border/70 pt-3">
             <div className="space-y-1.5">
-              <Label htmlFor="watchlist-note">{dict.watchlist.noteLabel}</Label>
+              <Label htmlFor="watchlist-note">{COPY.watchlist.noteLabel}</Label>
               <Textarea
                 id="watchlist-note"
                 rows={2}
                 value={note}
                 onChange={(event) => setNote(event.target.value)}
-                placeholder={dict.watchlist.notePlaceholder}
+                placeholder={COPY.watchlist.notePlaceholder}
               />
             </div>
 
@@ -477,8 +476,8 @@ export function AddToWatchlistForm() {
                 )}
                 <span>
                   {isPending
-                    ? dict.watchlist.adding
-                    : dict.watchlist.addToWatchlist}
+                    ? COPY.watchlist.adding
+                    : COPY.watchlist.addToWatchlist}
                 </span>
               </Button>
             </div>

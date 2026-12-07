@@ -1,5 +1,3 @@
-import type { Locale } from "@/lib/i18n";
-
 const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 const SHORT_MONTHS_EN = [
@@ -82,7 +80,7 @@ export function isValidIsoDate(isoDate: string): boolean {
  */
 export function formatWatchedDate(
   isoDate: string,
-  _locale: Locale = "en",
+  _locale: string = "en",
 ): string {
   void _locale;
   const parts = parseIsoDate(isoDate);
@@ -99,7 +97,7 @@ export function formatWatchedDate(
 export function formatMonthYearLabel(
   year: number,
   month: number,
-  _locale: Locale = "en",
+  _locale: string = "en",
 ): string {
   void _locale;
   const index = Math.min(11, Math.max(0, month - 1));

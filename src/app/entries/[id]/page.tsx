@@ -38,8 +38,7 @@ import {
   getEntryById,
   getTmdbPosterUrl,
 } from "@/lib/entries";
-import { getDictionary } from "@/lib/i18n";
-import { getServerLocale } from "@/lib/i18n-server";
+import { COPY } from "@/lib/copy";
 import { getNavShellUser } from "@/lib/nav-user";
 import {
   getCurrentUser,
@@ -72,8 +71,7 @@ export default async function EntryDetailPage({
   }
 
   const { id } = await params;
-  const [locale, entry, profiles, navUser] = await Promise.all([
-    getServerLocale(),
+  const [entry, profiles, navUser] = await Promise.all([
     getEntryById(id),
     getDiaryProfiles(),
     getNavShellUser(),
@@ -82,8 +80,6 @@ export default async function EntryDetailPage({
   if (!entry) {
     notFound();
   }
-
-  const dict = getDictionary(locale);
 
   const mediaType = entry.movie.media_type === "tv" ? "tv" : "movie";
 
@@ -98,7 +94,7 @@ export default async function EntryDetailPage({
     try {
       localizedMovie = await getTmdbMovieDetails(
         entry.movie.tmdb_id,
-        locale,
+        "en",
         mediaType,
       );
     } catch {
@@ -150,9 +146,9 @@ export default async function EntryDetailPage({
     profiles.find((profile) => profile.id !== user.id) ??
     null;
 
-  const myName = myProfile?.display_name?.trim() || dict.entryDetail.youFallback;
+  const myName = myProfile?.display_name?.trim() || COPY.entryDetail.youFallback;
   const partnerName =
-    partnerProfile?.display_name?.trim() || dict.entryDetail.coViewerFallback;
+    partnerProfile?.display_name?.trim() || COPY.entryDetail.coViewerFallback;
   const tmdbPosterUrl = getTmdbPosterUrl(entry.movie.poster_path, "w500");
   const posterUrl = tmdbPosterUrl ?? entry.posterSignedUrl ?? null;
   const entryPhotos = entry.photos ?? [];
@@ -171,20 +167,20 @@ export default async function EntryDetailPage({
             className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="size-4" aria-hidden="true" />
-            <span>{dict.entryDetail.backToDiary}</span>
+            <span>{COPY.entryDetail.backToDiary}</span>
           </Link>
 
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" asChild>
               <Link href={`/entries/new?movieId=${entry.movie_id}`}>
                 <RefreshCw className="size-3.5" aria-hidden="true" />
-                <span>{dict.entryDetail.logRewatch}</span>
+                <span>{COPY.entryDetail.logRewatch}</span>
               </Link>
             </Button>
             <Button variant="outline" size="sm" asChild>
               <Link href={`/entries/${entry.id}/edit`}>
                 <Pencil className="size-3.5" aria-hidden="true" />
-                <span>{dict.entryDetail.edit}</span>
+                <span>{COPY.entryDetail.edit}</span>
               </Link>
             </Button>
             <DeleteEntryDialog
@@ -224,13 +220,13 @@ export default async function EntryDetailPage({
               <div className="flex flex-wrap items-center gap-2">
                 {entry.movie.media_type === "tv" ? (
                   <Badge variant="default" className="text-xs">
-                    {dict.entryCard.seriesBadge}
+                    {COPY.entryCard.seriesBadge}
                   </Badge>
                 ) : null}
                 {entry.blind_rating ? (
                   <Badge variant="secondary" className="gap-1">
                     <EyeOff className="size-3" aria-hidden="true" />
-                    <span>{dict.entryForm.blindRatingLabel}</span>
+                    <span>{COPY.entryForm.blindRatingLabel}</span>
                   </Badge>
                 ) : null}
                 {movieGenres.map((genre) => (
@@ -253,7 +249,7 @@ export default async function EntryDetailPage({
                   {movieRuntimeMin ? (
                     <span className="inline-flex items-center gap-1">
                       <Clock className="size-3.5" aria-hidden="true" />
-                      {movieRuntimeMin} {dict.entryDetail.min}
+                      {movieRuntimeMin} {COPY.entryDetail.min}
                     </span>
                   ) : null}
                   <TmdbRatingBadge rating={tmdbRating} size="sm" showScale />
@@ -264,7 +260,7 @@ export default async function EntryDetailPage({
               {movieOverview ? (
                 <div className="space-y-1">
                   <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                    {dict.entryDetail.synopsis}
+                    {COPY.entryDetail.synopsis}
                   </p>
                   <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
                     {movieOverview}
@@ -278,17 +274,17 @@ export default async function EntryDetailPage({
               <div>
                 <dt className="inline-flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">
                   <Calendar className="size-3.5" aria-hidden="true" />
-                  <span>{dict.entryDetail.watchedOn}</span>
+                  <span>{COPY.entryDetail.watchedOn}</span>
                 </dt>
                 <dd className="mt-1 text-sm font-medium text-foreground">
-                  {formatWatchedDate(entry.watched_on, locale)}
+                  {formatWatchedDate(entry.watched_on, "en")}
                 </dd>
               </div>
 
               <div>
                 <dt className="inline-flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">
                   <MapPin className="size-3.5" aria-hidden="true" />
-                  <span>{dict.entryDetail.where}</span>
+                  <span>{COPY.entryDetail.where}</span>
                 </dt>
                 <dd className="mt-1 text-sm font-medium text-foreground">
                   {entry.watched_where || "—"}
@@ -298,7 +294,7 @@ export default async function EntryDetailPage({
               <div>
                 <dt className="inline-flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">
                   <Sparkles className="size-3.5" aria-hidden="true" />
-                  <span>{dict.entryDetail.occasion}</span>
+                  <span>{COPY.entryDetail.occasion}</span>
                 </dt>
                 <dd className="mt-1 text-sm font-medium text-foreground">
                   {entry.occasion || "—"}
@@ -342,7 +338,7 @@ export default async function EntryDetailPage({
                   </div>
                 ) : (
                   <p className="text-sm text-muted-foreground">
-                    {dict.entryDetail.notRatedYet}
+                    {COPY.entryDetail.notRatedYet}
                   </p>
                 )}
               </CardContent>
@@ -369,7 +365,7 @@ export default async function EntryDetailPage({
                 {isPartnerHidden ? (
                   <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
                     <Lock className="size-4 shrink-0" aria-hidden="true" />
-                    <span>{dict.entryDetail.hiddenUntilYouRate}</span>
+                    <span>{COPY.entryDetail.hiddenUntilYouRate}</span>
                   </div>
                 ) : entry.partnerRating?.score !== null &&
                   entry.partnerRating?.score !== undefined ? (
@@ -387,7 +383,7 @@ export default async function EntryDetailPage({
                   </div>
                 ) : (
                   <p className="text-sm text-muted-foreground">
-                    {dict.entryDetail.waitingForRating}
+                    {COPY.entryDetail.waitingForRating}
                   </p>
                 )}
               </CardContent>
@@ -397,7 +393,7 @@ export default async function EntryDetailPage({
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium text-muted-foreground">
-                  {dict.entryDetail.together}
+                  {COPY.entryDetail.together}
                 </CardTitle>
               </CardHeader>
               <CardContent>
@@ -406,34 +402,34 @@ export default async function EntryDetailPage({
                     <p className="font-heading text-3xl font-semibold tracking-tight text-foreground tabular-nums">
                       {formatAverage(entry.averageScore)}{" "}
                       <span className="text-base font-normal text-muted-foreground">
-                        {dict.entryDetail.avg}
+                        {COPY.entryDetail.avg}
                       </span>
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {entry.scoreDifference === 0
-                        ? dict.entryDetail.exactAgreement
-                        : `${entry.scoreDifference?.toFixed(1)} ${dict.entryDetail.ptDifference}`}
+                        ? COPY.entryDetail.exactAgreement
+                        : `${entry.scoreDifference?.toFixed(1)} ${COPY.entryDetail.ptDifference}`}
                     </p>
                   </div>
                 ) : isPartnerHidden ? (
                   <p className="text-sm text-muted-foreground">
-                    {dict.entryDetail.rateToReveal}
+                    {COPY.entryDetail.rateToReveal}
                   </p>
                 ) : entry.averageScore !== null ? (
                   <div className="space-y-1">
                     <p className="font-heading text-3xl font-semibold tracking-tight text-foreground tabular-nums">
                       {formatAverage(entry.averageScore)}{" "}
                       <span className="text-base font-normal text-muted-foreground">
-                        {dict.entryDetail.soFar}
+                        {COPY.entryDetail.soFar}
                       </span>
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {dict.entryDetail.waitingForSecondRating}
+                      {COPY.entryDetail.waitingForSecondRating}
                     </p>
                   </div>
                 ) : (
                   <p className="text-sm text-muted-foreground">
-                    {dict.entryDetail.noScoresYet}
+                    {COPY.entryDetail.noScoresYet}
                   </p>
                 )}
               </CardContent>
@@ -463,7 +459,7 @@ export default async function EntryDetailPage({
                   fallbackColor="#A84B2F"
                   size="sm"
                 />
-                <span>{dict.entryDetail.othersNote(myName)}</span>
+                <span>{COPY.entryDetail.othersNote(myName)}</span>
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -473,7 +469,7 @@ export default async function EntryDetailPage({
                 </p>
               ) : (
                 <p className="text-sm italic text-muted-foreground">
-                  {dict.entryDetail.noPersonalNoteAddedYet}
+                  {COPY.entryDetail.noPersonalNoteAddedYet}
                 </p>
               )}
             </CardContent>
@@ -489,14 +485,14 @@ export default async function EntryDetailPage({
                   fallbackColor="#4A7C7C"
                   size="sm"
                 />
-                <span>{dict.entryDetail.othersNote(partnerName)}</span>
+                <span>{COPY.entryDetail.othersNote(partnerName)}</span>
               </CardTitle>
             </CardHeader>
             <CardContent>
               {isPartnerHidden ? (
                 <p className="inline-flex items-center gap-2 text-sm text-muted-foreground">
                   <Lock className="size-4 shrink-0" aria-hidden="true" />
-                  <span>{dict.entryDetail.hiddenNotePrompt}</span>
+                  <span>{COPY.entryDetail.hiddenNotePrompt}</span>
                 </p>
               ) : entry.partnerRating?.note ? (
                 <p className="whitespace-pre-line text-sm leading-relaxed text-foreground">
@@ -504,7 +500,7 @@ export default async function EntryDetailPage({
                 </p>
               ) : (
                 <p className="text-sm italic text-muted-foreground">
-                  {dict.entryDetail.noPersonalNoteYet}
+                  {COPY.entryDetail.noPersonalNoteYet}
                 </p>
               )}
             </CardContent>
@@ -519,7 +515,7 @@ export default async function EntryDetailPage({
                 className="size-4 text-primary"
                 aria-hidden="true"
               />
-              <span>{dict.entryDetail.sharedMemory}</span>
+              <span>{COPY.entryDetail.sharedMemory}</span>
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -529,12 +525,12 @@ export default async function EntryDetailPage({
               </p>
             ) : (
               <p className="text-sm italic text-muted-foreground">
-                {dict.entryDetail.noSharedNote}{" "}
+                {COPY.entryDetail.noSharedNote}{" "}
                 <Link
                   href={`/entries/${entry.id}/edit`}
                   className="font-medium text-primary underline underline-offset-4"
                 >
-                  {dict.entryDetail.addSharedMemory}
+                  {COPY.entryDetail.addSharedMemory}
                 </Link>
               </p>
             )}
@@ -547,13 +543,13 @@ export default async function EntryDetailPage({
             <div className="flex items-center justify-between gap-2">
               <h2 className="inline-flex items-center gap-2 font-heading text-xl font-semibold tracking-tight">
                 <Camera className="size-5 text-primary" aria-hidden="true" />
-                <span>{dict.entryDetail.memoriesAndPhotos}</span>
+                <span>{COPY.entryDetail.memoriesAndPhotos}</span>
               </h2>
               <Link
                 href={`/entries/${entry.id}/edit`}
                 className="text-xs font-medium text-primary underline underline-offset-4"
               >
-                {dict.entryDetail.managePhotos}
+                {COPY.entryDetail.managePhotos}
               </Link>
             </div>
 

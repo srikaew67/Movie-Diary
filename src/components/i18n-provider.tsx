@@ -37,7 +37,14 @@ export function I18nProvider({
   children,
 }: I18nProviderProps) {
   const router = useRouter();
+  const [prevInitialLocale, setPrevInitialLocale] =
+    React.useState<Locale>(initialLocale);
   const [locale, setLocaleState] = React.useState<Locale>(initialLocale);
+
+  if (initialLocale !== prevInitialLocale) {
+    setPrevInitialLocale(initialLocale);
+    setLocaleState(initialLocale);
+  }
 
   const setLocale = React.useCallback(
     (nextLocale: Locale) => {

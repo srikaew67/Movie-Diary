@@ -9,6 +9,7 @@ import { getDictionary } from "@/lib/i18n";
 import { getServerLocale } from "@/lib/i18n-server";
 import { getNavShellUser } from "@/lib/nav-user";
 import { getCurrentUser } from "@/lib/supabase/request-context";
+import { getTmdbMovieDetails, needsLocalizedMovieFetch } from "@/lib/tmdb";
 import { getActiveWatchlist } from "@/lib/watchlist";
 
 export const dynamic = "force-dynamic";
@@ -20,11 +21,44 @@ export default async function WatchlistPage() {
     redirect("/login");
   }
 
-  const [locale, items, navUser] = await Promise.all([
+  const [locale, rawItems, navUser] = await Promise.all([
     getServerLocale(),
     getActiveWatchlist(),
     getNavShellUser(),
   ]);
+
+  const items = process.env.TMDB_API_KEY?.trim()
+    ? await Promise.all(
+        rawItems.map(async (item) => {
+          if (!item.movie.tmdb_id || !needsLocalizedMovieFetch(item.movie, locale)) {
+            return item;
+          }
+          const mediaType = item.movie.media_type === "tv" ? "tv" : "movie";
+          try {
+            const localized = await getTmdbMovieDetails(
+              item.movie.tmdb_id,
+              locale,
+              mediaType,
+            );
+            return {
+              ...item,
+              movie: {
+                ...item.movie,
+                title: localized.title || item.movie.title,
+                overview: localized.overview ?? item.movie.overview,
+                genres:
+                  localized.genres.length > 0
+                    ? localized.genres
+                    : item.movie.genres,
+              },
+            };
+          } catch {
+            return item;
+          }
+        }),
+      )
+    : rawItems;
+
   const dict = getDictionary(locale);
 
   return (

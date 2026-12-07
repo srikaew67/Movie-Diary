@@ -11,7 +11,10 @@ vi.mock("@/lib/supabase/server", () => ({
 import {
   TmdbUnavailableError,
   buildImdbUrl,
+  containsThaiText,
   getTmdbMovieDetails,
+  localizeTmdbGenres,
+  needsLocalizedMovieFetch,
   searchTmdbMovies,
 } from "@/lib/tmdb";
 import { upsertCachedMovie } from "@/lib/movies";
@@ -758,6 +761,73 @@ describe("TMDB search, caching, and API route", () => {
       expect(results).toHaveLength(2);
       expect(results[0]!.mediaType).toBeUndefined();
       expect(results[1]!.mediaType).toBe("tv");
+    });
+
+    it("detects Thai text and translates TMDB genres bidirectionally between th and en", () => {
+      expect(containsThaiText("ดราม่า")).toBe(true);
+      expect(containsThaiText("Drama")).toBe(false);
+      expect(containsThaiText(null)).toBe(false);
+
+      expect(
+        localizeTmdbGenres(
+          ["ดราม่า", "โรแมนติก", "นิยายวิทยาศาสตร์", "บู๊", "แอ็กชันและผจญภัย"],
+          "en",
+        ),
+      ).toEqual([
+        "Drama",
+        "Romance",
+        "Science Fiction",
+        "Action",
+        "Action & Adventure",
+      ]);
+
+      expect(
+        localizeTmdbGenres(["Drama", "Comedy", "Science Fiction"], "th"),
+      ).toEqual(["ดราม่า", "ตลก", "ไซไฟ"]);
+    });
+
+    it("flags cached movies with Thai text as needing localized TMDB fetch in en locale", () => {
+      expect(
+        needsLocalizedMovieFetch(
+          {
+            tmdb_id: 27205,
+            title: "อินเซปชัน",
+            overview: "เรื่องย่อภาษาไทย",
+            genres: ["ไซไฟ", "แอ็กชัน"],
+            imdb_id: "tt1375666",
+            tmdb_rating: 8.4,
+          },
+          "en",
+        ),
+      ).toBe(true);
+
+      expect(
+        needsLocalizedMovieFetch(
+          {
+            tmdb_id: 27205,
+            title: "Inception",
+            overview: "A thief steals secrets through dream-sharing.",
+            genres: ["Science Fiction", "Action"],
+            imdb_id: "tt1375666",
+            tmdb_rating: 8.4,
+          },
+          "en",
+        ),
+      ).toBe(false);
+
+      expect(
+        needsLocalizedMovieFetch(
+          {
+            tmdb_id: 27205,
+            title: "Inception",
+            overview: "A thief steals secrets through dream-sharing.",
+            genres: ["Science Fiction", "Action"],
+            imdb_id: "tt1375666",
+            tmdb_rating: 8.4,
+          },
+          "th",
+        ),
+      ).toBe(true);
     });
   });
 });

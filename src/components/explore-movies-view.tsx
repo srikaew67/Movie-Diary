@@ -33,6 +33,7 @@ import { Input } from "@/components/ui/input";
 import {
   getTmdbGenres,
   getTmdbPosterUrl,
+  localizeTmdbGenres,
   type ExploreCategory,
   type ExploreMediaType,
   type ExploreSort,
@@ -220,6 +221,42 @@ export function ExploreMoviesView({
     },
     [dict.explore.unavailableError, locale],
   );
+
+  const prevLocaleRef = React.useRef(locale);
+  const filtersRef = React.useRef({
+    mediaType,
+    category,
+    genreId,
+    sort,
+    activeQuery,
+  });
+  React.useEffect(() => {
+    filtersRef.current = {
+      mediaType,
+      category,
+      genreId,
+      sort,
+      activeQuery,
+    };
+  }, [mediaType, category, genreId, sort, activeQuery]);
+
+  React.useEffect(() => {
+    if (prevLocaleRef.current === locale) {
+      return;
+    }
+    prevLocaleRef.current = locale;
+    setDetailMovie(null);
+    const current = filtersRef.current;
+    void fetchExplore({
+      nextMediaType: current.mediaType,
+      nextCategory: current.category,
+      nextGenreId: current.genreId,
+      nextSort: current.sort,
+      nextQuery: current.activeQuery,
+      nextPage: 1,
+      append: false,
+    });
+  }, [fetchExplore, locale]);
 
   const getMediaTypeLabel = (value: ExploreMediaType): string => {
     switch (value) {
@@ -595,15 +632,21 @@ export function ExploreMoviesView({
                     </p>
                     {movie.genres.length > 0 ? (
                       <div className="mt-auto flex flex-wrap gap-1 pt-1">
-                        {movie.genres.slice(0, 2).map((genre) => (
-                          <Badge
-                            key={genre}
-                            variant="secondary"
-                            className="px-1.5 py-0 text-[10px] font-normal"
-                          >
-                            {genre}
-                          </Badge>
-                        ))}
+                        {localizeTmdbGenres(
+                          movie.genres,
+                          locale,
+                          movie.mediaType === "tv" ? "tv" : "movie",
+                        )
+                          .slice(0, 2)
+                          .map((genre) => (
+                            <Badge
+                              key={genre}
+                              variant="secondary"
+                              className="px-1.5 py-0 text-[10px] font-normal"
+                            >
+                              {genre}
+                            </Badge>
+                          ))}
                       </div>
                     ) : null}
                   </div>
@@ -754,7 +797,11 @@ export function ExploreMoviesView({
 
                   {detailMovie.genres.length > 0 ? (
                     <div className="flex flex-wrap gap-1.5">
-                      {detailMovie.genres.map((genre) => (
+                      {localizeTmdbGenres(
+                        detailMovie.genres,
+                        locale,
+                        detailMovie.mediaType === "tv" ? "tv" : "movie",
+                      ).map((genre) => (
                         <Badge
                           key={genre}
                           variant="secondary"

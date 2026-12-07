@@ -279,4 +279,28 @@ describe("getHomeDiaryData", () => {
     expect(result.timeline.totalCount).toBe(0);
     expect(result.onThisDayEntries).toEqual([]);
   });
+
+  it("matches entries saved with Thai genres when filtering by English genre name", async () => {
+    const thaiRow = makeRawRow({
+      id: "entry-thai-genre",
+      title: "Thai Cached Film",
+      watched_on: "2026-12-01",
+      ownerScore: 8.5,
+    });
+    thaiRow.movie = {
+      ...thaiRow.movie!,
+      genres: ["ดราม่า", "โรแมนติก"],
+    };
+
+    const { client } = makeTrackingClient([thaiRow]);
+
+    const result = await getHomeDiaryData(
+      { genre: "Drama", pageSize: 20 },
+      client,
+    );
+
+    expect(result.timeline.entries.map((entry) => entry.id)).toEqual([
+      "entry-thai-genre",
+    ]);
+  });
 });

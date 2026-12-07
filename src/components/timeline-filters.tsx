@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/sheet";
 import { RATING_MAX, RATING_MIN, RATING_STEP } from "@/lib/config";
 import type { HigherByFilter } from "@/lib/entries";
+import { localizeTmdbGenres } from "@/lib/tmdb";
 import { cn } from "@/lib/utils";
 
 export interface TimelineFiltersProps {
@@ -107,7 +108,7 @@ function FilterFields({
   onMaxScoreBlur,
   className,
 }: FilterFieldsProps) {
-  const { dict } = useI18n();
+  const { locale, dict } = useI18n();
   const yearOptions = React.useMemo(() => {
     const years = new Set(availableYears);
     if (currentYear && /^\d{4}$/.test(currentYear)) {
@@ -117,15 +118,19 @@ function FilterFields({
   }, [availableYears, currentYear]);
 
   const genreOptions = React.useMemo(() => {
+    const localizedGenres = localizeTmdbGenres(availableGenres, locale);
     const map = new Map<string, string>();
-    for (const genre of availableGenres) {
+    for (const genre of localizedGenres) {
       map.set(genre.toLowerCase(), genre);
     }
-    if (currentGenre && !map.has(currentGenre.toLowerCase())) {
-      map.set(currentGenre.toLowerCase(), currentGenre);
+    const localizedCurrent = currentGenre
+      ? (localizeTmdbGenres([currentGenre], locale)[0] ?? currentGenre)
+      : "";
+    if (localizedCurrent && !map.has(localizedCurrent.toLowerCase())) {
+      map.set(localizedCurrent.toLowerCase(), localizedCurrent);
     }
     return Array.from(map.values()).sort((a, b) => a.localeCompare(b));
-  }, [availableGenres, currentGenre]);
+  }, [availableGenres, currentGenre, locale]);
 
   return (
     <div className={cn("grid gap-3", className)}>

@@ -15,7 +15,11 @@ import {
   getCurrentUser,
   getRequestSupabaseClient,
 } from "@/lib/supabase/request-context";
-import { getTmdbPosterUrl } from "@/lib/tmdb";
+import {
+  getTmdbPosterUrl,
+  localizeTmdbGenres,
+  type TmdbMediaType,
+} from "@/lib/tmdb";
 import type { Database, Movie } from "@/types/database";
 
 export { getTmdbPosterUrl };
@@ -553,9 +557,25 @@ function matchesTimelineFilters(
 
   const normalizedGenre = params.genre?.trim().toLowerCase();
   if (normalizedGenre) {
-    const hasGenre = (entry.movie.genres ?? []).some(
-      (g) => g.trim().toLowerCase() === normalizedGenre,
-    );
+    const mediaType: TmdbMediaType =
+      entry.movie.media_type === "tv" ? "tv" : "movie";
+    const canonicalParamGenre = (
+      localizeTmdbGenres([params.genre!], "en", mediaType)[0] ?? params.genre!
+    )
+      .trim()
+      .toLowerCase();
+    const hasGenre = (entry.movie.genres ?? []).some((g) => {
+      const trimmed = g.trim().toLowerCase();
+      if (trimmed === normalizedGenre) {
+        return true;
+      }
+      const canonicalEntryGenre = (
+        localizeTmdbGenres([g], "en", mediaType)[0] ?? g
+      )
+        .trim()
+        .toLowerCase();
+      return canonicalEntryGenre === canonicalParamGenre;
+    });
     if (!hasGenre) {
       return false;
     }

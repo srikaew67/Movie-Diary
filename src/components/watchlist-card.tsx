@@ -12,7 +12,7 @@ import { TmdbRatingBadge } from "@/components/imdb-badge";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { getTmdbPosterUrl } from "@/lib/tmdb";
+import { getTmdbPosterUrl, localizeTmdbGenres } from "@/lib/tmdb";
 import { resolveAccentColor } from "@/lib/utils";
 import type { WatchlistEntryView } from "@/lib/watchlist";
 
@@ -25,7 +25,7 @@ export interface WatchlistCardProps {
  * a one-tap link to mark the film as watched, and a remove action.
  */
 export function WatchlistCard({ item }: WatchlistCardProps) {
-  const { dict } = useI18n();
+  const { locale, dict } = useI18n();
   const router = useRouter();
   const [error, setError] = React.useState<string | null>(null);
   const [isPending, startTransition] = React.useTransition();
@@ -37,7 +37,12 @@ export function WatchlistCard({ item }: WatchlistCardProps) {
     item.addedByProfile?.accent_color,
     "#a84b2f",
   );
-  const genres = (item.movie.genres ?? []).slice(0, 4);
+  const mediaType = item.movie.media_type === "tv" ? "tv" : "movie";
+  const genres = localizeTmdbGenres(
+    item.movie.genres ?? [],
+    locale,
+    mediaType,
+  ).slice(0, 4);
 
   const handleRemove = () => {
     setError(null);

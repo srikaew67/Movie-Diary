@@ -111,6 +111,153 @@ export const TMDB_TV_GENRE_MAP_TH: Record<number, string> = {
   37: "ตะวันตก",
 };
 
+const THAI_CHAR_PATTERN = /[\u0E00-\u0E7F]/;
+
+const TMDB_TH_GENRE_ALIASES_TO_EN: Record<string, string> = {
+  // TMDB API th-TH genre names that differ from TMDB_*_GENRE_MAP_TH labels
+  "บู๊": "Action",
+  "ผจญ": "Adventure",
+  "แอนิเมชั่น": "Animation",
+  "นิยายวิทยาศาสตร์": "Science Fiction",
+  "ภาพยนตร์โทรทัศน์": "TV Movie",
+  "ความรัก": "Romance",
+  "จินตนาการ": "Fantasy",
+  "ดนตรี": "Music",
+  "ชีวิต": "Drama",
+  "แนวนิยายวิทยาศาสตร์": "Science Fiction",
+};
+
+function buildGenreTranslationMaps(): {
+  thToEnMovie: Map<string, string>;
+  thToEnTv: Map<string, string>;
+  enToThMovie: Map<string, string>;
+  enToThTv: Map<string, string>;
+} {
+  const thToEnMovie = new Map<string, string>();
+  const thToEnTv = new Map<string, string>();
+  const enToThMovie = new Map<string, string>();
+  const enToThTv = new Map<string, string>();
+
+  for (const [idStr, enName] of Object.entries(TMDB_MOVIE_GENRE_MAP)) {
+    const thName = TMDB_MOVIE_GENRE_MAP_TH[Number(idStr)];
+    if (thName) {
+      thToEnMovie.set(thName.toLowerCase(), enName);
+      enToThMovie.set(enName.toLowerCase(), thName);
+    }
+  }
+
+  for (const [idStr, enName] of Object.entries(TMDB_TV_GENRE_MAP)) {
+    const thName = TMDB_TV_GENRE_MAP_TH[Number(idStr)];
+    if (thName) {
+      thToEnTv.set(thName.toLowerCase(), enName);
+      enToThTv.set(enName.toLowerCase(), thName);
+    }
+  }
+
+  for (const [thAlias, enName] of Object.entries(TMDB_TH_GENRE_ALIASES_TO_EN)) {
+    thToEnMovie.set(thAlias.toLowerCase(), enName);
+    thToEnTv.set(thAlias.toLowerCase(), enName);
+  }
+
+  return { thToEnMovie, thToEnTv, enToThMovie, enToThTv };
+}
+
+const GENRE_TRANSLATION_MAPS = buildGenreTranslationMaps();
+
+/**
+ * Returns `true` when `value` contains any Thai script characters.
+ */
+export function containsThaiText(value?: string | null): boolean {
+  return Boolean(value && THAI_CHAR_PATTERN.test(value));
+}
+
+/**
+ * Translates cached TMDB genre names between Thai and English for the target `locale`,
+ * preserving unknown custom genres and deduplicating case-insensitively.
+ */
+export function localizeTmdbGenres(
+  genres: readonly string[] | null | undefined,
+  locale: Locale,
+  mediaType: TmdbMediaType = "movie",
+): string[] {
+  if (!Array.isArray(genres) || genres.length === 0) {
+    return [];
+  }
+
+  const primaryMap =
+    locale === "en"
+      ? mediaType === "tv"
+        ? GENRE_TRANSLATION_MAPS.thToEnTv
+        : GENRE_TRANSLATION_MAPS.thToEnMovie
+      : mediaType === "tv"
+        ? GENRE_TRANSLATION_MAPS.enToThTv
+        : GENRE_TRANSLATION_MAPS.enToThMovie;
+
+  const fallbackMap =
+    locale === "en"
+      ? mediaType === "tv"
+        ? GENRE_TRANSLATION_MAPS.thToEnMovie
+        : GENRE_TRANSLATION_MAPS.thToEnTv
+      : mediaType === "tv"
+        ? GENRE_TRANSLATION_MAPS.enToThMovie
+        : GENRE_TRANSLATION_MAPS.enToThTv;
+
+  const seen = new Set<string>();
+  const result: string[] = [];
+
+  for (const rawGenre of genres) {
+    const trimmed = rawGenre.trim();
+    if (!trimmed) {
+      continue;
+    }
+    const lookupKey = trimmed.toLowerCase();
+    const translated =
+      primaryMap.get(lookupKey) ?? fallbackMap.get(lookupKey) ?? trimmed;
+    const dedupeKey = translated.toLowerCase();
+    if (!seen.has(dedupeKey)) {
+      seen.add(dedupeKey);
+      result.push(translated);
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Determines whether a cached DB movie row needs a localized TMDB detail fetch
+ * for `locale` (e.g., Thai locale, missing metadata, or Thai cached text viewed in English).
+ */
+export function needsLocalizedMovieFetch(
+  movie: {
+    tmdb_id: number | null;
+    title: string;
+    overview: string | null;
+    genres: string[] | null;
+    imdb_id?: string | null;
+    tmdb_rating?: number | null;
+  },
+  locale: Locale,
+): boolean {
+  if (!movie.tmdb_id) {
+    return false;
+  }
+
+  if (
+    locale === "th" ||
+    !movie.overview ||
+    !movie.imdb_id ||
+    movie.tmdb_rating == null
+  ) {
+    return true;
+  }
+
+  return (
+    containsThaiText(movie.title) ||
+    containsThaiText(movie.overview) ||
+    (movie.genres ?? []).some((genre) => containsThaiText(genre))
+  );
+}
+
 /**
  * Normalized movie or TV series metadata returned by server-side TMDB helpers.
  */

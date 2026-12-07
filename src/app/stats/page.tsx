@@ -30,6 +30,7 @@ import { getDictionary } from "@/lib/i18n";
 import { getServerLocale } from "@/lib/i18n-server";
 import { getNavShellUser } from "@/lib/nav-user";
 import { formatTotalRuntime, getDiaryStatsData } from "@/lib/stats";
+import { localizeTmdbGenres } from "@/lib/tmdb";
 
 export const dynamic = "force-dynamic";
 
@@ -375,7 +376,8 @@ export default async function StatsPage() {
                           className="flex items-center justify-between gap-3 py-2 text-sm first:pt-0 last:pb-0"
                         >
                           <span className="font-medium text-foreground">
-                            {genre.genre}
+                            {localizeTmdbGenres([genre.genre], locale)[0] ??
+                              genre.genre}
                           </span>
                           <div className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
                             <span>{dict.stats.filmsCount(genre.count)}</span>

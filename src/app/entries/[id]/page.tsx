@@ -178,7 +178,7 @@ export default async function EntryDetailPage({
             <Button variant="outline" size="sm" asChild>
               <Link href={`/entries/new?movieId=${entry.movie_id}`}>
                 <RefreshCw className="size-3.5" aria-hidden="true" />
-                <span>Log rewatch</span>
+                <span>{dict.entryDetail.logRewatch}</span>
               </Link>
             </Button>
             <Button variant="outline" size="sm" asChild>
@@ -534,7 +534,7 @@ export default async function EntryDetailPage({
                   href={`/entries/${entry.id}/edit`}
                   className="font-medium text-primary underline underline-offset-4"
                 >
-                  Add one
+                  {dict.entryDetail.addSharedMemory}
                 </Link>
               </p>
             )}
@@ -553,7 +553,7 @@ export default async function EntryDetailPage({
                 href={`/entries/${entry.id}/edit`}
                 className="text-xs font-medium text-primary underline underline-offset-4"
               >
-                Manage photos
+                {dict.entryDetail.managePhotos}
               </Link>
             </div>
 

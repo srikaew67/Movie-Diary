@@ -147,7 +147,7 @@ export function TimelineList({
             Nothing on this page
           </h2>
           <p className="mt-1.5 max-w-md text-sm text-muted-foreground">
-            You&apos;ve reached beyond the last screening in your diary.
+            You&apos;ve reached beyond the last memory in your diary.
           </p>
           <Button asChild className="mt-6">
             <Link href={buildTimelineHref(pathname, searchParams, { page: "1" })}>

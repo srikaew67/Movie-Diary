@@ -43,7 +43,7 @@ describe("ExploreMoviesView", () => {
     vi.stubGlobal("fetch", mockFetch);
   });
 
-  it("renders initial trending movies, Watched/Watchlist statuses, and Log movie links", () => {
+  it("renders initial trending movies, Watched/Watchlist statuses, and Save memory links", () => {
     render(
       <ExploreMoviesView
         initialMovies={SAMPLE_MOVIES}
@@ -59,7 +59,7 @@ describe("ExploreMoviesView", () => {
     expect(screen.getByText(/watched/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /in watchlist/i })).toBeDisabled();
 
-    const logLinks = screen.getAllByRole("link", { name: /log movie/i });
+    const logLinks = screen.getAllByRole("link", { name: /save memory/i });
     expect(logLinks[0]).toHaveAttribute("href", "/entries/new?tmdbId=10");
   });
 
@@ -190,7 +190,7 @@ describe("ExploreMoviesView", () => {
 
     expect(await screen.findByText("Dark")).toBeInTheDocument();
     expect(screen.getAllByText(/^series$/i).length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByRole("link", { name: /log movie/i })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /save memory/i })).toHaveAttribute(
       "href",
       "/entries/new?tmdbId=99&type=tv",
     );

@@ -150,11 +150,10 @@ export default async function YearlyRecapPage({
             </div>
             <div className="space-y-1.5">
               <h2 className="font-heading text-xl font-semibold text-foreground">
-                No movies logged for {year} yet
+                {dict.recap.emptyTitle(year)}
               </h2>
               <p className="max-w-md text-sm text-muted-foreground">
-                Once you log a screening watched in {year}, your highlights,
-                monthly cadence, and shared rankings will appear here.
+                {dict.recap.emptyDesc(year)}
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-3">
@@ -165,7 +164,7 @@ export default async function YearlyRecapPage({
                 </LogMovieTrigger>
               </Button>
               <Button asChild variant="outline">
-                <Link href="/stats">Back to all-time stats</Link>
+                <Link href="/stats">{dict.recap.backToAllTimeStats}</Link>
               </Button>
             </div>
           </div>
@@ -394,7 +393,7 @@ export default async function YearlyRecapPage({
                 <CardContent>
                   {stats.top10Together.length === 0 ? (
                     <p className="rounded-lg border border-dashed border-border/80 bg-muted/30 px-4 py-6 text-center text-sm text-muted-foreground">
-                      Score watched films from {year} to build your top 10.
+                      {dict.recap.topTogetherEmpty(year)}
                     </p>
                   ) : (
                     <ol className="divide-y divide-border/70">
@@ -464,7 +463,7 @@ export default async function YearlyRecapPage({
                 <CardContent>
                   {stats.biggestDisagreements.length === 0 ? (
                     <p className="rounded-lg border border-dashed border-border/80 bg-muted/30 px-4 py-6 text-center text-sm text-muted-foreground">
-                      No disagreements recorded for {year} yet.
+                      {dict.recap.disagreementsEmpty(year)}
                     </p>
                   ) : (
                     <ul className="divide-y divide-border/70">

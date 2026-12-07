@@ -10,7 +10,7 @@ describe("StatsCharts", () => {
     expect(screen.getByText("Movies per Month")).toBeInTheDocument();
     expect(screen.getByText("Favorite Genres")).toBeInTheDocument();
     expect(
-      screen.getByText(/log films with watch dates/i),
+      screen.getByText(/save memories with watch dates/i),
     ).toBeInTheDocument();
     expect(
       screen.getByText(/genre breakdowns appear/i),

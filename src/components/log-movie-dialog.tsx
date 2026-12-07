@@ -25,7 +25,7 @@ const DynamicNewEntryForm = dynamic(
     ssr: false,
     loading: () => (
       <div className="space-y-4 py-4" role="status" aria-busy="true">
-        <span className="sr-only">Loading log movie form...</span>
+        <span className="sr-only">Loading save memory form...</span>
         <Skeleton className="h-10 w-full rounded-md" />
         <Skeleton className="h-28 w-full rounded-xl" />
         <div className="grid gap-3 sm:grid-cols-2">

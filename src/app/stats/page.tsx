@@ -229,7 +229,7 @@ export default async function StatsPage() {
                 <CardContent>
                   {stats.top10Together.length === 0 ? (
                     <p className="rounded-lg border border-dashed border-border/80 bg-muted/30 px-4 py-6 text-center text-sm text-muted-foreground">
-                      Score a few watched films to build your shared top 10.
+                      {dict.stats.topTogetherEmpty}
                     </p>
                   ) : (
                     <ol className="divide-y divide-border/70">
@@ -302,8 +302,7 @@ export default async function StatsPage() {
                 <CardContent>
                   {stats.biggestDisagreements.length === 0 ? (
                     <p className="rounded-lg border border-dashed border-border/80 bg-muted/30 px-4 py-6 text-center text-sm text-muted-foreground">
-                      No disagreements yet — films rated differently by both of
-                      you will show up here.
+                      {dict.stats.disagreementsEmpty}
                     </p>
                   ) : (
                     <ul className="divide-y divide-border/70">

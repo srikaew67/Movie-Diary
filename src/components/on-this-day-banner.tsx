@@ -103,7 +103,7 @@ export function OnThisDayBanner({
               {dict.home.onThisDay}
             </h2>
             <p className="text-xs text-muted-foreground">
-              Screenings from this date in years past
+              {dict.home.onThisDaySubtitle}
             </p>
           </div>
         </div>

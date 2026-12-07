@@ -52,17 +52,19 @@ describe("LogMovieDialog & LogMovieTrigger", () => {
     ).not.toBeInTheDocument();
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.queryByText("1. Choose the film")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("1. What did you watch?"),
+    ).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("link", { name: /\+ log a movie/i }));
 
     const dialog = screen.getByRole("dialog");
     expect(dialog).toBeInTheDocument();
     expect(
-      within(dialog).getByRole("heading", { name: /log a movie/i }),
+      within(dialog).getByRole("heading", { name: /save a memory/i }),
     ).toBeInTheDocument();
     expect(
-      await within(dialog).findByText("1. Choose the film"),
+      await within(dialog).findByText("1. What did you watch?"),
     ).toBeInTheDocument();
     expect(
       within(dialog).queryByRole("link", { name: /back to diary/i }),
@@ -70,7 +72,9 @@ describe("LogMovieDialog & LogMovieTrigger", () => {
 
     fireEvent.click(within(dialog).getByRole("button", { name: /cancel/i }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.queryByText("1. Choose the film")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("1. What did you watch?"),
+    ).not.toBeInTheDocument();
   });
 
   it("opens popup via LogMovieTrigger inside provider while preserving /entries/new href", async () => {
@@ -80,7 +84,9 @@ describe("LogMovieDialog & LogMovieTrigger", () => {
       </LogMovieProvider>,
     );
 
-    expect(screen.queryByText("1. Choose the film")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("1. What did you watch?"),
+    ).not.toBeInTheDocument();
 
     const link = screen.getByRole("link", { name: /log a movie/i });
     expect(link).toHaveAttribute("href", "/entries/new");
@@ -89,7 +95,7 @@ describe("LogMovieDialog & LogMovieTrigger", () => {
     const dialog = screen.getByRole("dialog");
     expect(dialog).toBeInTheDocument();
     expect(
-      await within(dialog).findByText("1. Choose the film"),
+      await within(dialog).findByText("1. What did you watch?"),
     ).toBeInTheDocument();
   });
 

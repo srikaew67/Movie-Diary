@@ -619,6 +619,123 @@ describe("computeRecapHighlights & getYearlyRecap", () => {
 
     expect(await getYearlyRecap(2026, mockClient as never)).toBeNull();
   });
+
+  it("queries entries table exactly once when loading yearly recap", async () => {
+    const mockEntries = [
+      makeRawRow({
+        id: "e-2025-nov",
+        title: "Autumn Classic",
+        watched_on: "2025-11-12",
+        runtime_min: 130,
+        genres: ["Drama"],
+        ownerScore: 9.0,
+        partnerScore: 9.0,
+        poster_storage_path: `${OWNER_ID}/posters/autumn.jpg`,
+      }),
+      makeRawRow({
+        id: "e-2025-feb",
+        title: "Winter Opener",
+        watched_on: "2025-02-04",
+        runtime_min: 110,
+        genres: ["Sci-Fi"],
+        ownerScore: 7.5,
+        partnerScore: 8.5,
+      }),
+      makeRawRow({
+        id: "e-2026-jan",
+        title: "Next Year Film",
+        watched_on: "2026-01-10",
+        runtime_min: 95,
+        genres: ["Comedy"],
+        ownerScore: 8.0,
+        partnerScore: 8.0,
+      }),
+    ];
+
+    const mockProfiles = [
+      {
+        id: OWNER_ID,
+        display_name: "Alex",
+        avatar_url: null,
+        accent_color: "#a84b2f",
+      },
+      {
+        id: PARTNER_ID,
+        display_name: "Sam",
+        avatar_url: null,
+        accent_color: "#4A7C7C",
+      },
+    ];
+
+    const fromMock = vi.fn((table: string) => {
+      if (table === "profiles") {
+        return {
+          select: vi.fn().mockReturnThis(),
+          order: vi.fn().mockResolvedValue({ data: mockProfiles, error: null }),
+        };
+      }
+
+      const chain = {
+        select: vi.fn().mockReturnThis(),
+        gte: vi.fn().mockReturnThis(),
+        lte: vi.fn().mockReturnThis(),
+        order: vi.fn().mockReturnThis(),
+      };
+      chain.order
+        .mockImplementationOnce(() => chain)
+        .mockImplementationOnce(() =>
+          Promise.resolve({ data: mockEntries, error: null }),
+        );
+      return chain;
+    });
+
+    const mockClient = {
+      auth: {
+        getUser: vi.fn().mockResolvedValue({
+          data: { user: { id: OWNER_ID } },
+          error: null,
+        }),
+      },
+      from: fromMock,
+      storage: {
+        from: vi.fn(() => ({
+          createSignedUrls: vi.fn().mockResolvedValue({
+            data: [
+              {
+                path: `${OWNER_ID}/posters/autumn.jpg`,
+                signedUrl: "https://signed.example.com/posters/autumn.jpg",
+                error: null,
+              },
+            ],
+            error: null,
+          }),
+        })),
+      },
+    };
+
+    const recap = await getYearlyRecap(2025, mockClient as never);
+
+    expect(
+      fromMock.mock.calls.filter(([table]) => table === "entries"),
+    ).toHaveLength(1);
+    expect(recap).not.toBeNull();
+    expect(recap?.entries.map((entry) => entry.id)).toEqual([
+      "e-2025-nov",
+      "e-2025-feb",
+    ]);
+    expect(recap?.entries[0]?.posterSignedUrl).toBe(
+      "https://signed.example.com/posters/autumn.jpg",
+    );
+    expect(recap?.stats.totalMovies).toBe(2);
+    expect(recap?.firstMovie?.id).toBe("e-2025-feb");
+    expect(recap?.lastMovie?.id).toBe("e-2025-nov");
+    expect(recap?.topMovie?.entryId).toBe("e-2025-nov");
+    expect(recap?.busiestMonth).toEqual({
+      month: "2025-02",
+      label: "Feb 2025",
+      count: 1,
+    });
+  });
 });
 
 describe("OnThisDayBanner", () => {

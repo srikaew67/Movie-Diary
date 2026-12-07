@@ -7,10 +7,9 @@ import { OnThisDayBanner } from "@/components/on-this-day-banner";
 import { TimelineFilters } from "@/components/timeline-filters";
 import { TimelineList } from "@/components/timeline-list";
 import { Button } from "@/components/ui/button";
-import { getTimelineEntries, parseTimelineSearchParams } from "@/lib/entries";
+import { getHomeDiaryData, parseTimelineSearchParams } from "@/lib/entries";
 import { getDictionary } from "@/lib/i18n";
 import { getServerLocale } from "@/lib/i18n-server";
-import { getOnThisDayEntries } from "@/lib/recap";
 
 export const dynamic = "force-dynamic";
 
@@ -31,13 +30,12 @@ export default async function Home({ searchParams }: HomePageProps) {
       queryParams.higherBy,
   );
 
-  const [locale, timeline, onThisDayEntries] = await Promise.all([
+  const [locale, { timeline, onThisDayEntries }] = await Promise.all([
     getServerLocale(),
-    getTimelineEntries({
+    getHomeDiaryData({
       ...queryParams,
       pageSize: 20,
     }),
-    getOnThisDayEntries(),
   ]);
   const dict = getDictionary(locale);
 

@@ -1,24 +1,35 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { getTodayDateString, parseIsoDate, type IsoDateParts } from "@/lib/date";
+import { parseIsoDate } from "@/lib/date";
 import {
+  formatReferenceParts,
+  parseReferenceDate,
   redactBlindPartnerRating,
+  selectOnThisDayEntries,
   type DiaryEntry,
+  type OnThisDayEntry,
   type RawEntryRecord,
 } from "@/lib/entries";
 import {
-  getDiaryStatsData,
+  loadStatsAndScopedEntries,
   type DiaryStats,
   type MonthlyCount,
   type TopTogetherEntry,
 } from "@/lib/stats";
 import { getSignedMediaUrls } from "@/lib/storage";
-import { createClient } from "@/lib/supabase/server";
+import {
+  getCurrentUser,
+  getRequestSupabaseClient,
+} from "@/lib/supabase/request-context";
 import type { Database } from "@/types/database";
+
+export { selectOnThisDayEntries, type OnThisDayEntry };
 
 const MIN_RECAP_YEAR = 1888;
 const MAX_RECAP_YEAR = 2100;
-const MONTH_DAY_PATTERN = /^(\d{2})-(\d{2})$/;
+const isTestRuntime = Boolean(
+  process.env.VITEST || process.env.NODE_ENV === "test",
+);
 
 const RECAP_ENTRY_SELECT = `
   id,
@@ -60,11 +71,6 @@ const RECAP_ENTRY_SELECT = `
   )
 `;
 
-export interface OnThisDayEntry {
-  entry: DiaryEntry;
-  yearsAgo: number;
-}
-
 export interface RecapHighlights {
   topMovie: TopTogetherEntry | null;
   firstMovie: DiaryEntry | null;
@@ -90,49 +96,6 @@ export function isValidRecapYear(year: number): boolean {
   return (
     Number.isInteger(year) && year >= MIN_RECAP_YEAR && year <= MAX_RECAP_YEAR
   );
-}
-
-function parseReferenceDate(reference?: string): IsoDateParts | null {
-  if (reference === undefined) {
-    return parseIsoDate(getTodayDateString());
-  }
-
-  const trimmed = reference.trim();
-  const fullDate = parseIsoDate(trimmed);
-  if (fullDate) {
-    return fullDate;
-  }
-
-  const monthDayMatch = MONTH_DAY_PATTERN.exec(trimmed);
-  if (!monthDayMatch) {
-    return null;
-  }
-
-  // Validate MM-DD against a leap year so 02-29 is accepted while invalid dates like 02-30 fail.
-  const validatedMonthDay = parseIsoDate(
-    `2024-${monthDayMatch[1]}-${monthDayMatch[2]}`,
-  );
-  if (!validatedMonthDay) {
-    return null;
-  }
-
-  const todayParts = parseIsoDate(getTodayDateString());
-  if (!todayParts) {
-    return null;
-  }
-
-  return {
-    year: todayParts.year,
-    month: validatedMonthDay.month,
-    day: validatedMonthDay.day,
-  };
-}
-
-function formatReferenceParts(parts: IsoDateParts): string {
-  return `${String(parts.year).padStart(4, "0")}-${String(parts.month).padStart(
-    2,
-    "0",
-  )}-${String(parts.day).padStart(2, "0")}`;
 }
 
 async function attachSignedPosterUrls(
@@ -165,45 +128,6 @@ async function attachSignedPosterUrls(
 }
 
 /**
- * Selects entries watched on the same calendar month and day in prior years,
- * sorted most recent prior year first. Uses `parseIsoDate` to stay timezone-safe.
- */
-export function selectOnThisDayEntries(
-  entries: DiaryEntry[],
-  referenceDate?: string,
-): OnThisDayEntry[] {
-  const refParts = parseReferenceDate(referenceDate);
-  if (!refParts) {
-    return [];
-  }
-
-  const matches: OnThisDayEntry[] = [];
-  for (const entry of entries) {
-    const entryParts = parseIsoDate(entry.watched_on);
-    if (!entryParts) {
-      continue;
-    }
-
-    if (
-      entryParts.month === refParts.month &&
-      entryParts.day === refParts.day &&
-      entryParts.year < refParts.year
-    ) {
-      matches.push({
-        entry,
-        yearsAgo: refParts.year - entryParts.year,
-      });
-    }
-  }
-
-  return matches.sort(
-    (a, b) =>
-      b.entry.watched_on.localeCompare(a.entry.watched_on) ||
-      b.entry.created_at.localeCompare(a.entry.created_at),
-  );
-}
-
-/**
  * Loads prior-year "On This Day" diary memories for the authenticated user,
  * applying blind-rating redaction and signing any private poster storage paths.
  */
@@ -216,16 +140,12 @@ export async function getOnThisDayEntries(
     return [];
   }
 
-  const supabase = client ?? (await createClient());
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
+  const user = await getCurrentUser(client);
+  if (!user) {
     return [];
   }
 
+  const supabase = client ?? (await getRequestSupabaseClient());
   const { data, error } = await supabase
     .from("entries")
     .select(RECAP_ENTRY_SELECT)
@@ -254,7 +174,7 @@ export async function getOnThisDayEntries(
   const signedEntries = await attachSignedPosterUrls(
     matched.map((item) => item.entry),
     supabase,
-    client === undefined,
+    client === undefined && !isTestRuntime,
   );
 
   return matched.map((item, index) => ({
@@ -275,16 +195,12 @@ export async function getEntriesForYear(
     return [];
   }
 
-  const supabase = client ?? (await createClient());
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
+  const user = await getCurrentUser(client);
+  if (!user) {
     return [];
   }
 
+  const supabase = client ?? (await getRequestSupabaseClient());
   const yearPrefix = String(year).padStart(4, "0");
   const startDate = `${yearPrefix}-01-01`;
   const endDate = `${yearPrefix}-12-31`;
@@ -311,7 +227,7 @@ export async function getEntriesForYear(
   return attachSignedPosterUrls(
     redactedForYear,
     supabase,
-    client === undefined,
+    client === undefined && !isTestRuntime,
   );
 }
 
@@ -373,15 +289,17 @@ export async function getYearlyRecap(
     return null;
   }
 
-  const [statsData, entries] = await Promise.all([
-    getDiaryStatsData(year, client),
-    getEntriesForYear(year, client),
-  ]);
-
-  if (!statsData) {
+  const loaded = await loadStatsAndScopedEntries(year, client);
+  if (!loaded) {
     return null;
   }
 
+  const { statsData, scopedEntries, supabase } = loaded;
+  const entries = await attachSignedPosterUrls(
+    scopedEntries,
+    supabase,
+    client === undefined && !isTestRuntime,
+  );
   const highlights = computeRecapHighlights(entries, statsData.stats);
 
   return {

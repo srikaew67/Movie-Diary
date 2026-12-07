@@ -4,11 +4,17 @@ import { cache } from "react";
 import { z } from "zod";
 
 import { RATING_MAX, RATING_MIN } from "@/lib/config";
-import { parseIsoDate } from "@/lib/date";
+import {
+  getTodayDateString,
+  parseIsoDate,
+  type IsoDateParts,
+} from "@/lib/date";
 import { getSignedMediaUrls } from "@/lib/storage";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getRequestSupabaseClient } from "@/lib/supabase/request-context";
-import { createClient } from "@/lib/supabase/server";
+import {
+  getCurrentUser,
+  getRequestSupabaseClient,
+} from "@/lib/supabase/request-context";
 import { getTmdbPosterUrl } from "@/lib/tmdb";
 import type { Database, Movie } from "@/types/database";
 
@@ -127,10 +133,25 @@ export interface TimelineEntriesResult {
   availableGenres: string[];
 }
 
+export interface OnThisDayEntry {
+  entry: DiaryEntry;
+  yearsAgo: number;
+}
+
+export interface HomeDiaryQueryParams extends TimelineQueryParams {
+  monthDay?: string;
+}
+
+export interface HomeDiaryData {
+  timeline: TimelineEntriesResult;
+  onThisDayEntries: OnThisDayEntry[];
+}
+
 const DEFAULT_PAGE_SIZE = 20;
+const MONTH_DAY_PATTERN = /^(\d{2})-(\d{2})$/;
 const uuidSchema = z.string().uuid();
 
-const ENTRY_SELECT = `
+const BASE_ENTRY_SELECT = `
   id,
   movie_id,
   watched_on,
@@ -170,7 +191,12 @@ const ENTRY_SELECT = `
       avatar_url,
       accent_color
     )
-  ),
+  )
+`;
+
+export const TIMELINE_ENTRY_SELECT = BASE_ENTRY_SELECT;
+
+export const ENTRY_DETAIL_SELECT = `${BASE_ENTRY_SELECT.trimEnd()},
   entry_photos (
     id,
     entry_id,
@@ -367,19 +393,15 @@ export async function getEntryById(
     return null;
   }
 
-  const supabase = client ?? (await createClient());
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
+  const user = await getCurrentUser(client);
+  if (!user) {
     return null;
   }
 
+  const supabase = client ?? (await getRequestSupabaseClient());
   const { data, error } = await supabase
     .from("entries")
-    .select(ENTRY_SELECT)
+    .select(ENTRY_DETAIL_SELECT)
     .eq("id", entryId)
     .maybeSingle();
 
@@ -397,7 +419,7 @@ export async function getEntryById(
   );
   const [signedEntry] = await attachSignedMediaUrls([projected], supabase, {
     includeEntryPhotos: true,
-    useServerCache: client === undefined,
+    useServerCache: client === undefined && !isTestRuntime,
   });
 
   return signedEntry ?? projected;
@@ -656,43 +678,143 @@ export async function resolveRoleUserIds(): Promise<{
 }
 
 /**
- * Fetches paginated, filtered diary entries joined with movies, ratings, and profiles,
- * ordered by `watched_on desc, created_at desc` with blind-rating protection applied
- * strictly BEFORE score or comparison filtering.
+ * Parses either a `YYYY-MM-DD` full date or `MM-DD` month-day string against today's
+ * calendar year. Rejects impossible calendar dates such as `02-30`.
  */
-export async function getTimelineEntries(
-  params: TimelineQueryParams = {},
+export function parseReferenceDate(reference?: string): IsoDateParts | null {
+  if (reference === undefined) {
+    return parseIsoDate(getTodayDateString());
+  }
+
+  const trimmed = reference.trim();
+  const fullDate = parseIsoDate(trimmed);
+  if (fullDate) {
+    return fullDate;
+  }
+
+  const monthDayMatch = MONTH_DAY_PATTERN.exec(trimmed);
+  if (!monthDayMatch) {
+    return null;
+  }
+
+  // Validate MM-DD against a leap year so 02-29 is accepted while invalid dates like 02-30 fail.
+  const validatedMonthDay = parseIsoDate(
+    `2024-${monthDayMatch[1]}-${monthDayMatch[2]}`,
+  );
+  if (!validatedMonthDay) {
+    return null;
+  }
+
+  const todayParts = parseIsoDate(getTodayDateString());
+  if (!todayParts) {
+    return null;
+  }
+
+  return {
+    year: todayParts.year,
+    month: validatedMonthDay.month,
+    day: validatedMonthDay.day,
+  };
+}
+
+/**
+ * Formats validated `IsoDateParts` back into a zero-padded `YYYY-MM-DD` string.
+ */
+export function formatReferenceParts(parts: IsoDateParts): string {
+  return `${String(parts.year).padStart(4, "0")}-${String(parts.month).padStart(
+    2,
+    "0",
+  )}-${String(parts.day).padStart(2, "0")}`;
+}
+
+/**
+ * Selects entries watched on the same calendar month and day in prior years,
+ * sorted most recent prior year first. Uses `parseIsoDate` to stay timezone-safe.
+ */
+export function selectOnThisDayEntries(
+  entries: DiaryEntry[],
+  referenceDate?: string,
+): OnThisDayEntry[] {
+  const refParts = parseReferenceDate(referenceDate);
+  if (!refParts) {
+    return [];
+  }
+
+  const matches: OnThisDayEntry[] = [];
+  for (const entry of entries) {
+    const entryParts = parseIsoDate(entry.watched_on);
+    if (!entryParts) {
+      continue;
+    }
+
+    if (
+      entryParts.month === refParts.month &&
+      entryParts.day === refParts.day &&
+      entryParts.year < refParts.year
+    ) {
+      matches.push({
+        entry,
+        yearsAgo: refParts.year - entryParts.year,
+      });
+    }
+  }
+
+  return matches.sort(
+    (a, b) =>
+      b.entry.watched_on.localeCompare(a.entry.watched_on) ||
+      b.entry.created_at.localeCompare(a.entry.created_at),
+  );
+}
+
+interface TimelineBaseData {
+  supabase: SupabaseClient<Database>;
+  userId: string;
+  redactedEntries: DiaryEntry[];
+  slicedEntries: DiaryEntry[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  availableYears: number[];
+  availableGenres: string[];
+}
+
+function emptyTimelineResult(
+  page: number,
+  pageSize: number,
+): TimelineEntriesResult {
+  return {
+    entries: [],
+    totalCount: 0,
+    page,
+    pageSize,
+    totalPages: 0,
+    currentUserId: "",
+    availableYears: [],
+    availableGenres: [],
+  };
+}
+
+async function loadTimelineBase(
+  params: TimelineQueryParams,
   client?: SupabaseClient<Database>,
-): Promise<TimelineEntriesResult> {
+): Promise<TimelineBaseData | null> {
   const page = Math.max(1, Math.floor(params.page ?? 1));
   const pageSize = Math.min(
     100,
     Math.max(1, Math.floor(params.pageSize ?? DEFAULT_PAGE_SIZE)),
   );
 
-  const supabase = client ?? (await createClient());
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    return {
-      entries: [],
-      totalCount: 0,
-      page,
-      pageSize,
-      totalPages: 0,
-      currentUserId: "",
-      availableYears: [],
-      availableGenres: [],
-    };
+  const user = await getCurrentUser(client);
+  if (!user) {
+    return null;
   }
 
+  const supabase = client ?? (await getRequestSupabaseClient());
   const [{ data, error }, roleIds, profiles] = await Promise.all([
     supabase
       .from("entries")
-      .select(ENTRY_SELECT)
+      .select(TIMELINE_ENTRY_SELECT)
       .order("watched_on", { ascending: false })
       .order("created_at", { ascending: false }),
     resolveRoleUserIds(),
@@ -722,7 +844,7 @@ export async function getTimelineEntries(
 
   const rows = (data ?? []) as unknown as RawEntryRecord[];
   // Critical privacy invariant: always redact blind partner ratings BEFORE
-  // evaluating minScore, maxScore, or higherBy filters.
+  // evaluating minScore, maxScore, higherBy filters, or On This Day memories.
   const redactedEntries = rows.map((row) => ({
     ...redactBlindPartnerRating(row, user.id),
     ownerUserId: roleIds.ownerUserId,
@@ -740,20 +862,126 @@ export async function getTimelineEntries(
   const totalPages = totalCount === 0 ? 0 : Math.ceil(totalCount / pageSize);
   const from = (page - 1) * pageSize;
   const slicedEntries = filteredEntries.slice(from, from + pageSize);
-  const entries = await attachSignedMediaUrls(slicedEntries, supabase, {
-    includeEntryPhotos: false,
-    useServerCache: client === undefined,
-  });
 
   return {
-    entries,
+    supabase,
+    userId: user.id,
+    redactedEntries,
+    slicedEntries,
     totalCount,
     page,
     pageSize,
     totalPages,
-    currentUserId: user.id,
     availableYears,
     availableGenres,
+  };
+}
+
+/**
+ * Fetches paginated, filtered diary entries joined with movies, ratings, and profiles,
+ * ordered by `watched_on desc, created_at desc` with blind-rating protection applied
+ * strictly BEFORE score or comparison filtering.
+ */
+export async function getTimelineEntries(
+  params: TimelineQueryParams = {},
+  client?: SupabaseClient<Database>,
+): Promise<TimelineEntriesResult> {
+  const page = Math.max(1, Math.floor(params.page ?? 1));
+  const pageSize = Math.min(
+    100,
+    Math.max(1, Math.floor(params.pageSize ?? DEFAULT_PAGE_SIZE)),
+  );
+
+  const base = await loadTimelineBase(params, client);
+  if (!base) {
+    return emptyTimelineResult(page, pageSize);
+  }
+
+  const entries = await attachSignedMediaUrls(base.slicedEntries, base.supabase, {
+    includeEntryPhotos: false,
+    useServerCache: client === undefined && !isTestRuntime,
+  });
+
+  return {
+    entries,
+    totalCount: base.totalCount,
+    page: base.page,
+    pageSize: base.pageSize,
+    totalPages: base.totalPages,
+    currentUserId: base.userId,
+    availableYears: base.availableYears,
+    availableGenres: base.availableGenres,
+  };
+}
+
+/**
+ * Consolidated home-page loader that executes a single `entries` query (without
+ * `entry_photos`), applies blind-rating redaction once, and derives both the
+ * paginated/filtered timeline and prior-year "On This Day" memories with signed media.
+ */
+export async function getHomeDiaryData(
+  params: HomeDiaryQueryParams = {},
+  client?: SupabaseClient<Database>,
+): Promise<HomeDiaryData> {
+  const page = Math.max(1, Math.floor(params.page ?? 1));
+  const pageSize = Math.min(
+    100,
+    Math.max(1, Math.floor(params.pageSize ?? DEFAULT_PAGE_SIZE)),
+  );
+
+  const base = await loadTimelineBase(params, client);
+  if (!base) {
+    return {
+      timeline: emptyTimelineResult(page, pageSize),
+      onThisDayEntries: [],
+    };
+  }
+
+  const refParts = parseReferenceDate(params.monthDay);
+  const matchedOnThisDay = refParts
+    ? selectOnThisDayEntries(
+        base.redactedEntries,
+        formatReferenceParts(refParts),
+      )
+    : [];
+
+  const uniqueEntriesMap = new Map<string, DiaryEntry>();
+  for (const entry of base.slicedEntries) {
+    uniqueEntriesMap.set(entry.id, entry);
+  }
+  for (const item of matchedOnThisDay) {
+    if (!uniqueEntriesMap.has(item.entry.id)) {
+      uniqueEntriesMap.set(item.entry.id, item.entry);
+    }
+  }
+
+  const signedEntries = await attachSignedMediaUrls(
+    Array.from(uniqueEntriesMap.values()),
+    base.supabase,
+    {
+      includeEntryPhotos: false,
+      useServerCache: client === undefined && !isTestRuntime,
+    },
+  );
+  const signedById = new Map(signedEntries.map((entry) => [entry.id, entry]));
+
+  return {
+    timeline: {
+      entries: base.slicedEntries.map(
+        (entry) => signedById.get(entry.id) ?? entry,
+      ),
+      totalCount: base.totalCount,
+      page: base.page,
+      pageSize: base.pageSize,
+      totalPages: base.totalPages,
+      currentUserId: base.userId,
+      availableYears: base.availableYears,
+      availableGenres: base.availableGenres,
+    },
+    onThisDayEntries: matchedOnThisDay.map((item) => ({
+      entry: signedById.get(item.entry.id) ?? item.entry,
+      yearsAgo: item.yearsAgo,
+    })),
   };
 }
 
@@ -795,7 +1023,7 @@ async function loadDiaryProfiles(
 }
 
 const getCachedDiaryProfiles = cache(async (): Promise<EntryProfile[]> => {
-  return loadDiaryProfiles(await getRequestSupabaseClient(), true);
+  return loadDiaryProfiles(await getRequestSupabaseClient(), !isTestRuntime);
 });
 
 /**

@@ -1,34 +1,13 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import {
-  ArrowLeft,
-  Calendar,
-  Clock,
-  Film,
-  Flame,
-  HeartHandshake,
-  PlusCircle,
-  Scale,
-  Sparkles,
-  Star,
-  Trophy,
-} from "lucide-react";
 
-import { LogMovieTrigger } from "@/components/log-movie-dialog";
-import { StatsCharts } from "@/components/stats-charts";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { formatWatchedDate } from "@/lib/date";
+import { RecapEmptyState } from "@/app/(app)/recap/[year]/_components/recap-empty-state";
+import { RecapHeader } from "@/app/(app)/recap/[year]/_components/recap-header";
+import { RecapHighlights } from "@/app/(app)/recap/[year]/_components/recap-highlights";
+import { StatsChartsLoader } from "@/components/stats-charts-loader";
+import { StatsRankings } from "@/components/stats-rankings";
+import { StatsSummaryCards } from "@/components/stats-summary-cards";
 import { COPY } from "@/lib/copy";
 import { getYearlyRecap, isValidRecapYear } from "@/lib/recap";
-import { formatTotalRuntime } from "@/lib/stats";
 
 export const dynamic = "force-dynamic";
 
@@ -44,10 +23,6 @@ function parseYearParam(rawYear: string): number | null {
   }
   const parsed = Number.parseInt(rawYear, 10);
   return isValidRecapYear(parsed) ? parsed : null;
-}
-
-function formatScore(score: number | null): string {
-  return score !== null ? score.toFixed(1) : "—";
 }
 
 export default async function YearlyRecapPage({
@@ -84,414 +59,46 @@ export default async function YearlyRecapPage({
 
   return (
     <div className="space-y-8">
-      <header className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Button asChild variant="ghost" size="sm" className="-ml-2 gap-1.5">
-            <Link href="/stats">
-              <ArrowLeft className="size-4" aria-hidden="true" />
-              <span>{COPY.recap.viewAllTimeStats}</span>
-            </Link>
-          </Button>
-
-          {switcherYears.length > 0 ? (
-            <nav
-              aria-label="Year switcher"
-              className="flex flex-wrap items-center gap-2"
-            >
-              {switcherYears.map((availableYear) => {
-                const isCurrent = availableYear === year;
-                return (
-                  <Button
-                    key={availableYear}
-                    asChild
-                    variant={isCurrent ? "default" : "outline"}
-                    size="sm"
-                  >
-                    <Link
-                      href={`/recap/${availableYear}`}
-                      aria-current={isCurrent ? "page" : undefined}
-                    >
-                      {availableYear}
-                    </Link>
-                  </Button>
-                );
-              })}
-            </nav>
-          ) : null}
-        </div>
-
-        <div className="space-y-1.5">
-          <p className="inline-flex items-center gap-1.5 text-xs font-medium tracking-wide text-primary uppercase">
-            <Sparkles className="size-3.5" aria-hidden="true" />
-            <span>{COPY.recap.eyebrow}</span>
-          </p>
-          <h1 className="font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
-            {COPY.recap.title(year)}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {COPY.recap.subtitle(year)}
-          </p>
-        </div>
-      </header>
+      <RecapHeader year={year} switcherYears={switcherYears} />
 
       {stats.totalMovies === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-border/90 bg-card/70 px-6 py-14 text-center">
-          <div className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-            <Film className="size-6" aria-hidden="true" />
-          </div>
-          <div className="space-y-1.5">
-            <h2 className="font-heading text-xl font-semibold text-foreground">
-              {COPY.recap.emptyTitle(year)}
-            </h2>
-            <p className="max-w-md text-sm text-muted-foreground">
-              {COPY.recap.emptyDesc(year)}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            <Button asChild className="gap-2">
-              <LogMovieTrigger>
-                <PlusCircle className="size-4" aria-hidden="true" />
-                <span>{COPY.home.logMovie}</span>
-              </LogMovieTrigger>
-            </Button>
-            <Button asChild variant="outline">
-              <Link href="/stats">{COPY.recap.backToAllTimeStats}</Link>
-            </Button>
-          </div>
-        </div>
+        <RecapEmptyState year={year} />
       ) : (
         <>
-          <section
-            aria-label="Yearly summary metrics"
-            className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
-          >
-            <Card className="border-border/90">
-              <CardHeader className="pb-1">
-                <CardDescription className="flex items-center gap-1.5">
-                  <Film className="size-4 text-primary" aria-hidden="true" />
-                  <span>{COPY.recap.filmsWatched}</span>
-                </CardDescription>
-                <CardTitle className="text-3xl font-semibold tabular-nums">
-                  {stats.totalMovies}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="text-xs text-muted-foreground">
-                {COPY.stats.filmsCount(stats.totalMovies)}
-              </CardContent>
-            </Card>
+          <StatsSummaryCards
+            ariaLabel="Yearly summary metrics"
+            moviesLabel={COPY.recap.filmsWatched}
+            hoursLabel={COPY.recap.hoursTogether}
+            tasteMatchLabel={COPY.recap.tasteMatch}
+            averageScoresLabel={COPY.recap.averageScores}
+            ownerLabel={ownerLabel}
+            partnerLabel={partnerLabel}
+            ownerAccentColor={ownerAccentColor}
+            partnerAccentColor={partnerAccentColor}
+            stats={stats}
+          />
 
-            <Card className="border-border/90">
-              <CardHeader className="pb-1">
-                <CardDescription className="flex items-center gap-1.5">
-                  <Clock className="size-4 text-primary" aria-hidden="true" />
-                  <span>{COPY.recap.hoursTogether}</span>
-                </CardDescription>
-                <CardTitle className="text-3xl font-semibold tabular-nums">
-                  {formatTotalRuntime(stats.totalRuntimeMin)}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="text-xs text-muted-foreground tabular-nums">
-                {COPY.stats.totalMinutes(
-                  stats.totalRuntimeMin.toLocaleString(),
-                )}
-              </CardContent>
-            </Card>
+          <RecapHighlights
+            topMovie={topMovie}
+            firstMovie={firstMovie}
+            lastMovie={lastMovie}
+            busiestMonth={busiestMonth}
+          />
 
-            <Card className="border-border/90">
-              <CardHeader className="pb-1">
-                <CardDescription className="flex items-center gap-1.5">
-                  <HeartHandshake
-                    className="size-4 text-primary"
-                    aria-hidden="true"
-                  />
-                  <span>{COPY.recap.tasteMatch}</span>
-                </CardDescription>
-                <CardTitle className="text-3xl font-semibold tabular-nums">
-                  {stats.tasteMatchPct !== null
-                    ? `${stats.tasteMatchPct}%`
-                    : "—"}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="text-xs text-muted-foreground">
-                {stats.tasteMatchPct !== null
-                  ? COPY.stats.withinOnePt
-                  : COPY.stats.rateSameToCalc}
-              </CardContent>
-            </Card>
-
-            <Card className="border-border/90">
-              <CardHeader className="pb-1">
-                <CardDescription className="flex items-center gap-1.5">
-                  <Star className="size-4 text-primary" aria-hidden="true" />
-                  <span>{COPY.recap.averageScores}</span>
-                </CardDescription>
-                <CardTitle className="text-3xl font-semibold tabular-nums">
-                  {formatScore(stats.combinedAvg)}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                <span className="inline-flex items-center gap-1.5">
-                  <span
-                    aria-hidden="true"
-                    className="size-2 rounded-full"
-                    style={{ backgroundColor: ownerAccentColor }}
-                  />
-                  <span>{ownerLabel}:</span>
-                  <strong className="font-semibold text-foreground tabular-nums">
-                    {formatScore(stats.ownerAvg)}
-                  </strong>
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span
-                    aria-hidden="true"
-                    className="size-2 rounded-full"
-                    style={{ backgroundColor: partnerAccentColor }}
-                  />
-                  <span>{partnerLabel}:</span>
-                  <strong className="font-semibold text-foreground tabular-nums">
-                    {formatScore(stats.partnerAvg)}
-                  </strong>
-                </span>
-              </CardContent>
-            </Card>
-          </section>
-
-          <section
-            aria-label="Year highlights"
-            className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
-          >
-            <Card className="border-border/90">
-              <CardHeader className="pb-1">
-                <CardDescription className="flex items-center gap-1.5">
-                  <Trophy className="size-4 text-primary" aria-hidden="true" />
-                  <span>{COPY.recap.topPick}</span>
-                </CardDescription>
-                <CardTitle className="truncate text-lg font-semibold">
-                  {topMovie ? (
-                    <Link
-                      href={`/entries/${topMovie.entryId}`}
-                      className="hover:text-primary"
-                    >
-                      {topMovie.title}
-                    </Link>
-                  ) : (
-                    COPY.entryDetail.noScoresYet
-                  )}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="text-xs text-muted-foreground tabular-nums">
-                {topMovie
-                  ? COPY.recap.combinedScore(topMovie.averageScore.toFixed(1))
-                  : COPY.recap.crownFavorite}
-              </CardContent>
-            </Card>
-
-            <Card className="border-border/90">
-              <CardHeader className="pb-1">
-                <CardDescription className="flex items-center gap-1.5">
-                  <Calendar
-                    className="size-4 text-primary"
-                    aria-hidden="true"
-                  />
-                  <span>{COPY.recap.firstScreening}</span>
-                </CardDescription>
-                <CardTitle className="truncate text-lg font-semibold">
-                  {firstMovie ? (
-                    <Link
-                      href={`/entries/${firstMovie.id}`}
-                      className="hover:text-primary"
-                    >
-                      {firstMovie.movie.title}
-                    </Link>
-                  ) : (
-                    "—"
-                  )}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="text-xs text-muted-foreground">
-                {firstMovie
-                  ? formatWatchedDate(firstMovie.watched_on, "en")
-                  : "—"}
-              </CardContent>
-            </Card>
-
-            <Card className="border-border/90">
-              <CardHeader className="pb-1">
-                <CardDescription className="flex items-center gap-1.5">
-                  <Calendar
-                    className="size-4 text-primary"
-                    aria-hidden="true"
-                  />
-                  <span>{COPY.recap.lastScreening}</span>
-                </CardDescription>
-                <CardTitle className="truncate text-lg font-semibold">
-                  {lastMovie ? (
-                    <Link
-                      href={`/entries/${lastMovie.id}`}
-                      className="hover:text-primary"
-                    >
-                      {lastMovie.movie.title}
-                    </Link>
-                  ) : (
-                    "—"
-                  )}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="text-xs text-muted-foreground">
-                {lastMovie
-                  ? formatWatchedDate(lastMovie.watched_on, "en")
-                  : "—"}
-              </CardContent>
-            </Card>
-
-            <Card className="border-border/90">
-              <CardHeader className="pb-1">
-                <CardDescription className="flex items-center gap-1.5">
-                  <Flame className="size-4 text-primary" aria-hidden="true" />
-                  <span>{COPY.recap.busiestMonth}</span>
-                </CardDescription>
-                <CardTitle className="text-lg font-semibold">
-                  {busiestMonth ? busiestMonth.label : "—"}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="text-xs text-muted-foreground tabular-nums">
-                {busiestMonth ? COPY.recap.screenings(busiestMonth.count) : "—"}
-              </CardContent>
-            </Card>
-          </section>
-
-          <StatsCharts
+          <StatsChartsLoader
             moviesPerMonth={stats.moviesPerMonth}
             favoriteGenres={stats.favoriteGenres}
           />
 
-          <div className="grid gap-5 lg:grid-cols-2">
-            <Card className="border-border/90">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-lg">
-                  <Trophy className="size-4 text-primary" aria-hidden="true" />
-                  <span>{COPY.recap.topOfYear(year)}</span>
-                </CardTitle>
-                <CardDescription>{COPY.stats.topTogetherDesc}</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {stats.top10Together.length === 0 ? (
-                  <p className="rounded-lg border border-dashed border-border/80 bg-muted/30 px-4 py-6 text-center text-sm text-muted-foreground">
-                    {COPY.recap.topTogetherEmpty(year)}
-                  </p>
-                ) : (
-                  <ol className="divide-y divide-border/70">
-                    {stats.top10Together.map((item, index) => (
-                      <li
-                        key={item.entryId}
-                        className="py-2.5 first:pt-0 last:pb-0"
-                      >
-                        <Link
-                          href={`/entries/${item.entryId}`}
-                          className="group -mx-2 flex items-center justify-between gap-3 rounded-lg px-2 py-1 transition-colors hover:bg-muted/50"
-                        >
-                          <div className="flex min-w-0 items-baseline gap-2.5">
-                            <span className="w-6 shrink-0 font-heading text-sm font-semibold text-primary tabular-nums">
-                              #{index + 1}
-                            </span>
-                            <div className="min-w-0">
-                              <p className="truncate font-heading text-sm font-semibold text-foreground group-hover:text-primary">
-                                {item.title}
-                                {item.year ? (
-                                  <span className="ml-1.5 font-sans text-xs font-normal text-muted-foreground tabular-nums">
-                                    ({item.year})
-                                  </span>
-                                ) : null}
-                              </p>
-                              <p className="flex items-center gap-2 text-xs text-muted-foreground">
-                                <span>
-                                  {formatWatchedDate(item.watchedOn, "en")}
-                                </span>
-                                <span>•</span>
-                                <span className="tabular-nums">
-                                  {ownerLabel}: {formatScore(item.ownerScore)} /{" "}
-                                  {partnerLabel}:{" "}
-                                  {formatScore(item.partnerScore)}
-                                </span>
-                              </p>
-                            </div>
-                          </div>
-
-                          <Badge
-                            variant="secondary"
-                            className="shrink-0 font-heading text-sm font-semibold tabular-nums"
-                          >
-                            {item.averageScore.toFixed(1)}
-                          </Badge>
-                        </Link>
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </CardContent>
-            </Card>
-
-            <Card className="border-border/90">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-lg">
-                  <Scale className="size-4 text-primary" aria-hidden="true" />
-                  <span>{COPY.stats.biggestDisagreements}</span>
-                </CardTitle>
-                <CardDescription>
-                  {COPY.stats.biggestDisagreementsDesc}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                {stats.biggestDisagreements.length === 0 ? (
-                  <p className="rounded-lg border border-dashed border-border/80 bg-muted/30 px-4 py-6 text-center text-sm text-muted-foreground">
-                    {COPY.recap.disagreementsEmpty(year)}
-                  </p>
-                ) : (
-                  <ul className="divide-y divide-border/70">
-                    {stats.biggestDisagreements.map((item) => (
-                      <li
-                        key={item.entryId}
-                        className="py-2.5 first:pt-0 last:pb-0"
-                      >
-                        <Link
-                          href={`/entries/${item.entryId}`}
-                          className="group -mx-2 flex items-center justify-between gap-3 rounded-lg px-2 py-1 transition-colors hover:bg-muted/50"
-                        >
-                          <div className="min-w-0">
-                            <p className="truncate font-heading text-sm font-semibold text-foreground group-hover:text-primary">
-                              {item.title}
-                              {item.year ? (
-                                <span className="ml-1.5 font-sans text-xs font-normal text-muted-foreground tabular-nums">
-                                  ({item.year})
-                                </span>
-                              ) : null}
-                            </p>
-                            <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-                              <span>
-                                {formatWatchedDate(item.watchedOn, "en")}
-                              </span>
-                              <span>•</span>
-                              <span className="tabular-nums">
-                                {ownerLabel} {item.ownerScore.toFixed(1)} vs{" "}
-                                {partnerLabel} {item.partnerScore.toFixed(1)}
-                              </span>
-                            </p>
-                          </div>
-
-                          <Badge
-                            variant="outline"
-                            className="shrink-0 font-heading text-xs font-semibold tabular-nums"
-                          >
-                            Δ {item.absDiff.toFixed(1)}
-                          </Badge>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </CardContent>
-            </Card>
-          </div>
+          <StatsRankings
+            topTitle={COPY.recap.topOfYear(year)}
+            topEmptyText={COPY.recap.topTogetherEmpty(year)}
+            disagreementsEmptyText={COPY.recap.disagreementsEmpty(year)}
+            top10Together={stats.top10Together}
+            biggestDisagreements={stats.biggestDisagreements}
+            ownerLabel={ownerLabel}
+            partnerLabel={partnerLabel}
+          />
         </>
       )}
     </div>

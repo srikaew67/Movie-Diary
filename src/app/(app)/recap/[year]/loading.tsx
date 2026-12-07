@@ -7,14 +7,13 @@ const SUMMARY_CARDS = Array.from({ length: 4 }, (_, index) => index);
  */
 export default function YearlyRecapLoading() {
   return (
-    <main
-      id="main-content"
-      tabIndex={-1}
+    <div
+      role="status"
       aria-busy="true"
-      className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-8 outline-none md:px-6"
+      aria-label="Loading yearly recap"
+      className="space-y-8"
     >
-      <div role="status" className="space-y-8">
-        <span className="sr-only">Loading yearly recap...</span>
+      <span className="sr-only">Loading yearly recap...</span>
 
         <header className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -60,8 +59,7 @@ export default function YearlyRecapLoading() {
         >
           <Skeleton className="h-5 w-44" />
           <Skeleton className="h-64 w-full rounded-lg" />
-        </section>
-      </div>
-    </main>
+      </section>
+    </div>
   );
 }

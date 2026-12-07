@@ -5,14 +5,13 @@ import { Skeleton } from "@/components/ui/skeleton";
  */
 export default function NewEntryLoading() {
   return (
-    <main
-      id="main-content"
-      tabIndex={-1}
+    <div
+      role="status"
       aria-busy="true"
-      className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-8 outline-none md:px-6"
+      aria-label="Loading new entry form"
+      className="mx-auto max-w-2xl space-y-6"
     >
-      <div role="status" className="mx-auto max-w-2xl space-y-6">
-        <span className="sr-only">Loading new entry form...</span>
+      <span className="sr-only">Loading new entry form...</span>
 
         <div className="space-y-3">
           <Skeleton className="h-5 w-28" />
@@ -47,8 +46,7 @@ export default function NewEntryLoading() {
             <Skeleton className="h-10 w-24 rounded-md" />
             <Skeleton className="h-10 w-32 rounded-md" />
           </div>
-        </section>
-      </div>
-    </main>
+      </section>
+    </div>
   );
 }

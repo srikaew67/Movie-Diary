@@ -7,14 +7,13 @@ const PLACEHOLDER_CARDS = Array.from({ length: 8 }, (_, index) => index);
  */
 export default function ExploreLoading() {
   return (
-    <main
-      id="main-content"
-      tabIndex={-1}
+    <div
+      role="status"
       aria-busy="true"
-      className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-8 outline-none md:px-6"
+      aria-label="Loading explore movies"
+      className="space-y-6"
     >
-      <div role="status" className="space-y-6">
-        <span className="sr-only">Loading explore movies...</span>
+      <span className="sr-only">Loading explore movies...</span>
 
         <header className="space-y-2">
           <Skeleton className="h-9 w-48 sm:h-10 sm:w-56" />
@@ -51,8 +50,7 @@ export default function ExploreLoading() {
               </div>
             </div>
           ))}
-        </div>
       </div>
-    </main>
+    </div>
   );
 }

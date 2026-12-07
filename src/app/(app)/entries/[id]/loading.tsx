@@ -5,14 +5,13 @@ import { Skeleton } from "@/components/ui/skeleton";
  */
 export default function EntryDetailLoading() {
   return (
-    <main
-      id="main-content"
-      tabIndex={-1}
+    <div
+      role="status"
       aria-busy="true"
-      className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-8 outline-none md:px-6"
+      aria-label="Loading movie entry"
+      className="space-y-8"
     >
-      <div role="status" className="space-y-8">
-        <span className="sr-only">Loading movie entry...</span>
+      <span className="sr-only">Loading movie entry...</span>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Skeleton className="h-5 w-28" />
@@ -87,8 +86,7 @@ export default function EntryDetailLoading() {
             <Skeleton className="h-9 w-24" />
             <Skeleton className="h-3 w-28" />
           </div>
-        </section>
-      </div>
-    </main>
+      </section>
+    </div>
   );
 }

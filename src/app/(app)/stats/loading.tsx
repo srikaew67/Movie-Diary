@@ -7,14 +7,13 @@ const SUMMARY_CARDS = Array.from({ length: 4 }, (_, index) => index);
  */
 export default function StatsLoading() {
   return (
-    <main
-      id="main-content"
-      tabIndex={-1}
+    <div
+      role="status"
       aria-busy="true"
-      className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-8 outline-none md:px-6"
+      aria-label="Loading movie statistics"
+      className="space-y-8"
     >
-      <div role="status" className="space-y-8">
-        <span className="sr-only">Loading movie statistics...</span>
+      <span className="sr-only">Loading movie statistics...</span>
 
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-2">
@@ -58,8 +57,7 @@ export default function StatsLoading() {
             </div>
             <Skeleton className="h-64 w-full rounded-lg" />
           </div>
-        </section>
-      </div>
-    </main>
+      </section>
+    </div>
   );
 }

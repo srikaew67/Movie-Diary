@@ -7,14 +7,13 @@ const PLACEHOLDER_ITEMS = Array.from({ length: 4 }, (_, index) => index);
  */
 export default function WatchlistLoading() {
   return (
-    <main
-      id="main-content"
-      tabIndex={-1}
+    <div
+      role="status"
       aria-busy="true"
-      className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-8 outline-none md:px-6"
+      aria-label="Loading watchlist"
+      className="mx-auto max-w-3xl space-y-6"
     >
-      <div role="status" className="mx-auto max-w-3xl space-y-6">
-        <span className="sr-only">Loading watchlist...</span>
+      <span className="sr-only">Loading watchlist...</span>
 
         <header className="space-y-2">
           <div className="flex items-center gap-2.5">
@@ -54,8 +53,7 @@ export default function WatchlistLoading() {
               </div>
             </div>
           ))}
-        </div>
       </div>
-    </main>
+    </div>
   );
 }

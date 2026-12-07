@@ -7,14 +7,13 @@ const PLACEHOLDER_CARDS = Array.from({ length: 8 }, (_, index) => index);
  */
 export default function DiaryLoading() {
   return (
-    <main
-      id="main-content"
-      tabIndex={-1}
+    <div
+      role="status"
       aria-busy="true"
-      className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-8 outline-none md:px-6"
+      aria-label="Loading movie diary"
+      className="space-y-6"
     >
-      <div role="status" className="space-y-6">
-        <span className="sr-only">Loading movie diary...</span>
+      <span className="sr-only">Loading movie diary...</span>
 
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-2">
@@ -65,8 +64,7 @@ export default function DiaryLoading() {
               </div>
             ))}
           </div>
-        </div>
       </div>
-    </main>
+    </div>
   );
 }

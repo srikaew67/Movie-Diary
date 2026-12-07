@@ -33,6 +33,7 @@ export const watchedOnSchema = z.string().refine(isValidIsoDate, {
  */
 export const tmdbMovieInputSchema = z.object({
   tmdbId: z.number().int().positive(),
+  mediaType: z.enum(["movie", "tv"]).optional(),
   title: z.string().trim().min(1, "Movie title is required").max(300),
   originalTitle: z.string().trim().max(300).nullable(),
   year: z.number().int().min(1888).max(2100).nullable(),
@@ -48,6 +49,7 @@ export const tmdbMovieInputSchema = z.object({
  * Validates a manually entered movie when TMDB search is unavailable or skipped.
  */
 export const manualMovieSchema = z.object({
+  mediaType: z.enum(["movie", "tv"]).optional(),
   title: z.string().trim().min(1, "Movie title is required").max(300),
   year: z.number().int().min(1888).max(2100).nullable().optional(),
   runtimeMin: z.number().int().min(1).max(2000).nullable().optional(),

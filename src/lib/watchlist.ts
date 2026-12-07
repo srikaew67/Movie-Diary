@@ -64,6 +64,7 @@ const WATCHLIST_SELECT = `
   movie:movies (
     id,
     tmdb_id,
+    media_type,
     title,
     original_title,
     year,

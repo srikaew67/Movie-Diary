@@ -144,4 +144,55 @@ describe("ExploreMoviesView", () => {
     expect(dialog).toHaveTextContent("In the Mood for Love");
     expect(dialog).toHaveTextContent("Two neighbors form an intimate bond.");
   });
+
+  it("switches to Series filter via type=tv, shows Series badge, and links Log with type=tv", async () => {
+    mockFetch.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          page: 1,
+          totalPages: 1,
+          results: [
+            {
+              tmdbId: 99,
+              mediaType: "tv",
+              title: "Dark",
+              originalTitle: "Dark",
+              year: 2017,
+              genres: ["Drama", "Mystery"],
+              runtimeMin: 55,
+              overview: "Four families uncover a mystery.",
+              posterPath: "/dark.jpg",
+              tmdbRating: 8.4,
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+
+    render(
+      <ExploreMoviesView
+        initialMovies={SAMPLE_MOVIES}
+        initialPage={1}
+        initialTotalPages={1}
+        initialWatchlistTmdbIds={[]}
+        initialWatchedTmdbIds={[]}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /^series$/i }));
+
+    await waitFor(() => {
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining("type=tv"),
+      );
+    });
+
+    expect(await screen.findByText("Dark")).toBeInTheDocument();
+    expect(screen.getAllByText(/^series$/i).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByRole("link", { name: /log movie/i })).toHaveAttribute(
+      "href",
+      "/entries/new?tmdbId=99&type=tv",
+    );
+  });
 });

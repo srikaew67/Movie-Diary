@@ -71,6 +71,7 @@ export interface Dictionary {
     hidden: string;
     member1: string;
     member2: string;
+    seriesBadge: string;
   };
   entryDetail: {
     backToDiary: string;
@@ -322,6 +323,10 @@ export interface Dictionary {
   explore: {
     title: string;
     subtitle: string;
+    mediaAll: string;
+    mediaMovies: string;
+    mediaSeries: string;
+    seriesBadge: string;
     trending: string;
     nowPlaying: string;
     topRated: string;
@@ -429,6 +434,7 @@ const en: Dictionary = {
     hidden: "Hidden",
     member1: "Member 1",
     member2: "Member 2",
+    seriesBadge: "Series",
   },
   entryDetail: {
     backToDiary: "Back to diary",
@@ -700,7 +706,11 @@ const en: Dictionary = {
   explore: {
     title: "Explore Movies",
     subtitle:
-      "Browse trending films, theater releases, and genres — save to Watchlist or log a screening in one tap.",
+      "Browse trending films, series, theater releases, and genres — save to Watchlist or log a screening in one tap.",
+    mediaAll: "All",
+    mediaMovies: "Movies",
+    mediaSeries: "Series",
+    seriesBadge: "Series",
     trending: "Trending",
     nowPlaying: "Now Playing",
     topRated: "Top Rated",
@@ -806,6 +816,7 @@ const th: Dictionary = {
     hidden: "ซ่อนอยู่",
     member1: "คนที่ 1",
     member2: "คนที่ 2",
+    seriesBadge: "ซีรีส์",
   },
   entryDetail: {
     backToDiary: "กลับไปหน้าไดอารี่",
@@ -1065,9 +1076,13 @@ const th: Dictionary = {
     goToDiary: "ไปหน้าไดอารี่",
   },
   explore: {
-    title: "สำรวจหนังน่าดู",
+    title: "สำรวจหนังและซีรีส์",
     subtitle:
-      "ส่องหนังมาแรง กำลังฉาย คะแนนสูง หรือเลือกตามแนวหนัง — กดเก็บเข้าลิสต์อยากดูหรือบันทึกหลังดูจบได้เลย",
+      "ส่องหนังและซีรีส์มาแรง กำลังฉาย คะแนนสูง หรือเลือกตามแนว — กดเก็บเข้าลิสต์อยากดูหรือบันทึกหลังดูจบได้เลย",
+    mediaAll: "ทั้งหมด",
+    mediaMovies: "หนัง",
+    mediaSeries: "ซีรีส์",
+    seriesBadge: "ซีรีส์",
     trending: "กำลังฮิต",
     nowPlaying: "กำลังฉาย",
     topRated: "คะแนนสูง",

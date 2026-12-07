@@ -7,7 +7,7 @@ import { getTodayDateString } from "@/lib/date";
 import { getServerLocale } from "@/lib/i18n-server";
 import { getSignedMediaUrls } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
-import { getTmdbMovieDetails, type TmdbMovieResult } from "@/lib/tmdb";
+import { getTmdbMovieDetails, type TmdbMediaType, type TmdbMovieResult } from "@/lib/tmdb";
 import type { Movie } from "@/types/database";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +20,7 @@ interface NewEntryPageProps {
     movieId?: string;
     watchlistId?: string;
     tmdbId?: string;
+    type?: string;
   }>;
 }
 
@@ -46,6 +47,8 @@ export default async function NewEntryPage({
   const tmdbId = tmdbIdSchema.safeParse(resolvedParams.tmdbId).success
     ? Number(resolvedParams.tmdbId)
     : null;
+  const requestedMediaType: TmdbMediaType =
+    resolvedParams.type === "tv" ? "tv" : "movie";
 
   let resolvedMovieId = movieId;
   if (!resolvedMovieId && watchlistId) {
@@ -89,6 +92,7 @@ export default async function NewEntryPage({
       .from("movies")
       .select("*")
       .eq("tmdb_id", tmdbId)
+      .eq("media_type", requestedMediaType)
       .maybeSingle();
 
     if (existingMovie) {
@@ -96,7 +100,11 @@ export default async function NewEntryPage({
     } else if (process.env.TMDB_API_KEY?.trim()) {
       try {
         const locale = await getServerLocale();
-        initialTmdbMovie = await getTmdbMovieDetails(tmdbId, locale);
+        initialTmdbMovie = await getTmdbMovieDetails(
+          tmdbId,
+          locale,
+          requestedMediaType,
+        );
       } catch {
         // Fall back gracefully to regular search mode if TMDB lookup fails.
       }

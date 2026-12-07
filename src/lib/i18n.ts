@@ -44,11 +44,6 @@ export interface Dictionary {
     allGenres: string;
     minScore: string;
     maxScore: string;
-    higherBy: string;
-    anyone: string;
-    me: string;
-    otherMember: string;
-    tie: string;
     clearFilters: string;
     filtersButton: string;
     filtersHeading: string;
@@ -230,8 +225,6 @@ export interface Dictionary {
     passwordTooLong: string;
     passwordSameAsCurrent: string;
     incorrectCurrentPassword: string;
-    languageTitle: string;
-    languageDesc: string;
     appearanceTitle: string;
     appearanceDesc: string;
     light: string;
@@ -270,6 +263,7 @@ export interface Dictionary {
     avgPrefix: string;
   };
   recap: {
+    eyebrow: string;
     title: (year: number) => string;
     subtitle: (year: number) => string;
     viewAllTimeStats: string;
@@ -388,7 +382,7 @@ const en: Dictionary = {
   home: {
     title: "Movie Diary",
     subtitle: "A private cinema journal for the films we watch together.",
-    logMovie: "+ Log a movie",
+    logMovie: "Log a movie",
     onThisDay: "On this day",
     yearAgo: "1 year ago",
     yearsAgo: "years ago",
@@ -401,11 +395,6 @@ const en: Dictionary = {
     allGenres: "All genres",
     minScore: "Min score",
     maxScore: "Max score",
-    higherBy: "Who rated higher",
-    anyone: "Anyone",
-    me: "Me",
-    otherMember: "Other member",
-    tie: "Exact tie",
     clearFilters: "Clear filters",
     filtersButton: "Filters",
     filtersHeading: "Filter diary",
@@ -603,9 +592,6 @@ const en: Dictionary = {
     passwordSameAsCurrent:
       "New password must be different from your current password.",
     incorrectCurrentPassword: "Current password is incorrect.",
-    languageTitle: "Language",
-    languageDesc:
-      "Switch the interface and TMDB movie search/synopsis language between English and Thai.",
     appearanceTitle: "Appearance",
     appearanceDesc:
       "Choose between warm cream paper, cozy cinema dark mode, or your device's system setting.",
@@ -646,6 +632,7 @@ const en: Dictionary = {
     avgPrefix: "Avg",
   },
   recap: {
+    eyebrow: "Yearly Recap",
     title: (year) => `${year} in Film`,
     subtitle: (year) =>
       `Your shared screening recap, top picks, and highlights from ${year}.`,
@@ -699,7 +686,7 @@ const en: Dictionary = {
     goToDiary: "Go to diary",
   },
   explore: {
-    title: "Explore Movies",
+    title: "Explore",
     subtitle:
       "Browse trending films, series, theater releases, and genres — save to Watchlist or log a screening in one tap.",
     mediaAll: "All",
@@ -727,9 +714,9 @@ const en: Dictionary = {
     noSynopsis: "No synopsis available on TMDB yet.",
     loadMore: "Load more",
     loading: "Loading...",
-    emptyTitle: "No matching movies found",
+    emptyTitle: "No matching titles found",
     emptyDesc: "Try switching categories, clearing the genre filter, or searching another title.",
-    unavailableError: "Could not load movies from TMDB right now. Please try again.",
+    unavailableError: "Could not load titles from TMDB right now. Please try again.",
     addedToWatchlistToast: (title) => `Added "${title}" to your watchlist.`,
   },
   crop: {

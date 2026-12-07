@@ -132,7 +132,7 @@ export default async function YearlyRecapPage({
           <div className="space-y-1.5">
             <p className="inline-flex items-center gap-1.5 text-xs font-medium tracking-wide text-primary uppercase">
               <Sparkles className="size-3.5" aria-hidden="true" />
-              <span>{dict.stats.viewRecap(year)}</span>
+              <span>{dict.recap.eyebrow}</span>
             </p>
             <h1 className="font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
               {dict.recap.title(year)}
@@ -161,7 +161,7 @@ export default async function YearlyRecapPage({
               <Button asChild className="gap-2">
                 <LogMovieTrigger>
                   <PlusCircle className="size-4" aria-hidden="true" />
-                  <span>Log a movie</span>
+                  <span>{dict.home.logMovie}</span>
                 </LogMovieTrigger>
               </Button>
               <Button asChild variant="outline">

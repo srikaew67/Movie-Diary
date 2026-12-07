@@ -27,8 +27,7 @@ export default async function Home({ searchParams }: HomePageProps) {
       queryParams.year !== undefined ||
       queryParams.genre ||
       queryParams.minScore !== undefined ||
-      queryParams.maxScore !== undefined ||
-      queryParams.higherBy,
+      queryParams.maxScore !== undefined,
   );
 
   const [locale, { timeline, onThisDayEntries }, navUser] = await Promise.all([

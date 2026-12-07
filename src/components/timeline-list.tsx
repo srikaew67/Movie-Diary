@@ -165,7 +165,6 @@ export function TimelineList({
         genre: null,
         minScore: null,
         maxScore: null,
-        higherBy: null,
         page: null,
       });
 

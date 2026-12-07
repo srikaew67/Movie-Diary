@@ -109,8 +109,6 @@ export interface DiaryEntry {
   partnerProfile?: EntryProfile | null;
 }
 
-export type HigherByFilter = "me" | "partner" | "tie";
-
 export interface TimelineQueryParams {
   page?: number;
   pageSize?: number;
@@ -119,7 +117,6 @@ export interface TimelineQueryParams {
   genre?: string;
   minScore?: number;
   maxScore?: number;
-  higherBy?: HigherByFilter;
 }
 
 export interface TimelineEntriesResult {
@@ -425,8 +422,6 @@ export async function getEntryById(
   return signedEntry ?? projected;
 }
 
-const VALID_HIGHER_BY = new Set<HigherByFilter>(["me", "partner", "tie"]);
-
 function getFirstQueryValue(
   value: string | string[] | undefined,
 ): string | undefined {
@@ -479,12 +474,6 @@ export function parseTimelineSearchParams(
   const minScore = parseBoundedScore(getFirstQueryValue(rawParams.minScore));
   const maxScore = parseBoundedScore(getFirstQueryValue(rawParams.maxScore));
 
-  const rawHigherBy = getFirstQueryValue(rawParams.higherBy)?.trim();
-  const higherBy =
-    rawHigherBy && VALID_HIGHER_BY.has(rawHigherBy as HigherByFilter)
-      ? (rawHigherBy as HigherByFilter)
-      : undefined;
-
   return {
     page,
     q,
@@ -492,7 +481,6 @@ export function parseTimelineSearchParams(
     genre,
     minScore,
     maxScore,
-    higherBy,
   };
 }
 
@@ -569,29 +557,6 @@ function matchesTimelineFilters(
 
   if (typeof params.maxScore === "number" && Number.isFinite(params.maxScore)) {
     if (entry.averageScore === null || entry.averageScore > params.maxScore) {
-      return false;
-    }
-  }
-
-  if (params.higherBy) {
-    const myScore =
-      entry.myRating && !entry.myRating.isHidden ? entry.myRating.score : null;
-    const partnerScore =
-      entry.partnerRating && !entry.partnerRating.isHidden
-        ? entry.partnerRating.score
-        : null;
-
-    if (myScore === null || partnerScore === null) {
-      return false;
-    }
-
-    if (params.higherBy === "me" && !(myScore > partnerScore)) {
-      return false;
-    }
-    if (params.higherBy === "partner" && !(partnerScore > myScore)) {
-      return false;
-    }
-    if (params.higherBy === "tie" && myScore !== partnerScore) {
       return false;
     }
   }
@@ -844,7 +809,7 @@ async function loadTimelineBase(
 
   const rows = (data ?? []) as unknown as RawEntryRecord[];
   // Critical privacy invariant: always redact blind partner ratings BEFORE
-  // evaluating minScore, maxScore, higherBy filters, or On This Day memories.
+  // evaluating minScore, maxScore filters, or On This Day memories.
   const redactedEntries = rows.map((row) => ({
     ...redactBlindPartnerRating(row, user.id),
     ownerUserId: roleIds.ownerUserId,

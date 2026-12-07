@@ -95,6 +95,11 @@ export function WatchlistCard({ item }: WatchlistCardProps) {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                {item.movie.media_type === "tv" ? (
+                  <Badge variant="default" className="text-[11px]">
+                    {dict.entryCard.seriesBadge}
+                  </Badge>
+                ) : null}
                 {item.movie.runtime_min ? (
                   <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                     <Clock className="size-3.5" aria-hidden="true" />

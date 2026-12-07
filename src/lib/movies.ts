@@ -26,10 +26,12 @@ export async function upsertCachedMovie(
   const supabase = client ?? (await createClient());
 
   if (isTmdbMovieResult(movie)) {
+    const mediaType = movie.mediaType ?? "movie";
     const { data: existing, error: selectError } = await supabase
       .from("movies")
       .select("id")
       .eq("tmdb_id", movie.tmdbId)
+      .eq("media_type", mediaType)
       .maybeSingle();
 
     if (selectError) {
@@ -42,6 +44,7 @@ export async function upsertCachedMovie(
 
     const payload: TablesInsert<"movies"> = {
       tmdb_id: movie.tmdbId,
+      media_type: mediaType,
       title: movie.title.trim(),
       original_title: movie.originalTitle?.trim() || null,
       year: movie.year ?? null,
@@ -57,7 +60,7 @@ export async function upsertCachedMovie(
 
     const { data: inserted, error: upsertError } = await supabase
       .from("movies")
-      .upsert(payload, { onConflict: "tmdb_id" })
+      .upsert(payload, { onConflict: "media_type,tmdb_id" })
       .select("id")
       .single();
 
@@ -73,6 +76,7 @@ export async function upsertCachedMovie(
   const parsed = manualMovieSchema.parse(movie);
   const manualPayload: TablesInsert<"movies"> = {
     tmdb_id: null,
+    ...(parsed.mediaType ? { media_type: parsed.mediaType } : {}),
     title: parsed.title,
     original_title: null,
     year: parsed.year ?? null,

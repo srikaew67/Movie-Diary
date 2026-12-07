@@ -10,6 +10,25 @@ import { exploreTmdbMovies, type TmdbExploreResponse } from "@/lib/tmdb";
 
 export const dynamic = "force-dynamic";
 
+type MovieTmdbRefRow = {
+  movies: {
+    tmdb_id: number | null;
+    media_type?: "movie" | "tv" | null;
+  } | null;
+};
+
+function extractMediaKeys(rows: MovieTmdbRefRow[] | null | undefined): string[] {
+  const keys = new Set<string>();
+  for (const row of rows ?? []) {
+    const tmdbId = row.movies?.tmdb_id;
+    if (typeof tmdbId === "number") {
+      const mediaType = row.movies?.media_type === "tv" ? "tv" : "movie";
+      keys.add(`${mediaType}:${tmdbId}`);
+    }
+  }
+  return Array.from(keys);
+}
+
 export default async function ExplorePage() {
   const supabase = await createClient();
   const {
@@ -32,14 +51,17 @@ export default async function ExplorePage() {
   let initialError: string | null = null;
 
   const [exploreResult, watchlistRows, entryRows] = await Promise.all([
-    exploreTmdbMovies({ category: "trending", page: 1, locale }).catch(
-      () => null,
-    ),
+    exploreTmdbMovies({
+      category: "trending",
+      mediaType: "all",
+      page: 1,
+      locale,
+    }).catch(() => null),
     supabase
       .from("watchlist")
-      .select("movies(tmdb_id)")
+      .select("movies(tmdb_id, media_type)")
       .is("watched_entry_id", null),
-    supabase.from("entries").select("movies(tmdb_id)"),
+    supabase.from("entries").select("movies(tmdb_id, media_type)"),
   ]);
 
   if (exploreResult) {
@@ -48,24 +70,11 @@ export default async function ExplorePage() {
     initialError = dict.explore.unavailableError;
   }
 
-  const extractTmdbIds = (
-    rows: Array<{ movies: { tmdb_id: number | null } | null }> | null | undefined,
-  ): number[] => {
-    const ids = new Set<number>();
-    for (const row of rows ?? []) {
-      const tmdbId = row.movies?.tmdb_id;
-      if (typeof tmdbId === "number") {
-        ids.add(tmdbId);
-      }
-    }
-    return Array.from(ids);
-  };
-
-  const initialWatchlistTmdbIds = extractTmdbIds(
-    watchlistRows.data as Array<{ movies: { tmdb_id: number | null } | null }> | null,
+  const initialWatchlistKeys = extractMediaKeys(
+    watchlistRows.data as MovieTmdbRefRow[] | null,
   );
-  const initialWatchedTmdbIds = extractTmdbIds(
-    entryRows.data as Array<{ movies: { tmdb_id: number | null } | null }> | null,
+  const initialWatchedKeys = extractMediaKeys(
+    entryRows.data as MovieTmdbRefRow[] | null,
   );
 
   return (
@@ -85,8 +94,8 @@ export default async function ExplorePage() {
           initialMovies={exploreData.results}
           initialPage={exploreData.page}
           initialTotalPages={exploreData.totalPages}
-          initialWatchlistTmdbIds={initialWatchlistTmdbIds}
-          initialWatchedTmdbIds={initialWatchedTmdbIds}
+          initialWatchlistKeys={initialWatchlistKeys}
+          initialWatchedKeys={initialWatchedKeys}
           initialError={initialError}
         />
       </div>

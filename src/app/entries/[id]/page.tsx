@@ -91,7 +91,11 @@ export default async function EntryDetailPage({
       entry.movie.tmdb_rating == null)
   ) {
     try {
-      localizedMovie = await getTmdbMovieDetails(entry.movie.tmdb_id, locale);
+      localizedMovie = await getTmdbMovieDetails(
+        entry.movie.tmdb_id,
+        locale,
+        entry.movie.media_type === "tv" ? "tv" : "movie",
+      );
     } catch {
       localizedMovie = null;
     }
@@ -214,6 +218,11 @@ export default async function EntryDetailPage({
           <div className="flex flex-col justify-between gap-5">
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
+                {entry.movie.media_type === "tv" ? (
+                  <Badge variant="default" className="text-xs">
+                    {dict.entryCard.seriesBadge}
+                  </Badge>
+                ) : null}
                 {entry.blind_rating ? (
                   <Badge variant="secondary" className="gap-1">
                     <EyeOff className="size-3" aria-hidden="true" />

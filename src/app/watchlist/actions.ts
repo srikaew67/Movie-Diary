@@ -85,7 +85,11 @@ export async function addToWatchlistAction(
     ) {
       try {
         const locale = await getServerLocale();
-        tmdbMovie = await getTmdbMovieDetails(tmdbMovie.tmdbId, locale);
+        tmdbMovie = await getTmdbMovieDetails(
+          tmdbMovie.tmdbId,
+          locale,
+          tmdbMovie.mediaType ?? "movie",
+        );
       } catch {
         // Fall back gracefully to the search payload if TMDB details fail.
       }

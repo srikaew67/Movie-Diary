@@ -9,6 +9,7 @@ import {
   TmdbUnavailableError,
   exploreTmdbMovies,
   type ExploreCategory,
+  type ExploreMediaType,
   type ExploreSort,
 } from "@/lib/tmdb";
 
@@ -16,6 +17,7 @@ const exploreQuerySchema = z.object({
   category: z
     .enum(["trending", "now_playing", "top_rated", "upcoming"])
     .optional(),
+  type: z.enum(["all", "movie", "tv"]).optional(),
   genre: z.coerce.number().int().positive().optional(),
   sort: z
     .enum(["popularity.desc", "vote_average.desc", "primary_release_date.desc"])
@@ -49,6 +51,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const parsed = exploreQuerySchema.safeParse({
     category: searchParams.get("category") ?? undefined,
+    type: searchParams.get("type") ?? undefined,
     genre: searchParams.get("genre") ?? undefined,
     sort: searchParams.get("sort") ?? undefined,
     q: searchParams.get("q") ?? undefined,
@@ -68,6 +71,7 @@ export async function GET(request: Request) {
   try {
     const data = await exploreTmdbMovies({
       category: (parsed.data.category as ExploreCategory) ?? "trending",
+      mediaType: (parsed.data.type as ExploreMediaType) ?? "movie",
       genreId: parsed.data.genre ?? null,
       sort: (parsed.data.sort as ExploreSort) ?? null,
       query: parsed.data.q ?? null,

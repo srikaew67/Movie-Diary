@@ -177,10 +177,12 @@ function makeRawWatchlist() {
 
 function createExportMockSupabase(options?: {
   user?: { id: string; email?: string } | null;
+  allowlisted?: boolean;
   rawEntries?: RawEntryRecord[];
   rawWatchlist?: unknown[];
 }) {
   const user = options && "user" in options ? options.user : { id: OWNER_ID, email: "owner@moviediary.test" };
+  const allowlisted = options?.allowlisted ?? true;
   const rawEntries = options?.rawEntries ?? makeRawEntries();
   const rawWatchlist = options?.rawWatchlist ?? makeRawWatchlist();
 
@@ -197,7 +199,17 @@ function createExportMockSupabase(options?: {
   });
   const watchlistSelect = vi.fn(() => ({ order: watchlistOrder }));
 
+  const allowlistMaybeSingle = vi.fn().mockResolvedValue({
+    data: allowlisted ? { email: user?.email ?? "owner@moviediary.test" } : null,
+    error: null,
+  });
+  const allowlistLimit = vi.fn(() => ({ maybeSingle: allowlistMaybeSingle }));
+  const allowlistSelect = vi.fn(() => ({ limit: allowlistLimit }));
+
   const from = vi.fn((table: string) => {
+    if (table === "allowed_users") {
+      return { select: allowlistSelect };
+    }
     if (table === "entries") {
       return { select: entriesSelect };
     }
@@ -337,6 +349,17 @@ describe("GET /api/export", () => {
 
     const response = await GET(new Request("http://localhost/api/export?format=json"));
     expect(response.status).toBe(401);
+  });
+
+  it("returns 403 when user is not allowlisted", async () => {
+    const supabase = createExportMockSupabase({ allowlisted: false });
+    mockCreateClient.mockResolvedValue(supabase);
+
+    const response = await GET(new Request("http://localhost/api/export?format=json"));
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "Access restricted to allowlisted users.",
+    });
   });
 
   it("returns 400 when format query parameter is invalid", async () => {

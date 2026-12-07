@@ -49,7 +49,7 @@ function redirectWithCookies(
  * Unauthenticated requests to protected routes are redirected to `/login`;
  * authenticated requests to `/login` or `/forgot-password` are redirected to `/`.
  */
-export async function middleware(request: NextRequest): Promise<NextResponse> {
+export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl;
 
   if (isPublicStaticPath(pathname) || isAuthCallbackPath(pathname)) {

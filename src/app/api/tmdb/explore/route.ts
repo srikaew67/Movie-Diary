@@ -3,8 +3,7 @@ import { z } from "zod";
 
 import { normalizeLocale } from "@/lib/i18n";
 import { getServerLocale } from "@/lib/i18n-server";
-import { isUserAllowlisted } from "@/lib/supabase/allowlist";
-import { createClient } from "@/lib/supabase/server";
+import { requireAllowlistedApiUser } from "@/lib/supabase/api-auth";
 import {
   TmdbUnavailableError,
   exploreTmdbMovies,
@@ -30,22 +29,9 @@ const exploreQuerySchema = z.object({
  * Authenticated server-side proxy for TMDB movie exploration (`GET /api/tmdb/explore`).
  */
 export async function GET(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const allowlisted = await isUserAllowlisted(supabase);
-  if (!allowlisted) {
-    return NextResponse.json(
-      { error: "Access restricted to allowlisted users." },
-      { status: 403 },
-    );
+  const auth = await requireAllowlistedApiUser();
+  if (auth instanceof NextResponse) {
+    return auth;
   }
 
   const { searchParams } = new URL(request.url);

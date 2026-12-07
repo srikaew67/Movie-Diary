@@ -9,7 +9,7 @@ vi.mock("@/lib/supabase/middleware", () => ({
   updateSession: (...args: unknown[]) => mockUpdateSession(...args),
 }));
 
-import { middleware } from "@/middleware";
+import { proxy } from "@/proxy";
 
 function createSupabaseMock({
   allowlisted = true,
@@ -39,7 +39,7 @@ function createSupabaseMock({
   };
 }
 
-describe("auth route protection middleware", () => {
+describe("auth route protection proxy", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -53,7 +53,7 @@ describe("auth route protection middleware", () => {
     });
 
     const request = new NextRequest("http://localhost:3000/");
-    const response = await middleware(request);
+    const response = await proxy(request);
 
     expect(response.status).toBe(307);
     expect(new URL(response.headers.get("location")!).pathname).toBe("/login");
@@ -67,7 +67,7 @@ describe("auth route protection middleware", () => {
     });
 
     const request = new NextRequest("http://localhost:3000/watchlist");
-    const response = await middleware(request);
+    const response = await proxy(request);
 
     expect(response.status).toBe(307);
     expect(new URL(response.headers.get("location")!).pathname).toBe("/login");
@@ -82,7 +82,7 @@ describe("auth route protection middleware", () => {
     });
 
     const request = new NextRequest("http://localhost:3000/login");
-    const response = await middleware(request);
+    const response = await proxy(request);
 
     expect(response).toBe(sessionResponse);
     expect(response.status).toBe(200);
@@ -98,7 +98,7 @@ describe("auth route protection middleware", () => {
     "passes through static/public path %s without redirecting",
     async (path) => {
       const request = new NextRequest(`http://localhost:3000${path}`);
-      const response = await middleware(request);
+      const response = await proxy(request);
 
       expect(response.status).toBe(200);
       expect(response.headers.get("location")).toBeNull();
@@ -116,7 +116,7 @@ describe("auth route protection middleware", () => {
     });
 
     const request = new NextRequest("http://localhost:3000/login");
-    const response = await middleware(request);
+    const response = await proxy(request);
 
     expect(response.status).toBe(307);
     expect(new URL(response.headers.get("location")!).pathname).toBe("/");
@@ -132,7 +132,7 @@ describe("auth route protection middleware", () => {
     });
 
     const request = new NextRequest("http://localhost:3000/");
-    const response = await middleware(request);
+    const response = await proxy(request);
 
     expect(response).toBe(sessionResponse);
     expect(response.status).toBe(200);
@@ -149,7 +149,7 @@ describe("auth route protection middleware", () => {
     });
 
     const request = new NextRequest("http://localhost:3000/");
-    const response = await middleware(request);
+    const response = await proxy(request);
 
     expect(signOut).toHaveBeenCalledTimes(1);
     expect(response.status).toBe(307);
@@ -167,7 +167,7 @@ describe("auth route protection middleware", () => {
     });
 
     const request = new NextRequest("http://localhost:3000/login");
-    const response = await middleware(request);
+    const response = await proxy(request);
 
     expect(signOut).toHaveBeenCalledTimes(1);
     expect(response).toBe(sessionResponse);
@@ -189,7 +189,7 @@ describe("auth route protection middleware", () => {
     });
 
     const request = new NextRequest("http://localhost:3000/stats");
-    const response = await middleware(request);
+    const response = await proxy(request);
 
     expect(signOut).toHaveBeenCalledTimes(1);
     expect(response.status).toBe(307);
@@ -204,14 +204,14 @@ describe("auth route protection middleware", () => {
       user: null,
     });
 
-    const forgotResponse = await middleware(
+    const forgotResponse = await proxy(
       new NextRequest("http://localhost:3000/forgot-password"),
     );
     expect(forgotResponse).toBe(forgotSessionResponse);
     expect(forgotResponse.status).toBe(200);
 
     vi.clearAllMocks();
-    const callbackResponse = await middleware(
+    const callbackResponse = await proxy(
       new NextRequest("http://localhost:3000/auth/callback?code=abc"),
     );
     expect(callbackResponse.status).toBe(200);
@@ -226,7 +226,7 @@ describe("auth route protection middleware", () => {
       user: { id: "user-1", email: "owner@moviediary.test" },
     });
 
-    const response = await middleware(
+    const response = await proxy(
       new NextRequest("http://localhost:3000/reset-password"),
     );
 

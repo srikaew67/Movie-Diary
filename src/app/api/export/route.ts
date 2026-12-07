@@ -2,22 +2,18 @@ import { NextResponse } from "next/server";
 
 import { getTodayDateString } from "@/lib/date";
 import { entriesToCsv, getExportData } from "@/lib/export";
-import { createClient } from "@/lib/supabase/server";
+import { requireAllowlistedApiUser } from "@/lib/supabase/api-auth";
 
 /**
  * Authenticated diary export endpoint (`GET /api/export?format=json|csv`).
  * Enforces blind-rating redaction so hidden partner ratings are never exported.
  */
 export async function GET(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireAllowlistedApiUser();
+  if (auth instanceof NextResponse) {
+    return auth;
   }
+  const { supabase, user } = auth;
 
   const { searchParams } = new URL(request.url);
   const rawFormat = searchParams.get("format");

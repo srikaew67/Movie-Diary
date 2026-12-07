@@ -23,6 +23,8 @@ export const dynamic = "force-dynamic";
 
 const uuidSchema = z.string().uuid();
 const tmdbIdSchema = z.coerce.number().int().positive();
+const MOVIE_SELECT_COLUMNS =
+  "id, tmdb_id, media_type, title, original_title, year, runtime_min, genres, overview, poster_path, poster_storage_path, imdb_id, tmdb_rating, created_at";
 
 interface NewEntryPageProps {
   searchParams: Promise<{
@@ -70,7 +72,7 @@ async function resolvePreselectedMovie({
   if (resolvedMovieId) {
     const { data } = await supabase
       .from("movies")
-      .select("*")
+      .select(MOVIE_SELECT_COLUMNS)
       .eq("id", resolvedMovieId)
       .maybeSingle();
     preselectedMovie = data ?? null;
@@ -91,7 +93,7 @@ async function resolvePreselectedMovie({
   } else if (tmdbId) {
     const { data: existingMovie } = await supabase
       .from("movies")
-      .select("*")
+      .select(MOVIE_SELECT_COLUMNS)
       .eq("tmdb_id", tmdbId)
       .eq("media_type", requestedMediaType)
       .maybeSingle();

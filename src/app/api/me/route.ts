@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { getSignedMediaUrls, isTestRuntime } from "@/lib/storage";
 import { isSafeDiaryStoragePath } from "@/lib/storage-shared";
-import { createClient } from "@/lib/supabase/server";
+import { requireAllowlistedApiUser } from "@/lib/supabase/api-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -11,15 +11,11 @@ export const dynamic = "force-dynamic";
  * for client shell controls (such as the top-bar profile menu toggle).
  */
 export async function GET() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireAllowlistedApiUser();
+  if (auth instanceof NextResponse) {
+    return auth;
   }
+  const { supabase, user } = auth;
 
   const [{ data: profile }, { data: allowed }] = await Promise.all([
     supabase

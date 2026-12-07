@@ -200,13 +200,14 @@ describe("TMDB search, caching, and API route", () => {
   });
 
   describe("upsertCachedMovie", () => {
-    it("reuses existing movie_id when tmdb_id already exists", async () => {
+    it("reuses existing movie_id when tmdb_id and media_type already exist", async () => {
       const maybeSingle = vi.fn().mockResolvedValue({
         data: { id: "movie-existing-uuid" },
         error: null,
       });
-      const eq = vi.fn(() => ({ maybeSingle }));
-      const select = vi.fn(() => ({ eq }));
+      const eqMediaType = vi.fn(() => ({ maybeSingle }));
+      const eqTmdbId = vi.fn(() => ({ eq: eqMediaType }));
+      const select = vi.fn(() => ({ eq: eqTmdbId }));
       const upsert = vi.fn();
       const insert = vi.fn();
       const from = vi.fn(() => ({ select, upsert, insert }));
@@ -229,7 +230,8 @@ describe("TMDB search, caching, and API route", () => {
 
       expect(movieId).toBe("movie-existing-uuid");
       expect(from).toHaveBeenCalledWith("movies");
-      expect(eq).toHaveBeenCalledWith("tmdb_id", 27205);
+      expect(eqTmdbId).toHaveBeenCalledWith("tmdb_id", 27205);
+      expect(eqMediaType).toHaveBeenCalledWith("media_type", "movie");
       expect(upsert).not.toHaveBeenCalled();
       expect(insert).not.toHaveBeenCalled();
     });
@@ -238,7 +240,8 @@ describe("TMDB search, caching, and API route", () => {
       const maybeSingle = vi
         .fn()
         .mockResolvedValue({ data: null, error: null });
-      const eq = vi.fn(() => ({ maybeSingle }));
+      const eqMediaType = vi.fn(() => ({ maybeSingle }));
+      const eqTmdbId = vi.fn(() => ({ eq: eqMediaType }));
 
       const single = vi.fn().mockResolvedValue({
         data: { id: "movie-new-uuid" },
@@ -247,7 +250,7 @@ describe("TMDB search, caching, and API route", () => {
       const upsertSelect = vi.fn(() => ({ single }));
       const upsert = vi.fn(() => ({ select: upsertSelect }));
 
-      const select = vi.fn(() => ({ eq }));
+      const select = vi.fn(() => ({ eq: eqTmdbId }));
       const from = vi.fn(() => ({ select, upsert }));
 
       const client = { from } as unknown as SupabaseClient<Database>;
@@ -270,6 +273,7 @@ describe("TMDB search, caching, and API route", () => {
       expect(upsert).toHaveBeenCalledWith(
         {
           tmdb_id: 157336,
+          media_type: "movie",
           title: "Interstellar",
           original_title: "Interstellar",
           year: 2014,
@@ -278,7 +282,53 @@ describe("TMDB search, caching, and API route", () => {
           overview: "Space exploration.",
           poster_path: "/interstellar.jpg",
         },
-        { onConflict: "tmdb_id" },
+        { onConflict: "media_type,tmdb_id" },
+      );
+    });
+
+    it("caches TV series with media_type = 'tv' without colliding with movie tmdb_id", async () => {
+      const maybeSingle = vi
+        .fn()
+        .mockResolvedValue({ data: null, error: null });
+      const eqMediaType = vi.fn(() => ({ maybeSingle }));
+      const eqTmdbId = vi.fn(() => ({ eq: eqMediaType }));
+
+      const single = vi.fn().mockResolvedValue({
+        data: { id: "tv-new-uuid" },
+        error: null,
+      });
+      const upsertSelect = vi.fn(() => ({ single }));
+      const upsert = vi.fn(() => ({ select: upsertSelect }));
+
+      const select = vi.fn(() => ({ eq: eqTmdbId }));
+      const from = vi.fn(() => ({ select, upsert }));
+
+      const client = { from } as unknown as SupabaseClient<Database>;
+
+      const seriesId = await upsertCachedMovie(
+        {
+          tmdbId: 157336,
+          mediaType: "tv",
+          title: "Dark",
+          originalTitle: "Dark",
+          year: 2017,
+          genres: ["Drama", "Mystery"],
+          runtimeMin: 55,
+          overview: "Time travel mystery.",
+          posterPath: "/dark.jpg",
+        },
+        client,
+      );
+
+      expect(seriesId).toBe("tv-new-uuid");
+      expect(eqMediaType).toHaveBeenCalledWith("media_type", "tv");
+      expect(upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tmdb_id: 157336,
+          media_type: "tv",
+          title: "Dark",
+        }),
+        { onConflict: "media_type,tmdb_id" },
       );
     });
 
@@ -612,6 +662,84 @@ describe("TMDB search, caching, and API route", () => {
         "https://www.imdb.com/title/tt1375666/",
       );
       expect(buildImdbUrl("invalid")).toBeNull();
+    });
+
+    it("fetches TV series details from /tv/{id} with external_ids and normalizes name, first_air_date, and episode_run_time", async () => {
+      mockFetch.mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            id: 70523,
+            name: "Dark",
+            original_name: "Dark",
+            first_air_date: "2017-12-01",
+            episode_run_time: [53, 60],
+            genres: [{ id: 18, name: "Drama" }, { id: 9648, name: "Mystery" }],
+            overview: "A family saga with a supernatural twist.",
+            poster_path: "/dark.jpg",
+            vote_average: 8.41,
+            vote_count: 6500,
+            external_ids: {
+              imdb_id: "tt5753856",
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+
+      const details = await getTmdbMovieDetails(70523, "en", "tv");
+      const [calledUrl] = mockFetch.mock.calls[0]!;
+      expect(String(calledUrl)).toContain("/tv/70523");
+      expect(String(calledUrl)).toContain("append_to_response=external_ids");
+      expect(details).toEqual({
+        tmdbId: 70523,
+        mediaType: "tv",
+        title: "Dark",
+        originalTitle: "Dark",
+        year: 2017,
+        genres: ["Drama", "Mystery"],
+        runtimeMin: 53,
+        overview: "A family saga with a supernatural twist.",
+        posterPath: "/dark.jpg",
+        imdbId: "tt5753856",
+        tmdbRating: 8.4,
+      });
+    });
+
+    it("searches both movies and series via /search/multi when mediaType is all", async () => {
+      mockFetch.mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            results: [
+              {
+                id: 10,
+                media_type: "movie",
+                title: "Dune",
+                release_date: "2021-10-22",
+                genre_ids: [878],
+              },
+              {
+                id: 20,
+                media_type: "tv",
+                name: "Dark",
+                first_air_date: "2017-12-01",
+                genre_ids: [18, 10765],
+              },
+              {
+                id: 30,
+                media_type: "person",
+                name: "Someone",
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+
+      const results = await searchTmdbMovies("D", "en", "all");
+      expect(String(mockFetch.mock.calls[0]![0])).toContain("/search/multi");
+      expect(results).toHaveLength(2);
+      expect(results[0]!.mediaType).toBeUndefined();
+      expect(results[1]!.mediaType).toBe("tv");
     });
   });
 });

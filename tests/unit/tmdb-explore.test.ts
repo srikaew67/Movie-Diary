@@ -177,6 +177,121 @@ describe("exploreTmdbMovies", () => {
       exploreTmdbMovies({ category: "top_rated" }),
     ).rejects.toBeInstanceOf(TmdbUnavailableError);
   });
+
+  it("explores TV series using /trending/tv/week and /discover/tv with first_air_date.desc", async () => {
+    mockFetch.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          page: 1,
+          total_pages: 4,
+          results: [
+            {
+              id: 70523,
+              name: "Dark",
+              original_name: "Dark",
+              first_air_date: "2017-12-01",
+              genre_ids: [18, 9648, 10765],
+              overview: "A missing child sets four families on a frantic hunt.",
+              poster_path: "/dark.jpg",
+              vote_average: 8.42,
+              vote_count: 6000,
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+
+    const trendingTv = await exploreTmdbMovies({
+      category: "trending",
+      mediaType: "tv",
+      locale: "en",
+    });
+
+    expect(String(mockFetch.mock.calls[0]![0])).toContain("/trending/tv/week");
+    expect(trendingTv.results[0]).toEqual({
+      tmdbId: 70523,
+      mediaType: "tv",
+      title: "Dark",
+      originalTitle: "Dark",
+      year: 2017,
+      genres: ["Drama", "Mystery", "Sci-Fi & Fantasy"],
+      runtimeMin: null,
+      overview: "A missing child sets four families on a frantic hunt.",
+      posterPath: "/dark.jpg",
+      tmdbRating: 8.4,
+    });
+
+    mockFetch.mockResolvedValueOnce(
+      new Response(JSON.stringify({ page: 1, total_pages: 1, results: [] }), {
+        status: 200,
+      }),
+    );
+
+    await exploreTmdbMovies({
+      mediaType: "tv",
+      sort: "primary_release_date.desc",
+      genreId: 10765,
+      locale: "en",
+    });
+
+    const discoverUrl = new URL(String(mockFetch.mock.calls[1]![0]));
+    expect(discoverUrl.pathname).toContain("/discover/tv");
+    expect(discoverUrl.searchParams.get("sort_by")).toBe("first_air_date.desc");
+    expect(discoverUrl.searchParams.get("with_genres")).toBe("10765");
+  });
+
+  it("explores mixed movies and series via /trending/all/week and ignores person entries", async () => {
+    mockFetch.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          page: 1,
+          total_pages: 2,
+          results: [
+            {
+              id: 1,
+              media_type: "movie",
+              title: "Dune",
+              release_date: "2021-10-22",
+              genre_ids: [878],
+              overview: "Desert planet.",
+            },
+            {
+              id: 2,
+              media_type: "tv",
+              name: "Severance",
+              first_air_date: "2022-02-18",
+              genre_ids: [18, 9648],
+              overview: "Work-life split.",
+            },
+            {
+              id: 3,
+              media_type: "person",
+              name: "Actor Name",
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+
+    const data = await exploreTmdbMovies({
+      category: "trending",
+      mediaType: "all",
+      locale: "en",
+    });
+
+    expect(String(mockFetch.mock.calls[0]![0])).toContain("/trending/all/week");
+    expect(data.results).toHaveLength(2);
+    expect(data.results[0]!.tmdbId).toBe(1);
+    expect(data.results[0]!.mediaType).toBeUndefined();
+    expect(data.results[1]).toMatchObject({
+      tmdbId: 2,
+      mediaType: "tv",
+      title: "Severance",
+      year: 2022,
+    });
+  });
 });
 
 describe("GET /api/tmdb/explore", () => {

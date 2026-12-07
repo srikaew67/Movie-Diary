@@ -134,7 +134,11 @@ async function resolveMovieIdForEntry(
     ) {
       try {
         const locale = await getServerLocale();
-        movieToCache = await getTmdbMovieDetails(movieToCache.tmdbId, locale);
+        movieToCache = await getTmdbMovieDetails(
+          movieToCache.tmdbId,
+          locale,
+          movieToCache.mediaType ?? "movie",
+        );
       } catch {
         // Fall back gracefully to the search payload if TMDB details fail.
       }

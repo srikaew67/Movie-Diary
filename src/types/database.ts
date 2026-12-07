@@ -70,6 +70,7 @@ export type Database = {
           genres: string[] | null;
           id: string;
           imdb_id?: string | null;
+          media_type?: "movie" | "tv";
           original_title: string | null;
           overview: string | null;
           poster_path: string | null;
@@ -85,6 +86,7 @@ export type Database = {
           genres?: string[] | null;
           id?: string;
           imdb_id?: string | null;
+          media_type?: "movie" | "tv";
           original_title?: string | null;
           overview?: string | null;
           poster_path?: string | null;
@@ -100,6 +102,7 @@ export type Database = {
           genres?: string[] | null;
           id?: string;
           imdb_id?: string | null;
+          media_type?: "movie" | "tv";
           original_title?: string | null;
           overview?: string | null;
           poster_path?: string | null;

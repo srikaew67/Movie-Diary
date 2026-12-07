@@ -5,7 +5,11 @@ import { normalizeLocale } from "@/lib/i18n";
 import { getServerLocale } from "@/lib/i18n-server";
 import { isUserAllowlisted } from "@/lib/supabase/allowlist";
 import { createClient } from "@/lib/supabase/server";
-import { TmdbUnavailableError, searchTmdbMovies } from "@/lib/tmdb";
+import {
+  TmdbUnavailableError,
+  searchTmdbMovies,
+  type ExploreMediaType,
+} from "@/lib/tmdb";
 
 const searchQuerySchema = z
   .string()
@@ -63,9 +67,12 @@ export async function GET(request: Request) {
   const locale = rawLang
     ? normalizeLocale(rawLang)
     : await getServerLocale();
+  const rawType = searchParams.get("type");
+  const mediaType: ExploreMediaType =
+    rawType === "tv" || rawType === "all" ? rawType : "movie";
 
   try {
-    const results = await searchTmdbMovies(parsedQuery.data, locale);
+    const results = await searchTmdbMovies(parsedQuery.data, locale, mediaType);
     return NextResponse.json({ results }, { status: 200 });
   } catch (error) {
     if (error instanceof TmdbUnavailableError) {

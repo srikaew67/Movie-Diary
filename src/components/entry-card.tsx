@@ -259,8 +259,15 @@ export function EntryCard({ entry, view = "grid" }: EntryCardProps) {
             <TmdbRatingBadge rating={entry.movie.tmdb_rating} size="xs" />
           </div>
 
-          {entry.watched_where || entry.occasion ? (
+          {entry.movie.media_type === "tv" ||
+          entry.watched_where ||
+          entry.occasion ? (
             <div className="flex flex-wrap gap-1.5 pt-0.5">
+              {entry.movie.media_type === "tv" ? (
+                <Badge variant="default" className="text-[11px]">
+                  {dict.entryCard.seriesBadge}
+                </Badge>
+              ) : null}
               {entry.watched_where ? (
                 <Badge variant="outline" className="max-w-full gap-1 font-normal">
                   <MapPin className="size-3 shrink-0" aria-hidden="true" />

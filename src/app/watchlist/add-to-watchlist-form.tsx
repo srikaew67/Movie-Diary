@@ -104,7 +104,7 @@ export function AddToWatchlistForm() {
 
     try {
       const response = await fetch(
-        `/api/tmdb/search?q=${encodeURIComponent(trimmed)}&lang=${locale}`,
+        `/api/tmdb/search?q=${encodeURIComponent(trimmed)}&lang=${locale}&type=all`,
       );
       const data = (await response.json().catch(() => ({}))) as {
         results?: TmdbMovieResult[];
@@ -354,7 +354,7 @@ export function AddToWatchlistForm() {
                 className="max-h-72 space-y-2 overflow-y-auto pr-1"
               >
                 {searchResults.map((movie) => (
-                  <li key={movie.tmdbId}>
+                  <li key={`${movie.mediaType ?? "movie"}-${movie.tmdbId}`}>
                     <button
                       type="button"
                       onClick={() => {
@@ -372,6 +372,11 @@ export function AddToWatchlistForm() {
                           <span className="font-heading text-base font-medium text-foreground">
                             {movie.title}
                           </span>
+                          {movie.mediaType === "tv" ? (
+                            <Badge variant="default" className="px-1.5 py-0 text-[10px]">
+                              {dict.entryCard.seriesBadge}
+                            </Badge>
+                          ) : null}
                           {movie.year ? (
                             <span className="text-xs text-muted-foreground">
                               {movie.year}

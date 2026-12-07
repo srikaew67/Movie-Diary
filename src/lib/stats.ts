@@ -12,8 +12,9 @@ import {
   getCurrentUser,
   getRequestSupabaseClient,
 } from "@/lib/supabase/request-context";
+import { invokeOptionalRpc, isPlainRecord } from "@/lib/supabase/rpc";
 import { resolveAccentColor } from "@/lib/utils";
-import type { Database } from "@/types/database";
+import type { Database, Json } from "@/types/database";
 
 const SHORT_MONTHS = [
   "Jan",
@@ -416,44 +417,221 @@ function findPartnerInfoFromEntries(
   return { partnerId: null, partnerProfile: null };
 }
 
-export interface StatsAndScopedEntries {
-  statsData: DiaryStatsData;
-  scopedEntries: DiaryEntry[];
-  supabase: SupabaseClient<Database>;
+function nullableNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-/**
- * Shared loader for `/stats` and `/recap/[year]` that fetches entries once,
- * applies blind-rating redaction, resolves participant identities, computes stats,
- * and returns both `statsData` and the year-scoped `DiaryEntry[]`.
- */
-export async function loadStatsAndScopedEntries(
-  year?: number,
-  client?: SupabaseClient<Database>,
-): Promise<StatsAndScopedEntries | null> {
-  const user = await getCurrentUser(client);
-  if (!user) {
+function mapJsonRecords<T>(
+  values: unknown[],
+  mapper: (record: Record<string, unknown>) => T,
+): T[] {
+  const result: T[] = [];
+  for (const value of values) {
+    if (isPlainRecord(value)) {
+      result.push(mapper(value));
+    }
+  }
+  return result;
+}
+
+interface ParsedStatsSummaryRpcPayload {
+  availableYears: number[];
+  partnerId: string | null;
+  stats: DiaryStats;
+}
+
+function parseStatsSummaryRpcPayload(
+  raw: Json,
+): ParsedStatsSummaryRpcPayload | null {
+  if (!isPlainRecord(raw)) {
     return null;
   }
 
-  const supabase = client ?? (await getRequestSupabaseClient());
-  const [entriesResult, profiles] = await Promise.all([
-    supabase
-      .from("entries")
-      .select(STATS_ENTRY_SELECT)
-      .order("watched_on", { ascending: false })
-      .order("created_at", { ascending: false }),
-    getDiaryProfiles(client),
-  ]);
-
-  if (entriesResult.error) {
-    throw new Error(`Failed to load diary stats: ${entriesResult.error.message}`);
+  const statsRaw = isPlainRecord(raw.stats) ? raw.stats : raw;
+  if (
+    typeof statsRaw.totalMovies !== "number" ||
+    typeof statsRaw.totalRuntimeMin !== "number" ||
+    !Array.isArray(statsRaw.moviesPerMonth) ||
+    !Array.isArray(statsRaw.biggestDisagreements) ||
+    !Array.isArray(statsRaw.top10Together) ||
+    !Array.isArray(statsRaw.favoriteGenres) ||
+    !Array.isArray(statsRaw.topPlaces)
+  ) {
+    return null;
   }
 
-  const rawRows = (entriesResult.data ?? []) as unknown as RawEntryRecord[];
-  const allEntries = rawRows.map((row) =>
-    redactBlindPartnerRating(row, user.id),
+  const availableYears = Array.isArray(raw.availableYears)
+    ? raw.availableYears.filter(
+        (y): y is number => typeof y === "number" && Number.isFinite(y),
+      )
+    : [];
+
+  const partnerId =
+    typeof raw.partnerId === "string" && raw.partnerId.length > 0
+      ? raw.partnerId
+      : null;
+
+  // Pick strictly the exact DiaryStats contract keys so extraneous fields never leak.
+  const moviesPerMonth = mapJsonRecords<MonthlyCount>(
+    statsRaw.moviesPerMonth,
+    (item) => ({
+      month: String(item.month ?? ""),
+      label: String(item.label ?? ""),
+      count: Number(item.count ?? 0),
+    }),
   );
+
+  const biggestDisagreements = mapJsonRecords<BiggestDisagreement>(
+    statsRaw.biggestDisagreements,
+    (item) => ({
+      entryId: String(item.entryId ?? ""),
+      title: String(item.title ?? ""),
+      year: nullableNumber(item.year),
+      watchedOn: String(item.watchedOn ?? ""),
+      ownerScore: Number(item.ownerScore ?? 0),
+      partnerScore: Number(item.partnerScore ?? 0),
+      absDiff: Number(item.absDiff ?? 0),
+    }),
+  );
+
+  const top10Together = mapJsonRecords<TopTogetherEntry>(
+    statsRaw.top10Together,
+    (item) => ({
+      entryId: String(item.entryId ?? ""),
+      title: String(item.title ?? ""),
+      year: nullableNumber(item.year),
+      watchedOn: String(item.watchedOn ?? ""),
+      averageScore: Number(item.averageScore ?? 0),
+      ownerScore: nullableNumber(item.ownerScore),
+      partnerScore: nullableNumber(item.partnerScore),
+    }),
+  );
+
+  const favoriteGenres = mapJsonRecords<GenreStat>(
+    statsRaw.favoriteGenres,
+    (item) => ({
+      genre: String(item.genre ?? ""),
+      count: Number(item.count ?? 0),
+      avgScore: nullableNumber(item.avgScore),
+    }),
+  );
+
+  const topPlaces = mapJsonRecords<PlaceStat>(
+    statsRaw.topPlaces,
+    (item) => ({
+      place: String(item.place ?? ""),
+      count: Number(item.count ?? 0),
+    }),
+  );
+
+  const stats: DiaryStats = {
+    totalMovies: statsRaw.totalMovies,
+    totalRuntimeMin: statsRaw.totalRuntimeMin,
+    moviesPerMonth,
+    ownerAvg: nullableNumber(statsRaw.ownerAvg),
+    partnerAvg: nullableNumber(statsRaw.partnerAvg),
+    combinedAvg: nullableNumber(statsRaw.combinedAvg),
+    tasteMatchPct: nullableNumber(statsRaw.tasteMatchPct),
+    biggestDisagreements,
+    top10Together,
+    favoriteGenres,
+    topPlaces,
+  };
+
+  return {
+    availableYears,
+    partnerId,
+    stats,
+  };
+}
+
+function buildDiaryStatsData(options: {
+  userId: string;
+  profiles: EntryProfile[];
+  availableYears: number[];
+  year: number | null;
+  stats: DiaryStats;
+  hintedPartnerId?: string | null;
+  entriesForProfileFallback?: DiaryEntry[];
+}): DiaryStatsData {
+  const {
+    userId,
+    profiles,
+    availableYears,
+    year,
+    stats,
+    hintedPartnerId,
+    entriesForProfileFallback = [],
+  } = options;
+
+  const ownerProfile =
+    profiles.find((profile) => profile.id === userId) ??
+    findProfileFromEntries(entriesForProfileFallback, userId);
+
+  const profilePartner =
+    (hintedPartnerId
+      ? profiles.find((profile) => profile.id === hintedPartnerId)
+      : undefined) ?? profiles.find((profile) => profile.id !== userId);
+  const fallbackPartner = findPartnerInfoFromEntries(
+    entriesForProfileFallback,
+    userId,
+  );
+  const partnerProfile = profilePartner ?? fallbackPartner.partnerProfile;
+  const partnerId =
+    partnerProfile?.id ?? hintedPartnerId ?? fallbackPartner.partnerId ?? null;
+
+  return {
+    currentUserId: userId,
+    partnerId,
+    ownerName: ownerProfile?.display_name?.trim() || "You",
+    partnerName: partnerProfile?.display_name?.trim() || "Partner",
+    ownerAccentColor: resolveAccentColor(ownerProfile?.accent_color, "#a84b2f"),
+    partnerAccentColor: resolveAccentColor(
+      partnerProfile?.accent_color,
+      "#4A7C7C",
+    ),
+    availableYears,
+    year,
+    stats,
+  };
+}
+
+async function fetchRedactedEntries(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  year: number | null,
+): Promise<DiaryEntry[]> {
+  let query = supabase.from("entries").select(STATS_ENTRY_SELECT);
+
+  if (year !== null) {
+    const yearPrefix = String(year).padStart(4, "0");
+    query = query
+      .gte("watched_on", `${yearPrefix}-01-01`)
+      .lte("watched_on", `${yearPrefix}-12-31`);
+  }
+
+  const { data, error } = await query
+    .order("watched_on", { ascending: false })
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    throw new Error(`Failed to load diary stats: ${error.message}`);
+  }
+
+  const rawRows = (data ?? []) as unknown as RawEntryRecord[];
+  const redacted = rawRows.map((row) => redactBlindPartnerRating(row, userId));
+  return year !== null
+    ? redacted.filter((entry) => parseIsoDate(entry.watched_on)?.year === year)
+    : redacted;
+}
+
+async function computeFallbackStatsAndEntries(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  profiles: EntryProfile[],
+  normalizedYear: number | null,
+): Promise<StatsAndScopedEntries> {
+  const allEntries = await fetchRedactedEntries(supabase, userId, null);
 
   const yearSet = new Set<number>();
   for (const entry of allEntries) {
@@ -465,34 +643,24 @@ export async function loadStatsAndScopedEntries(
   const availableYears = Array.from(yearSet).sort((a, b) => b - a);
 
   const scopedEntries =
-    typeof year === "number" && Number.isFinite(year)
+    normalizedYear !== null
       ? allEntries.filter(
-          (entry) => parseIsoDate(entry.watched_on)?.year === year,
+          (entry) => parseIsoDate(entry.watched_on)?.year === normalizedYear,
         )
       : allEntries;
 
-  const ownerProfile =
-    profiles.find((profile) => profile.id === user.id) ??
-    findProfileFromEntries(allEntries, user.id);
-
-  const profilePartner = profiles.find((profile) => profile.id !== user.id);
-  const fallbackPartner = findPartnerInfoFromEntries(allEntries, user.id);
-  const partnerProfile = profilePartner ?? fallbackPartner.partnerProfile;
-  const partnerId = partnerProfile?.id ?? fallbackPartner.partnerId;
+  const baseData = buildDiaryStatsData({
+    userId,
+    profiles,
+    availableYears,
+    year: normalizedYear,
+    stats: computeStats(scopedEntries, userId, null),
+    entriesForProfileFallback: allEntries,
+  });
 
   const statsData: DiaryStatsData = {
-    currentUserId: user.id,
-    partnerId,
-    ownerName: ownerProfile?.display_name?.trim() || "You",
-    partnerName: partnerProfile?.display_name?.trim() || "Partner",
-    ownerAccentColor: resolveAccentColor(ownerProfile?.accent_color, "#a84b2f"),
-    partnerAccentColor: resolveAccentColor(
-      partnerProfile?.accent_color,
-      "#4A7C7C",
-    ),
-    availableYears,
-    year: typeof year === "number" && Number.isFinite(year) ? year : null,
-    stats: computeStats(scopedEntries, user.id, partnerId),
+    ...baseData,
+    stats: computeStats(scopedEntries, userId, baseData.partnerId),
   };
 
   return {
@@ -502,15 +670,139 @@ export async function loadStatsAndScopedEntries(
   };
 }
 
+export interface StatsAndScopedEntries {
+  statsData: DiaryStatsData;
+  scopedEntries: DiaryEntry[];
+  supabase: SupabaseClient<Database>;
+}
+
+interface StatsLoadContext {
+  userId: string;
+  supabase: SupabaseClient<Database>;
+  normalizedYear: number | null;
+  profiles: EntryProfile[];
+  parsedRpc: ParsedStatsSummaryRpcPayload | null;
+}
+
+async function loadStatsContext(
+  year?: number,
+  client?: SupabaseClient<Database>,
+): Promise<StatsLoadContext | null> {
+  const user = await getCurrentUser(client);
+  if (!user) {
+    return null;
+  }
+
+  const supabase = client ?? (await getRequestSupabaseClient());
+  const normalizedYear =
+    typeof year === "number" && Number.isFinite(year) ? year : null;
+
+  const [rpcOutcome, profiles] = await Promise.all([
+    invokeOptionalRpc(supabase, "get_diary_stats_summary", {
+      p_year: normalizedYear,
+      p_partner_id: null,
+    }),
+    getDiaryProfiles(client),
+  ]);
+
+  if (rpcOutcome.status === "error") {
+    throw new Error(`Failed to load diary stats: ${rpcOutcome.message}`);
+  }
+
+  const parsedRpc =
+    rpcOutcome.status === "ok"
+      ? parseStatsSummaryRpcPayload(rpcOutcome.data)
+      : null;
+
+  return {
+    userId: user.id,
+    supabase,
+    normalizedYear,
+    profiles,
+    parsedRpc,
+  };
+}
+
 /**
- * Server loader for `/stats` and `/recap/[year]`.
- * Fetches entries for the authenticated user, applies blind-rating redaction,
- * resolves both participants, and computes diary statistics (optionally scoped to `year`).
+ * Shared loader for `/recap/[year]` that uses `get_diary_stats_summary` RPC
+ * when available and scopes entry fetching strictly to `year`, falling back
+ * transparently to full-table TypeScript computation when the RPC is absent.
+ */
+export async function loadStatsAndScopedEntries(
+  year?: number,
+  client?: SupabaseClient<Database>,
+): Promise<StatsAndScopedEntries | null> {
+  const ctx = await loadStatsContext(year, client);
+  if (!ctx) {
+    return null;
+  }
+
+  const { userId, supabase, normalizedYear, profiles, parsedRpc } = ctx;
+
+  if (parsedRpc) {
+    const scopedEntries = await fetchRedactedEntries(
+      supabase,
+      userId,
+      normalizedYear,
+    );
+    const statsData = buildDiaryStatsData({
+      userId,
+      profiles,
+      availableYears: parsedRpc.availableYears,
+      year: normalizedYear,
+      stats: parsedRpc.stats,
+      hintedPartnerId: parsedRpc.partnerId,
+      entriesForProfileFallback: scopedEntries,
+    });
+
+    return {
+      statsData,
+      scopedEntries,
+      supabase,
+    };
+  }
+
+  return computeFallbackStatsAndEntries(
+    supabase,
+    userId,
+    profiles,
+    normalizedYear,
+  );
+}
+
+/**
+ * Server loader for `/stats`.
+ * Uses `get_diary_stats_summary` RPC + `getDiaryProfiles` (avoiding full-table
+ * `entries` downloads when the RPC is present), with Cloud-safe fallback to
+ * TypeScript `computeStats`.
  */
 export async function getDiaryStatsData(
   year?: number,
   client?: SupabaseClient<Database>,
 ): Promise<DiaryStatsData | null> {
-  const loaded = await loadStatsAndScopedEntries(year, client);
-  return loaded?.statsData ?? null;
+  const ctx = await loadStatsContext(year, client);
+  if (!ctx) {
+    return null;
+  }
+
+  const { userId, supabase, normalizedYear, profiles, parsedRpc } = ctx;
+
+  if (parsedRpc) {
+    return buildDiaryStatsData({
+      userId,
+      profiles,
+      availableYears: parsedRpc.availableYears,
+      year: normalizedYear,
+      stats: parsedRpc.stats,
+      hintedPartnerId: parsedRpc.partnerId,
+    });
+  }
+
+  const fallback = await computeFallbackStatsAndEntries(
+    supabase,
+    userId,
+    profiles,
+    normalizedYear,
+  );
+  return fallback.statsData;
 }

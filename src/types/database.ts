@@ -299,6 +299,26 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: boolean;
       };
+      get_timeline_page_data: {
+        Args: {
+          p_q?: string | null;
+          p_year?: number | null;
+          p_genre?: string | null;
+          p_min_score?: number | null;
+          p_max_score?: number | null;
+          p_page?: number;
+          p_page_size?: number;
+          p_month_day?: string | null;
+        };
+        Returns: Json;
+      };
+      get_diary_stats_summary: {
+        Args: {
+          p_year?: number | null;
+          p_partner_id?: string | null;
+        };
+        Returns: Json;
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;

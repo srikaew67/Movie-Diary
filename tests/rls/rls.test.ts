@@ -12,6 +12,7 @@ import type { Database } from "@/types/database";
 const PROJECT_ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const MIGRATION_PATH = `${PROJECT_ROOT}supabase/migrations/0001_initial_schema.sql`;
 const RATING_SCALE_MIGRATION_PATH = `${PROJECT_ROOT}supabase/migrations/0003_rating_scale_0_to_5.sql`;
+const RPC_MIGRATION_PATH = `${PROJECT_ROOT}supabase/migrations/0006_timeline_and_stats_rpcs.sql`;
 const SEED_PATH = `${PROJECT_ROOT}supabase/seed.sql`;
 
 const PUBLIC_TABLES = [
@@ -125,6 +126,28 @@ describe("Supabase SQL contract (static)", () => {
     expect(seed).toMatch(/owner@moviediary\.test/i);
     expect(seed).toMatch(/partner@moviediary\.test/i);
     expect(seed).not.toMatch(/stranger@moviediary\.test/i);
+  });
+
+  it("defines idempotent SECURITY INVOKER timeline and stats RPCs with pinned search_path and blind_rating protection", () => {
+    const rpcMigration = readFileSync(RPC_MIGRATION_PATH, "utf8");
+
+    expect(rpcMigration).toMatch(
+      /create index if not exists\s+entries_watched_created_idx\b/i,
+    );
+    expect(rpcMigration).toMatch(
+      /create index if not exists\s+movies_genres_gin_idx\b/i,
+    );
+    expect(rpcMigration).toMatch(
+      /create\s+or\s+replace\s+function\s+public\.get_timeline_page_data\s*\(/i,
+    );
+    expect(rpcMigration).toMatch(
+      /create\s+or\s+replace\s+function\s+public\.get_diary_stats_summary\s*\(/i,
+    );
+    expect(rpcMigration).toMatch(/security invoker/i);
+    expect(rpcMigration).toMatch(/set\s+search_path\s*=\s*public/i);
+    expect(rpcMigration).toMatch(/blind_rating/i);
+    expect(rpcMigration).toMatch(/grant execute on function[\s\S]*to authenticated/i);
+    expect(rpcMigration).not.toMatch(/security definer/i);
   });
 });
 

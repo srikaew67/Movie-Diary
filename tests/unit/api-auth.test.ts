@@ -111,6 +111,7 @@ describe("requireAllowlistedApiUser", () => {
     expect(result).toBeInstanceOf(NextResponse);
     const response = result as NextResponse;
     expect(response.status).toBe(403);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
     await expect(response.json()).resolves.toEqual({
       error: "Access restricted to allowlisted users.",
     });

@@ -44,6 +44,15 @@ export interface TmdbExploreResponse {
   totalPages: number;
 }
 
+export interface ExploreMovieResult extends TmdbMovieResult {
+  isWatched?: boolean;
+  isInWatchlist?: boolean;
+}
+
+export interface ExploreResponse extends TmdbExploreResponse {
+  results: ExploreMovieResult[];
+}
+
 export interface ExploreTmdbMoviesOptions {
   category?: ExploreCategory;
   mediaType?: ExploreMediaType;

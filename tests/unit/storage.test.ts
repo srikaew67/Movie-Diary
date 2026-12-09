@@ -142,7 +142,12 @@ describe("validatePhotoBatch", () => {
   });
 
   it("rejects disallowed MIME types including image/svg+xml and application/pdf", () => {
-    for (const badType of ["image/svg+xml", "application/pdf", "text/plain", ""]) {
+    for (const badType of [
+      "image/svg+xml",
+      "application/pdf",
+      "text/plain",
+      "",
+    ]) {
       const result = validatePhotoBatch([
         makeMockFile({ name: "bad.file", type: badType }),
       ]);
@@ -357,7 +362,7 @@ describe("getSignedMediaUrls with useServerCache", () => {
     expect(SIGNED_URL_CACHE_TTL_SECONDS).toBe(SIGNED_URL_EXPIRY_SECONDS / 2);
   });
 
-  it("rejects unsafe paths, deduplicates and sorts paths, never calls getPublicUrl, and caches per-path via unstable_cache", async () => {
+  it("signs a normalized batch in one Storage request and reuses it when paths are reordered", async () => {
     const adminCreateSignedUrls = vi.fn(async (paths: string[]) => ({
       data: paths.map((path) => ({
         path,
@@ -400,18 +405,12 @@ describe("getSignedMediaUrls with useServerCache", () => {
       "user-1/posters/b.png":
         "https://supabase.test/admin-sign/user-1/posters/b.png?token=cached",
     });
-    expect(mockUnstableCache).toHaveBeenCalledWith(
-      expect.any(Function),
-      ["diary-media-signed-url"],
-      {
-        tags: ["diary-media"],
-        revalidate: SIGNED_URL_CACHE_TTL_SECONDS,
-      },
-    );
     expect(adminFrom).toHaveBeenCalledWith(DIARY_MEDIA_BUCKET);
     expect(adminCreateSignedUrls.mock.calls).toEqual([
-      [["user-1/entries/a.jpg"], SIGNED_URL_EXPIRY_SECONDS],
-      [["user-1/posters/b.png"], SIGNED_URL_EXPIRY_SECONDS],
+      [
+        ["user-1/entries/a.jpg", "user-1/posters/b.png"],
+        SIGNED_URL_EXPIRY_SECONDS,
+      ],
     ]);
     expect(adminGetPublicUrl).not.toHaveBeenCalled();
     expect(userCreateSignedUrls).not.toHaveBeenCalled();
@@ -424,7 +423,7 @@ describe("getSignedMediaUrls with useServerCache", () => {
     );
 
     expect(second).toEqual(first);
-    expect(adminCreateSignedUrls).toHaveBeenCalledTimes(2);
+    expect(adminCreateSignedUrls).toHaveBeenCalledTimes(1);
   });
 
   it("falls back cleanly to client.storage.from(DIARY_MEDIA_BUCKET).createSignedUrls when createAdminClient() returns null", async () => {
@@ -527,5 +526,47 @@ describe("getSignedMediaUrls with useServerCache", () => {
       "user-1/entries/retry.jpg": "https://supabase.test/admin-sign/retry.jpg",
     });
     expect(adminCreateSignedUrls).toHaveBeenCalledTimes(3);
+  });
+
+  it("returns successful URLs from an incomplete batch and retries missing paths on the next call", async () => {
+    const firstPath = "user-1/entries/first.jpg";
+    const missingPath = "user-1/entries/missing.jpg";
+    const signedFirst = {
+      path: firstPath,
+      signedUrl: "https://supabase.test/first",
+    };
+    const signedSecond = {
+      path: missingPath,
+      signedUrl: "https://supabase.test/second",
+    };
+    const createSignedUrls = vi
+      .fn()
+      .mockResolvedValueOnce({
+        data: [signedFirst, { path: missingPath, error: "not found" }],
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: [signedFirst, signedSecond],
+        error: null,
+      });
+    mockCreateAdminClient.mockReturnValue({
+      storage: { from: () => ({ createSignedUrls }) },
+    });
+
+    const paths = [firstPath, missingPath];
+    const options = { useServerCache: true };
+
+    await expect(
+      getSignedMediaUrls(paths, undefined, options),
+    ).resolves.toEqual({
+      [firstPath]: signedFirst.signedUrl,
+    });
+    await expect(
+      getSignedMediaUrls(paths, undefined, options),
+    ).resolves.toEqual({
+      [firstPath]: signedFirst.signedUrl,
+      [missingPath]: signedSecond.signedUrl,
+    });
+    expect(createSignedUrls).toHaveBeenCalledTimes(2);
   });
 });

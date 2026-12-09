@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { requireAllowlistedApiUser } from "@/lib/supabase/api-auth";
+import {
+  privateApiJson,
+  requireAllowlistedApiUser,
+} from "@/lib/supabase/api-auth";
 import {
   TmdbUnavailableError,
   searchTmdbMovies,
@@ -27,24 +30,21 @@ export async function GET(request: Request) {
   const rawQuery = searchParams.get("q");
 
   if (rawQuery === null) {
-    return NextResponse.json(
-      { error: "Missing search query parameter 'q'" },
-      { status: 400 },
-    );
+    return privateApiJson({ error: "Missing search query parameter 'q'" }, 400);
   }
 
   const parsedQuery = searchQuerySchema.safeParse(rawQuery);
   if (!parsedQuery.success) {
-    return NextResponse.json(
+    return privateApiJson(
       {
         error: parsedQuery.error.issues[0]?.message ?? "Invalid search query",
       },
-      { status: 400 },
+      400,
     );
   }
 
   if (parsedQuery.data.length === 0) {
-    return NextResponse.json({ results: [] }, { status: 200 });
+    return privateApiJson({ results: [] });
   }
 
   const rawType = searchParams.get("type");
@@ -53,18 +53,15 @@ export async function GET(request: Request) {
 
   try {
     const results = await searchTmdbMovies(parsedQuery.data, "en", mediaType);
-    return NextResponse.json({ results }, { status: 200 });
+    return privateApiJson({ results });
   } catch (error) {
     if (error instanceof TmdbUnavailableError) {
-      return NextResponse.json(
+      return privateApiJson(
         { error: error.message, fallbackToManual: true },
-        { status: 503 },
+        503,
       );
     }
 
-    return NextResponse.json(
-      { error: "Failed to search movies" },
-      { status: 500 },
-    );
+    return privateApiJson({ error: "Failed to search movies" }, 500);
   }
 }

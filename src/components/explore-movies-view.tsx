@@ -15,12 +15,13 @@ import {
   type ExploreCategory,
   type ExploreMediaType,
   type ExploreSort,
-  type TmdbExploreResponse,
   type TmdbMovieResult,
 } from "@/lib/tmdb";
+import type { ExploreMovieResult, ExploreResponse } from "@/lib/tmdb/types";
+import { SEARCH_DEBOUNCE_MS, useSearchRequest } from "@/lib/use-search-request";
 
 export interface ExploreMoviesViewProps {
-  initialMovies: TmdbMovieResult[];
+  initialMovies: ExploreMovieResult[];
   initialPage: number;
   initialTotalPages: number;
   initialWatchlistTmdbIds?: number[];
@@ -30,11 +31,16 @@ export interface ExploreMoviesViewProps {
   initialError?: string | null;
 }
 
-function getMediaKey(movie: Pick<TmdbMovieResult, "tmdbId" | "mediaType">): string {
+function getMediaKey(
+  movie: Pick<TmdbMovieResult, "tmdbId" | "mediaType">,
+): string {
   return `${movie.mediaType === "tv" ? "tv" : "movie"}:${movie.tmdbId}`;
 }
 
-function buildInitialKeySet(keys?: string[], legacyIds?: number[]): Set<string> {
+function buildInitialKeySet(
+  keys?: string[],
+  legacyIds?: number[],
+): Set<string> {
   const result = new Set<string>(keys ?? []);
   for (const id of legacyIds ?? []) {
     result.add(`movie:${id}`);
@@ -43,9 +49,9 @@ function buildInitialKeySet(keys?: string[], legacyIds?: number[]): Set<string> 
 }
 
 function mergeUniqueMovies(
-  existing: TmdbMovieResult[],
-  incoming: TmdbMovieResult[],
-): TmdbMovieResult[] {
+  existing: ExploreMovieResult[],
+  incoming: ExploreMovieResult[],
+): ExploreMovieResult[] {
   const seen = new Set(existing.map(getMediaKey));
   const merged = [...existing];
   for (const movie of incoming) {
@@ -58,7 +64,9 @@ function mergeUniqueMovies(
   return merged;
 }
 
-function getLogEntryHref(movie: Pick<TmdbMovieResult, "tmdbId" | "mediaType">): string {
+function getLogEntryHref(
+  movie: Pick<TmdbMovieResult, "tmdbId" | "mediaType">,
+): string {
   return movie.mediaType === "tv"
     ? `/entries/new?tmdbId=${movie.tmdbId}&type=tv`
     : `/entries/new?tmdbId=${movie.tmdbId}`;
@@ -78,7 +86,7 @@ export function ExploreMoviesView({
   initialWatchedKeys,
   initialError = null,
 }: ExploreMoviesViewProps) {
-  const [movies, setMovies] = React.useState<TmdbMovieResult[]>(initialMovies);
+  const [movies, setMovies] = React.useState(initialMovies);
   const [page, setPage] = React.useState(initialPage);
   const [totalPages, setTotalPages] = React.useState(initialTotalPages);
   const [mediaType, setMediaType] = React.useState<ExploreMediaType>("all");
@@ -98,18 +106,17 @@ export function ExploreMoviesView({
     buildInitialKeySet(initialWatchedKeys, initialWatchedTmdbIds),
   );
   const [addingKeys, setAddingKeys] = React.useState<Set<string>>(new Set());
-  const [detailMovie, setDetailMovie] = React.useState<TmdbMovieResult | null>(
-    null,
-  );
+  const [detailMovie, setDetailMovie] =
+    React.useState<ExploreMovieResult | null>(null);
 
   const genres = React.useMemo(
     () => getTmdbGenres("en", mediaType),
     [mediaType],
   );
-  const requestIdRef = React.useRef(0);
+  const { run, cancel } = useSearchRequest();
 
-  const fetchExplore = React.useCallback(
-    async ({
+  function fetchExplore(
+    {
       nextMediaType,
       nextCategory,
       nextGenreId,
@@ -125,15 +132,13 @@ export function ExploreMoviesView({
       nextQuery: string;
       nextPage: number;
       append: boolean;
-    }) => {
-      const reqId = requestIdRef.current + 1;
-      requestIdRef.current = reqId;
-
-      if (append) {
-        setIsLoadingMore(true);
-      } else {
-        setIsLoading(true);
-      }
+    },
+    delay = 0,
+  ) {
+    run(async (signal) => {
+      setIsLoadingMore(append);
+      setIsLoading(!append);
+      setActiveQuery(nextQuery.trim());
       setError(null);
 
       try {
@@ -153,18 +158,19 @@ export function ExploreMoviesView({
           params.set("q", nextQuery.trim());
         }
 
-        const response = await fetch(`/api/tmdb/explore?${params.toString()}`);
+        const response = await fetch(`/api/tmdb/explore?${params.toString()}`, {
+          signal,
+        });
         const payload = (await response.json().catch(() => ({}))) as
-          | Partial<TmdbExploreResponse>
-          | { error?: string };
+          Partial<ExploreResponse> | { error?: string };
 
-        if (requestIdRef.current !== reqId) {
+        if (signal.aborted) {
           return;
         }
 
         if (
           !response.ok ||
-          !Array.isArray((payload as TmdbExploreResponse).results)
+          !("results" in payload && Array.isArray(payload.results))
         ) {
           setError(
             ("error" in payload && payload.error) ||
@@ -173,35 +179,34 @@ export function ExploreMoviesView({
           return;
         }
 
-        const typed = payload as TmdbExploreResponse;
+        const typed = payload as ExploreResponse;
         setMovies((prev) =>
           append ? mergeUniqueMovies(prev, typed.results) : typed.results,
         );
         setPage(typed.page);
         setTotalPages(typed.totalPages);
       } catch {
-        if (requestIdRef.current === reqId) {
+        if (!signal.aborted) {
           setError(COPY.explore.unavailableError);
         }
       } finally {
-        if (requestIdRef.current === reqId) {
+        if (!signal.aborted) {
           setIsLoading(false);
           setIsLoadingMore(false);
         }
       }
-    },
-    [],
-  );
+    }, delay);
+  }
 
   const handleMediaTypeChange = (nextMediaType: ExploreMediaType) => {
     setMediaType(nextMediaType);
     setGenreId(null);
-    void fetchExplore({
+    fetchExplore({
       nextMediaType,
       nextCategory: category,
       nextGenreId: null,
       nextSort: sort,
-      nextQuery: activeQuery,
+      nextQuery: searchInput.trim(),
       nextPage: 1,
       append: false,
     });
@@ -213,7 +218,7 @@ export function ExploreMoviesView({
     setSort(null);
     setSearchInput("");
     setActiveQuery("");
-    void fetchExplore({
+    fetchExplore({
       nextMediaType: mediaType,
       nextCategory,
       nextGenreId: null,
@@ -229,7 +234,7 @@ export function ExploreMoviesView({
     setGenreId(nextGenreId);
     setSearchInput("");
     setActiveQuery("");
-    void fetchExplore({
+    fetchExplore({
       nextMediaType: mediaType,
       nextCategory: category,
       nextGenreId,
@@ -245,7 +250,7 @@ export function ExploreMoviesView({
     setSort(nextSort);
     setSearchInput("");
     setActiveQuery("");
-    void fetchExplore({
+    fetchExplore({
       nextMediaType: mediaType,
       nextCategory: category,
       nextGenreId: genreId,
@@ -256,38 +261,39 @@ export function ExploreMoviesView({
     });
   };
 
+  const searchFor = (query: string, delay = 0) => {
+    fetchExplore(
+      {
+        nextMediaType: mediaType,
+        nextCategory: category,
+        nextGenreId: genreId,
+        nextSort: sort,
+        nextQuery: query,
+        nextPage: 1,
+        append: false,
+      },
+      delay,
+    );
+  };
+
+  const handleSearchInputChange = (value: string, composing = false) => {
+    setSearchInput(value);
+    const query = value.trim();
+    if (composing || (!query && !activeQuery && !isLoading)) {
+      cancel();
+      return;
+    }
+    searchFor(query, query ? SEARCH_DEBOUNCE_MS : 0);
+  };
+
   const handleSearchSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const trimmed = searchInput.trim();
-    setActiveQuery(trimmed);
-    void fetchExplore({
-      nextMediaType: mediaType,
-      nextCategory: category,
-      nextGenreId: genreId,
-      nextSort: sort,
-      nextQuery: trimmed,
-      nextPage: 1,
-      append: false,
-    });
+    searchFor(searchInput.trim());
   };
 
-  const handleClearSearch = () => {
-    setSearchInput("");
-    setActiveQuery("");
-    void fetchExplore({
-      nextMediaType: mediaType,
-      nextCategory: category,
-      nextGenreId: genreId,
-      nextSort: sort,
-      nextQuery: "",
-      nextPage: 1,
-      append: false,
-    });
-  };
-
-  const handleAddWatchlist = async (movie: TmdbMovieResult) => {
+  const handleAddWatchlist = async (movie: ExploreMovieResult) => {
     const key = getMediaKey(movie);
-    if (watchlistKeys.has(key) || addingKeys.has(key)) {
+    if (movie.isInWatchlist || watchlistKeys.has(key) || addingKeys.has(key)) {
       return;
     }
 
@@ -330,9 +336,9 @@ export function ExploreMoviesView({
         genres={genres}
         onCategoryChange={handleCategoryChange}
         onMediaTypeChange={handleMediaTypeChange}
-        onSearchInputChange={setSearchInput}
+        onSearchInputChange={handleSearchInputChange}
         onSearchSubmit={handleSearchSubmit}
-        onClearSearch={handleClearSearch}
+        onClearSearch={() => handleSearchInputChange("")}
         onGenreChange={handleGenreChange}
         onSortChange={handleSortChange}
       />
@@ -363,7 +369,10 @@ export function ExploreMoviesView({
         </div>
       ) : movies.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 px-6 py-14 text-center">
-          <Sparkles className="mb-3 size-8 text-primary/70" aria-hidden="true" />
+          <Sparkles
+            className="mb-3 size-8 text-primary/70"
+            aria-hidden="true"
+          />
           <h2 className="font-heading text-xl font-semibold text-foreground">
             {COPY.explore.emptyTitle}
           </h2>
@@ -380,8 +389,10 @@ export function ExploreMoviesView({
                 key={mediaKey}
                 movie={movie}
                 logHref={getLogEntryHref(movie)}
-                inWatchlist={watchlistKeys.has(mediaKey)}
-                isWatched={watchedKeys.has(mediaKey)}
+                inWatchlist={
+                  Boolean(movie.isInWatchlist) || watchlistKeys.has(mediaKey)
+                }
+                isWatched={movie.isWatched ?? watchedKeys.has(mediaKey)}
                 isAdding={addingKeys.has(mediaKey)}
                 onSelect={setDetailMovie}
                 onAddWatchlist={(selected) => void handleAddWatchlist(selected)}
@@ -391,14 +402,17 @@ export function ExploreMoviesView({
         </div>
       )}
 
-      {page < totalPages && !isLoading && movies.length > 0 ? (
+      {page < totalPages &&
+      !isLoading &&
+      searchInput.trim() === activeQuery &&
+      movies.length > 0 ? (
         <div className="flex justify-center pt-2">
           <Button
             type="button"
             variant="outline"
             disabled={isLoadingMore}
             onClick={() =>
-              void fetchExplore({
+              fetchExplore({
                 nextMediaType: mediaType,
                 nextCategory: category,
                 nextGenreId: genreId,
@@ -434,8 +448,14 @@ export function ExploreMoviesView({
           }
         }}
         logHref={detailMovie ? getLogEntryHref(detailMovie) : "#"}
-        inWatchlist={detailKey ? watchlistKeys.has(detailKey) : false}
-        isWatched={detailKey ? watchedKeys.has(detailKey) : false}
+        inWatchlist={Boolean(
+          detailMovie?.isInWatchlist ||
+          (detailKey && watchlistKeys.has(detailKey)),
+        )}
+        isWatched={
+          detailMovie?.isWatched ??
+          (detailKey !== null && watchedKeys.has(detailKey))
+        }
         isAdding={detailKey ? addingKeys.has(detailKey) : false}
         onAddWatchlist={(selected) => void handleAddWatchlist(selected)}
       />

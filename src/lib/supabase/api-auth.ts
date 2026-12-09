@@ -13,6 +13,13 @@ export type AllowlistedApiUser = {
   user: User;
 };
 
+export function privateApiJson<T>(data: T, status = 200): NextResponse<T> {
+  return NextResponse.json(data, {
+    status,
+    headers: { "Cache-Control": "private, no-store" },
+  });
+}
+
 /**
  * Authenticates and verifies allowlist membership for API route handlers.
  * Returns `{ supabase, user }` on success, or a `401`/`403` JSON `NextResponse` on failure.
@@ -24,14 +31,14 @@ export async function requireAllowlistedApiUser(
   const user = await getCurrentUser(supabase);
 
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return privateApiJson({ error: "Unauthorized" }, 401);
   }
 
   const allowlisted = await isUserAllowlisted(supabase);
   if (!allowlisted) {
-    return NextResponse.json(
+    return privateApiJson(
       { error: "Access restricted to allowlisted users." },
-      { status: 403 },
+      403,
     );
   }
 

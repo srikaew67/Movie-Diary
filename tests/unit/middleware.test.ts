@@ -1,5 +1,6 @@
 // @vitest-environment node
 
+import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { NextRequest, NextResponse } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -9,7 +10,7 @@ vi.mock("@/lib/supabase/middleware", () => ({
   updateSession: (...args: unknown[]) => mockUpdateSession(...args),
 }));
 
-import { proxy } from "@/proxy";
+import { config, proxy } from "@/proxy";
 
 function createSupabaseMock({
   allowlisted = true,
@@ -42,6 +43,16 @@ function createSupabaseMock({
 describe("auth route protection proxy", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it.each([
+    ["/api/tmdb/search?q=alien", false],
+    ["/api/tmdb/explore/", false],
+    ["/api/tmdb/explore/other", true],
+    ["/api/export", true],
+    ["/", true],
+  ])("applies the proxy matcher to %s only when needed", (url, expected) => {
+    expect(unstable_doesMiddlewareMatch({ config, url })).toBe(expected);
   });
 
   it("redirects unauthenticated requests on / to /login", async () => {

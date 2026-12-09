@@ -209,7 +209,6 @@ export const COPY = {
     selectOrManualError:
       "Please select a movie from search results or switch to manual entry.",
     enterTitleError: "Please enter a movie title.",
-    searchErrorFallback: "Could not search TMDB right now.",
   },
   settings: {
     title: "Settings",

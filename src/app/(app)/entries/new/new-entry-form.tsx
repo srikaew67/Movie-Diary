@@ -33,6 +33,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { COPY } from "@/lib/copy";
 import { getTmdbPosterUrl, type TmdbMovieResult } from "@/lib/tmdb";
+import { useTmdbMovieSearch } from "@/lib/tmdb/use-movie-search";
 import type { Movie } from "@/types/database";
 
 export interface NewEntryFormProps {
@@ -105,13 +106,6 @@ export function NewEntryForm({
   );
 
   // TMDB search state
-  const [searchQuery, setSearchQuery] = React.useState("");
-  const [searchResults, setSearchResults] = React.useState<TmdbMovieResult[]>(
-    [],
-  );
-  const [isSearching, setIsSearching] = React.useState(false);
-  const [searchError, setSearchError] = React.useState<string | null>(null);
-  const [hasSearched, setHasSearched] = React.useState(false);
   const [fallbackNotice, setFallbackNotice] = React.useState<string | null>(
     null,
   );
@@ -148,57 +142,26 @@ export function NewEntryForm({
   const [submitError, setSubmitError] = React.useState<string | null>(null);
   const [isPending, startTransition] = React.useTransition();
 
-  const handleTmdbSearch = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const trimmed = searchQuery.trim();
-    if (!trimmed) {
-      setSearchResults([]);
-      setHasSearched(false);
-      setSearchError(null);
-      return;
-    }
-
-    setIsSearching(true);
-    setSearchError(null);
-    setFallbackNotice(null);
-
-    try {
-      const response = await fetch(
-        `/api/tmdb/search?q=${encodeURIComponent(trimmed)}&lang=en&type=all`,
-      );
-      const data = (await response.json().catch(() => ({}))) as {
-        results?: TmdbMovieResult[];
-        error?: string;
-        fallbackToManual?: boolean;
-      };
-
-      if (response.status === 503 || data.fallbackToManual) {
-        setFallbackNotice(
-          "TMDB search is unavailable right now — enter the movie details manually below.",
-        );
-        setManualTitle(trimmed);
-        setMode("manual");
-        setSearchResults([]);
-        return;
-      }
-
-      if (!response.ok) {
-        setSearchError(data.error ?? "Could not search TMDB right now.");
-        return;
-      }
-
-      setSearchResults(Array.isArray(data.results) ? data.results : []);
-      setHasSearched(true);
-    } catch {
+  const {
+    searchQuery,
+    searchResults,
+    searchError,
+    isSearching,
+    hasSearched,
+    updateSearch,
+    handleSearchSubmit,
+    cancelSearch,
+  } = useTmdbMovieSearch({
+    onManualFallback: (query, reason) => {
       setFallbackNotice(
-        "Could not reach TMDB search — enter the movie details manually below.",
+        reason === "unavailable"
+          ? "TMDB search is unavailable right now — enter the movie details manually below."
+          : "Could not reach TMDB search — enter the movie details manually below.",
       );
-      setManualTitle(trimmed);
+      setManualTitle(query);
       setMode("manual");
-    } finally {
-      setIsSearching(false);
-    }
-  };
+    },
+  });
 
   const handleEntrySubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -323,6 +286,7 @@ export function NewEntryForm({
                 variant="outline"
                 size="sm"
                 onClick={() => {
+                  cancelSearch();
                   setSelectedTmdbMovie(null);
                   setMode("manual");
                 }}
@@ -410,11 +374,19 @@ export function NewEntryForm({
             </div>
           ) : mode === "tmdb" ? (
             <div className="space-y-3">
-              <form onSubmit={handleTmdbSearch} className="flex gap-2">
+              <form onSubmit={handleSearchSubmit} className="flex gap-2">
                 <Input
                   type="search"
                   value={searchQuery}
-                  onChange={(event) => setSearchQuery(event.target.value)}
+                  onChange={(event) =>
+                    updateSearch(
+                      event.target.value,
+                      (event.nativeEvent as InputEvent).isComposing,
+                    )
+                  }
+                  onCompositionEnd={(event) =>
+                    updateSearch(event.currentTarget.value)
+                  }
                   placeholder={COPY.entryForm.searchPlaceholder}
                   aria-label="Search TMDB movies"
                   className="h-10"
@@ -451,7 +423,10 @@ export function NewEntryForm({
                     <li key={`${movie.mediaType ?? "movie"}-${movie.tmdbId}`}>
                       <button
                         type="button"
-                        onClick={() => setSelectedTmdbMovie(movie)}
+                        onClick={() => {
+                          cancelSearch();
+                          setSelectedTmdbMovie(movie);
+                        }}
                         className="flex w-full items-start gap-3 rounded-xl border border-border bg-background/70 p-2.5 text-left transition-colors hover:border-primary/50 hover:bg-secondary/50"
                       >
                         <PosterThumb

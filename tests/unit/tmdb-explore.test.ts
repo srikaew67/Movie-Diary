@@ -283,7 +283,18 @@ describe("GET /api/tmdb/explore", () => {
   });
 
   it("returns 200 explore results for valid authenticated allowlisted user", async () => {
+    const query = {
+      select: vi.fn().mockReturnThis(),
+      or: vi.fn().mockReturnThis(),
+      is: vi.fn().mockReturnThis(),
+      limit: vi.fn(),
+    };
+    query.limit.mockReturnValueOnce(query).mockResolvedValueOnce({
+      data: [],
+      error: null,
+    });
     mockCreateClient.mockResolvedValueOnce({
+      from: vi.fn().mockReturnValue(query),
       auth: {
         getUser: vi.fn().mockResolvedValue({
           data: { user: { id: "u-1" } },

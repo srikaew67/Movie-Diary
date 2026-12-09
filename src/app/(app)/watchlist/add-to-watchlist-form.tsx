@@ -21,6 +21,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { COPY } from "@/lib/copy";
 import { getTmdbPosterUrl, type TmdbMovieResult } from "@/lib/tmdb";
+import { useTmdbMovieSearch } from "@/lib/tmdb/use-movie-search";
 
 type AddMode = "tmdb" | "manual";
 
@@ -63,13 +64,6 @@ export function AddToWatchlistForm() {
   const [mode, setMode] = React.useState<AddMode>("tmdb");
 
   // TMDB search state
-  const [searchQuery, setSearchQuery] = React.useState("");
-  const [searchResults, setSearchResults] = React.useState<TmdbMovieResult[]>(
-    [],
-  );
-  const [isSearching, setIsSearching] = React.useState(false);
-  const [searchError, setSearchError] = React.useState<string | null>(null);
-  const [hasSearched, setHasSearched] = React.useState(false);
   const [fallbackNotice, setFallbackNotice] = React.useState<string | null>(
     null,
   );
@@ -87,60 +81,32 @@ export function AddToWatchlistForm() {
   const [statusMessage, setStatusMessage] = React.useState<string | null>(null);
   const [isPending, startTransition] = React.useTransition();
 
-  const handleTmdbSearch = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const trimmed = searchQuery.trim();
-    if (!trimmed) {
-      setSearchResults([]);
-      setHasSearched(false);
-      setSearchError(null);
-      return;
-    }
-
-    setIsSearching(true);
-    setSearchError(null);
-    setFallbackNotice(null);
-    setStatusMessage(null);
-
-    try {
-      const response = await fetch(
-        `/api/tmdb/search?q=${encodeURIComponent(trimmed)}&lang=en&type=all`,
+  const {
+    searchQuery,
+    searchResults,
+    searchError,
+    isSearching,
+    hasSearched,
+    updateSearch,
+    handleSearchSubmit,
+    cancelSearch,
+    resetSearch,
+  } = useTmdbMovieSearch({
+    onSearchStart: () => setStatusMessage(null),
+    onManualFallback: (query, reason) => {
+      setFallbackNotice(
+        reason === "unavailable"
+          ? COPY.watchlist.tmdbUnavailableNotice
+          : COPY.watchlist.tmdbReachError,
       );
-      const data = (await response.json().catch(() => ({}))) as {
-        results?: TmdbMovieResult[];
-        error?: string;
-        fallbackToManual?: boolean;
-      };
-
-      if (response.status === 503 || data.fallbackToManual) {
-        setFallbackNotice(COPY.watchlist.tmdbUnavailableNotice);
-        setManualTitle(trimmed);
-        setMode("manual");
-        setSearchResults([]);
-        return;
-      }
-
-      if (!response.ok) {
-        setSearchError(data.error ?? COPY.watchlist.searchErrorFallback);
-        return;
-      }
-
-      setSearchResults(Array.isArray(data.results) ? data.results : []);
-      setHasSearched(true);
-    } catch {
-      setFallbackNotice(COPY.watchlist.tmdbReachError);
-      setManualTitle(trimmed);
+      setManualTitle(query);
       setMode("manual");
-    } finally {
-      setIsSearching(false);
-    }
-  };
+    },
+  });
 
   const resetFormAfterSuccess = (addedTitle: string) => {
     setSelectedTmdbMovie(null);
-    setSearchQuery("");
-    setSearchResults([]);
-    setHasSearched(false);
+    resetSearch();
     setManualTitle("");
     setManualYear("");
     setManualGenres("");
@@ -217,6 +183,7 @@ export function AddToWatchlistForm() {
               variant="outline"
               size="sm"
               onClick={() => {
+                cancelSearch();
                 setSelectedTmdbMovie(null);
                 setSubmitError(null);
                 setMode("manual");
@@ -310,11 +277,19 @@ export function AddToWatchlistForm() {
           </div>
         ) : mode === "tmdb" ? (
           <div className="space-y-3">
-            <form onSubmit={handleTmdbSearch} className="flex gap-2">
+            <form onSubmit={handleSearchSubmit} className="flex gap-2">
               <Input
                 type="search"
                 value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
+                onChange={(event) =>
+                  updateSearch(
+                    event.target.value,
+                    (event.nativeEvent as InputEvent).isComposing,
+                  )
+                }
+                onCompositionEnd={(event) =>
+                  updateSearch(event.currentTarget.value)
+                }
                 placeholder={COPY.watchlist.searchPlaceholder}
                 aria-label="Search TMDB movies"
                 className="h-10"
@@ -352,6 +327,7 @@ export function AddToWatchlistForm() {
                     <button
                       type="button"
                       onClick={() => {
+                        cancelSearch();
                         setSelectedTmdbMovie(movie);
                         setSubmitError(null);
                       }}

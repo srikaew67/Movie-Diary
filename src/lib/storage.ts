@@ -23,13 +23,9 @@ export interface GetSignedMediaUrlsOptions {
   useServerCache?: boolean;
 }
 
-const ADMIN_UNAVAILABLE_MESSAGE =
-  "Admin client unavailable for signed media caching";
-
-class AdminClientUnavailableError extends Error {
-  constructor() {
-    super(ADMIN_UNAVAILABLE_MESSAGE);
-    this.name = "AdminClientUnavailableError";
+class IncompleteMediaBatchError extends Error {
+  constructor(readonly signedUrls: Record<string, string>) {
+    super("Storage did not sign every path in the batch");
   }
 }
 
@@ -47,52 +43,10 @@ function filterUniqueSafePaths(paths: string[]): string[] {
   );
 }
 
-let cachedSignMediaPath: ((path: string) => Promise<string>) | null = null;
-
-function getCachedSignMediaPath(): (path: string) => Promise<string> {
-  if (!cachedSignMediaPath) {
-    cachedSignMediaPath = unstable_cache(
-      async (path: string): Promise<string> => {
-        const admin = createAdminClient();
-        if (!admin) {
-          throw new AdminClientUnavailableError();
-        }
-
-        const { data, error } = await admin.storage
-          .from(DIARY_MEDIA_BUCKET)
-          .createSignedUrls([path], SIGNED_URL_EXPIRY_SECONDS);
-
-        if (error || !Array.isArray(data) || data.length === 0) {
-          throw new Error(
-            `Failed to sign media path: ${error?.message ?? "missing response data"}`,
-          );
-        }
-
-        const item = data[0];
-        if (!item || item.error || !item.signedUrl) {
-          throw new Error(
-            `Missing signed URL for media path: ${item?.error ?? "empty signedUrl"}`,
-          );
-        }
-
-        return item.signedUrl;
-      },
-      ["diary-media-signed-url"],
-      {
-        tags: ["diary-media"],
-        revalidate: SIGNED_URL_CACHE_TTL_SECONDS,
-      },
-    );
-  }
-
-  return cachedSignMediaPath;
-}
-
-async function signMediaUrlsUncached(
+async function signMediaBatch(
   uniquePaths: string[],
-  client?: SupabaseClient<Database>,
+  supabase: SupabaseClient<Database>,
 ): Promise<Record<string, string>> {
-  const supabase = client ?? (await getRequestSupabaseClient());
   const { data, error } = await supabase.storage
     .from(DIARY_MEDIA_BUCKET)
     .createSignedUrls(uniquePaths, SIGNED_URL_EXPIRY_SECONDS);
@@ -112,14 +66,32 @@ async function signMediaUrlsUncached(
   return urlMap;
 }
 
+let cachedSignMediaBatch:
+  ((paths: string[]) => Promise<Record<string, string> | null>) | undefined;
+
+function getCachedSignMediaBatch() {
+  cachedSignMediaBatch ??= unstable_cache(
+    async (paths: string[]) => {
+      const admin = createAdminClient();
+      if (!admin) {
+        return null;
+      }
+
+      const signedUrls = await signMediaBatch(paths, admin);
+      if (paths.some((path) => !signedUrls[path])) {
+        throw new IncompleteMediaBatchError(signedUrls);
+      }
+      return signedUrls;
+    },
+    ["diary-media-signed-batch"],
+    { tags: ["diary-media"], revalidate: SIGNED_URL_CACHE_TTL_SECONDS },
+  );
+  return cachedSignMediaBatch;
+}
+
 /**
- * Generates short-lived signed URLs for private `diary-media` storage paths on
- * the server. Never uses public URLs and skips the Storage API when empty.
- *
- * When server caching is enabled (default outside tests when `client` is omitted,
- * or explicitly via `options.useServerCache`), signs each path via admin storage
- * wrapped in `unstable_cache` (TTL 1800s) so identical URLs are reused across
- * requests and browser HTTP caches hit; falls back to `client` if admin is unavailable.
+ * Generates signed URLs for authorized private media paths in one Storage
+ * request. Complete batches are cached by their sorted paths when enabled.
  */
 export async function getSignedMediaUrls(
   paths: string[],
@@ -136,42 +108,20 @@ export async function getSignedMediaUrls(
     options?.useServerCache ?? (client === undefined && !isTestRuntime());
 
   if (shouldUseCache) {
-    const sortedPaths = [...uniquePaths].sort();
-    const cachedSignPath = getCachedSignMediaPath();
-    let adminUnavailable = false;
-
-    const entries = await Promise.all(
-      sortedPaths.map(async (path) => {
-        try {
-          const signedUrl = await cachedSignPath(path);
-          return [path, signedUrl] as const;
-        } catch (error) {
-          if (
-            error instanceof AdminClientUnavailableError ||
-            (error instanceof Error &&
-              error.message === ADMIN_UNAVAILABLE_MESSAGE)
-          ) {
-            adminUnavailable = true;
-          }
-          return [path, null] as const;
-        }
-      }),
-    );
-
-    if (adminUnavailable) {
-      return signMediaUrlsUncached(sortedPaths, client);
-    }
-
-    const urlMap: Record<string, string> = {};
-    for (const [path, signedUrl] of entries) {
-      if (signedUrl) {
-        urlMap[path] = signedUrl;
+    try {
+      const signedUrls = await getCachedSignMediaBatch()(uniquePaths.sort());
+      if (signedUrls) {
+        return signedUrls;
       }
+    } catch (error) {
+      return error instanceof IncompleteMediaBatchError ? error.signedUrls : {};
     }
-    return urlMap;
   }
 
-  return signMediaUrlsUncached(uniquePaths, client);
+  return signMediaBatch(
+    uniquePaths,
+    client ?? (await getRequestSupabaseClient()),
+  );
 }
 
 /**

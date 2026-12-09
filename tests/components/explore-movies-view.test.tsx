@@ -1,5 +1,11 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockAddToWatchlistAction = vi.fn();
 
@@ -40,7 +46,12 @@ describe("ExploreMoviesView", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockFetch.mockReset();
     vi.stubGlobal("fetch", mockFetch);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it("renders initial trending movies, Watched/Watchlist statuses, and Save memory links", () => {
@@ -57,7 +68,9 @@ describe("ExploreMoviesView", () => {
     expect(screen.getByText("In the Mood for Love")).toBeInTheDocument();
     expect(screen.getByText("Spirited Away")).toBeInTheDocument();
     expect(screen.getByText(/watched/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /in watchlist/i })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: /in watchlist/i }),
+    ).toBeDisabled();
 
     const logLinks = screen.getAllByRole("link", { name: /save memory/i });
     expect(logLinks[0]).toHaveAttribute("href", "/entries/new?tmdbId=10");
@@ -107,6 +120,7 @@ describe("ExploreMoviesView", () => {
     await waitFor(() => {
       expect(mockFetch).toHaveBeenCalledWith(
         expect.stringContaining("/api/tmdb/explore?category=now_playing"),
+        { signal: expect.any(AbortSignal) },
       );
     });
 
@@ -123,6 +137,63 @@ describe("ExploreMoviesView", () => {
     expect(
       await screen.findByRole("button", { name: /in watchlist/i }),
     ).toBeDisabled();
+  });
+
+  it("searches after typing stops, without submitting the form", async () => {
+    mockFetch.mockResolvedValueOnce(
+      Response.json({ page: 1, totalPages: 1, results: [SAMPLE_MOVIES[1]] }),
+    );
+    render(
+      <ExploreMoviesView
+        initialMovies={[SAMPLE_MOVIES[0]]}
+        initialPage={1}
+        initialTotalPages={1}
+      />,
+    );
+    const search = screen.getByRole("searchbox");
+
+    fireEvent.change(search, { target: { value: "Sp" } });
+    fireEvent.change(search, { target: { value: "Spirited" } });
+
+    expect(mockFetch).not.toHaveBeenCalled();
+    expect(await screen.findByText("Spirited Away")).toBeInTheDocument();
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(mockFetch.mock.calls[0][0]).toContain("q=Spirited");
+  });
+
+  it("submitting searches immediately and ignores the previous response after a new search", async () => {
+    const older = Promise.withResolvers<Response>();
+    mockFetch
+      .mockReturnValueOnce(older.promise)
+      .mockResolvedValueOnce(
+        Response.json({ page: 1, totalPages: 1, results: [SAMPLE_MOVIES[1]] }),
+      );
+    render(
+      <ExploreMoviesView
+        initialMovies={[]}
+        initialPage={1}
+        initialTotalPages={1}
+      />,
+    );
+    const searchbox = screen.getByRole("searchbox");
+    const searchButton = screen.getByRole("button", { name: /^search$/i });
+
+    fireEvent.change(searchbox, { target: { value: "Mood" } });
+    fireEvent.click(searchButton);
+    expect(mockFetch.mock.calls[0][0]).toContain("q=Mood");
+
+    fireEvent.change(searchbox, { target: { value: "Spirited" } });
+    expect(mockFetch.mock.calls[0][1].signal.aborted).toBe(true);
+    expect(await screen.findByText("Spirited Away")).toBeInTheDocument();
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      older.resolve(
+        Response.json({ page: 1, totalPages: 1, results: [SAMPLE_MOVIES[0]] }),
+      );
+    });
+    expect(screen.getByText("Spirited Away")).toBeInTheDocument();
+    expect(screen.queryByText("In the Mood for Love")).not.toBeInTheDocument();
   });
 
   it("opens full synopsis detail dialog when clicking a movie title/poster", async () => {
@@ -143,6 +214,37 @@ describe("ExploreMoviesView", () => {
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveTextContent("In the Mood for Love");
     expect(dialog).toHaveTextContent("Two neighbors form an intimate bond.");
+  });
+
+  it("shows diary status from the newly fetched results on the card and in details", async () => {
+    mockFetch.mockResolvedValueOnce(
+      Response.json({
+        page: 1,
+        totalPages: 1,
+        results: [
+          { ...SAMPLE_MOVIES[0], isWatched: true, isInWatchlist: true },
+        ],
+      }),
+    );
+    render(
+      <ExploreMoviesView
+        initialMovies={[]}
+        initialPage={1}
+        initialTotalPages={1}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /now playing/i }));
+
+    expect(await screen.findByText(/^watched$/i)).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: /in watchlist/i }),
+    ).toBeDisabled();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /details for in the mood for love/i }),
+    );
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Watched");
   });
 
   it("switches to Series filter via type=tv, shows Series badge, and links Log with type=tv", async () => {
@@ -185,6 +287,7 @@ describe("ExploreMoviesView", () => {
     await waitFor(() => {
       expect(mockFetch).toHaveBeenCalledWith(
         expect.stringContaining("type=tv"),
+        { signal: expect.any(AbortSignal) },
       );
     });
 

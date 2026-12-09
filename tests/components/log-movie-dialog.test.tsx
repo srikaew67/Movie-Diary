@@ -13,6 +13,7 @@ beforeAll(() => {
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
+  useRouter: () => ({ refresh: vi.fn() }),
 }));
 
 vi.mock("@/app/(auth)/login/actions", () => ({
@@ -23,7 +24,12 @@ vi.mock("@/app/(app)/entries/actions", () => ({
   createEntryAction: vi.fn(),
 }));
 
+vi.mock("@/app/(app)/watchlist/actions", () => ({
+  addToWatchlistAction: vi.fn(),
+}));
+
 import { NewEntryForm } from "@/app/(app)/entries/new/new-entry-form";
+import { AddToWatchlistForm } from "@/app/(app)/watchlist/add-to-watchlist-form";
 import {
   LogMovieProvider,
   LogMovieTrigger,
@@ -117,4 +123,46 @@ describe("LogMovieDialog & LogMovieTrigger", () => {
     fireEvent.click(screen.getByRole("button", { name: /cancel/i }));
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ["entry form", () => <NewEntryForm initialWatchedOn="2026-12-06" />],
+    ["watchlist form", () => <AddToWatchlistForm />],
+  ])(
+    "looks up movies in the %s without pressing Enter",
+    async (_name, form) => {
+      const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+        Response.json({
+          results: [
+            {
+              tmdbId: 21,
+              title: "Arrival",
+              year: 2016,
+              genres: [],
+              originalTitle: null,
+              posterPath: null,
+              runtimeMin: null,
+              overview: null,
+            },
+          ],
+        }),
+      );
+      try {
+        render(form());
+        fireEvent.change(
+          screen.getByRole("searchbox", { name: /search tmdb/i }),
+          {
+            target: { value: "Arrival" },
+          },
+        );
+
+        expect(fetchSpy).not.toHaveBeenCalled();
+        expect(
+          await screen.findByRole("button", { name: /arrival/i }),
+        ).toBeInTheDocument();
+        expect(fetchSpy.mock.calls[0][0]).toContain("q=Arrival");
+      } finally {
+        fetchSpy.mockRestore();
+      }
+    },
+  );
 });

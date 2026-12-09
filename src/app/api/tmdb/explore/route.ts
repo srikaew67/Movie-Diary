@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { requireAllowlistedApiUser } from "@/lib/supabase/api-auth";
+import { attachExploreStatuses } from "@/lib/explore-status";
+import {
+  privateApiJson,
+  requireAllowlistedApiUser,
+} from "@/lib/supabase/api-auth";
 import {
   TmdbUnavailableError,
   exploreTmdbMovies,
@@ -43,9 +47,9 @@ export async function GET(request: Request) {
   });
 
   if (!parsed.success) {
-    return NextResponse.json(
+    return privateApiJson(
       { error: parsed.error.issues[0]?.message ?? "Invalid explore query" },
-      { status: 400 },
+      400,
     );
   }
 
@@ -59,18 +63,16 @@ export async function GET(request: Request) {
       page: parsed.data.page ?? 1,
       locale: "en",
     });
-    return NextResponse.json(data, { status: 200 });
+    const results = await attachExploreStatuses(auth.supabase, data.results);
+    return privateApiJson({ ...data, results });
   } catch (error) {
     if (error instanceof TmdbUnavailableError) {
-      return NextResponse.json(
+      return privateApiJson(
         { error: error.message, fallbackToManual: true },
-        { status: 503 },
+        503,
       );
     }
 
-    return NextResponse.json(
-      { error: "Failed to load movies from TMDB" },
-      { status: 500 },
-    );
+    return privateApiJson({ error: "Failed to load movies from TMDB" }, 500);
   }
 }

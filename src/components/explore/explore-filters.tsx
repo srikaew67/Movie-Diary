@@ -44,7 +44,7 @@ export interface ExploreFiltersProps {
   genres: Array<{ id: number; name: string }>;
   onCategoryChange: (category: ExploreCategory) => void;
   onMediaTypeChange: (mediaType: ExploreMediaType) => void;
-  onSearchInputChange: (value: string) => void;
+  onSearchInputChange: (value: string, composing?: boolean) => void;
   onSearchSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
   onClearSearch: () => void;
   onGenreChange: (rawGenreId: string) => void;
@@ -137,7 +137,15 @@ export function ExploreFilters({
             <Input
               type="search"
               value={searchInput}
-              onChange={(event) => onSearchInputChange(event.target.value)}
+              onChange={(event) =>
+                onSearchInputChange(
+                  event.target.value,
+                  (event.nativeEvent as InputEvent).isComposing,
+                )
+              }
+              onCompositionEnd={(event) =>
+                onSearchInputChange(event.currentTarget.value)
+              }
               placeholder={COPY.explore.searchPlaceholder}
               aria-label={COPY.explore.searchPlaceholder}
               className="h-9 bg-background pl-9"
@@ -146,7 +154,7 @@ export function ExploreFilters({
           <Button type="submit" size="sm" variant="secondary" className="h-9">
             {COPY.explore.searchBtn}
           </Button>
-          {activeQuery ? (
+          {searchInput || activeQuery ? (
             <Button
               type="button"
               size="sm"

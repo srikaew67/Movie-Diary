@@ -38,13 +38,17 @@ export type ExploreCategory =
 export type ExploreSort =
   "popularity.desc" | "vote_average.desc" | "primary_release_date.desc";
 
+export interface TmdbExploreResult extends TmdbMovieResult {
+  releaseDate?: string;
+}
+
 export interface TmdbExploreResponse {
-  results: TmdbMovieResult[];
+  results: TmdbExploreResult[];
   page: number;
   totalPages: number;
 }
 
-export interface ExploreMovieResult extends TmdbMovieResult {
+export interface ExploreMovieResult extends TmdbExploreResult {
   isWatched?: boolean;
   isInWatchlist?: boolean;
 }

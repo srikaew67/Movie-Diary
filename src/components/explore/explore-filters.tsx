@@ -71,6 +71,8 @@ export function ExploreFilters({
   onGenreChange,
   onSortChange,
 }: ExploreFiltersProps) {
+  const searchInputRef = React.useRef<HTMLInputElement>(null);
+  const isSearchingByTitle = Boolean(searchInput.trim() || activeQuery);
   const isFilteringDiscover = Boolean(genreId || sort) && !activeQuery;
 
   return (
@@ -83,7 +85,7 @@ export function ExploreFilters({
         >
           {CATEGORIES.map((item) => {
             const isSelected =
-              !isFilteringDiscover && !activeQuery && category === item;
+              !isFilteringDiscover && !isSearchingByTitle && category === item;
             return (
               <Button
                 key={item}
@@ -91,6 +93,7 @@ export function ExploreFilters({
                 size="sm"
                 variant={isSelected ? "default" : "outline"}
                 aria-pressed={isSelected}
+                disabled={isSearchingByTitle}
                 onClick={() => onCategoryChange(item)}
                 className="rounded-full"
               >
@@ -129,12 +132,13 @@ export function ExploreFilters({
           onSubmit={onSearchSubmit}
           className="flex flex-1 items-center gap-2"
         >
-          <div className="relative flex-1">
+          <div className="relative min-w-0 flex-1">
             <Search
               className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden="true"
             />
             <Input
+              ref={searchInputRef}
               type="search"
               value={searchInput}
               onChange={(event) =>
@@ -148,24 +152,27 @@ export function ExploreFilters({
               }
               placeholder={COPY.explore.searchPlaceholder}
               aria-label={COPY.explore.searchPlaceholder}
-              className="h-9 bg-background pl-9"
+              className="h-9 appearance-none bg-background pr-10 pl-9 [&::-webkit-search-cancel-button]:hidden"
             />
+            {searchInput || activeQuery ? (
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                onClick={() => {
+                  onClearSearch();
+                  searchInputRef.current?.focus();
+                }}
+                className="absolute inset-y-0 right-0.5 my-auto size-8 text-muted-foreground"
+                aria-label={COPY.explore.clearSearch}
+              >
+                <X className="size-4" aria-hidden="true" />
+              </Button>
+            ) : null}
           </div>
           <Button type="submit" size="sm" variant="secondary" className="h-9">
             {COPY.explore.searchBtn}
           </Button>
-          {searchInput || activeQuery ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={onClearSearch}
-              className="h-9 px-2.5"
-              aria-label={COPY.explore.clearSearch}
-            >
-              <X className="size-4" aria-hidden="true" />
-            </Button>
-          ) : null}
         </form>
 
         <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
@@ -189,7 +196,11 @@ export function ExploreFilters({
             onChange={(event) => onSortChange(event.target.value)}
             className="h-9 rounded-lg border border-input bg-background px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
           >
-            <option value="">{COPY.explore.sortPopular}</option>
+            <option value="">
+              {isSearchingByTitle
+                ? COPY.explore.sortRelevant
+                : COPY.explore.sortPopular}
+            </option>
             <option value="vote_average.desc">
               {COPY.explore.sortTopRated}
             </option>

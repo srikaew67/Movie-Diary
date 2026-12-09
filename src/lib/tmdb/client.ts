@@ -226,6 +226,7 @@ async function fetchTmdbPage(
   params: Record<string, string>,
   defaultMediaType: TmdbMediaType = "movie",
   revalidateSeconds?: number,
+  { includeReleaseDate = false } = {},
 ): Promise<TmdbExploreResponse> {
   const data = await fetchTmdbJson<RawTmdbSearchResponse>(
     path,
@@ -234,9 +235,15 @@ async function fetchTmdbPage(
   );
 
   const rawResults = Array.isArray(data.results) ? data.results : [];
-  const normalized = rawResults
-    .filter(isSupportedMediaItem)
-    .map((item) => normalizeTmdbMovie(item, defaultMediaType));
+  const normalized = rawResults.filter(isSupportedMediaItem).map((item) => {
+    const movie = normalizeTmdbMovie(item, defaultMediaType);
+    if (!includeReleaseDate) return movie;
+
+    const releaseDate = normalizeOptionalText(
+      movie.mediaType === "tv" ? item.first_air_date : item.release_date,
+    );
+    return releaseDate ? { ...movie, releaseDate } : movie;
+  });
 
   const page =
     typeof data.page === "number" && data.page >= 1 ? Math.round(data.page) : 1;
@@ -394,6 +401,7 @@ export async function exploreTmdbMovies({
       },
       defaultType,
       EXPLORE_REVALIDATE_SECONDS,
+      { includeReleaseDate: true },
     );
   }
 

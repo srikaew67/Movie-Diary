@@ -385,6 +385,7 @@ export const COPY = {
     allGenres: "All genres",
     sortLabel: "Sort",
     sortPopular: "Most popular",
+    sortRelevant: "Relevance",
     sortTopRated: "Highest rated",
     sortNewest: "Newest",
     watchedBadge: "Watched",
@@ -397,6 +398,7 @@ export const COPY = {
     loadMore: "Load more",
     loading: "Loading...",
     emptyTitle: "No matching titles found",
+    emptySearchPageDesc: "Load more results, change the filters, or try another title.",
     emptyDesc:
       "Try switching categories, clearing the genre filter, or searching another title.",
     unavailableError:

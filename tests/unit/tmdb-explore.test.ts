@@ -184,6 +184,36 @@ describe("exploreTmdbMovies", () => {
     expect(discoverUrl.searchParams.get("with_genres")).toBe("10765");
   });
 
+  it("includes release dates for sorting movie and TV search results", async () => {
+    mockFetch.mockResolvedValueOnce(
+      Response.json({
+        page: 1,
+        total_pages: 1,
+        results: [
+          {
+            id: 1,
+            media_type: "movie",
+            title: "Dune",
+            release_date: "2021-10-22",
+          },
+          {
+            id: 2,
+            media_type: "tv",
+            name: "Dune",
+            first_air_date: "2000-12-03",
+          },
+        ],
+      }),
+    );
+
+    const data = await exploreTmdbMovies({ query: "Dune", mediaType: "all" });
+
+    expect(data.results).toMatchObject([
+      { tmdbId: 1, releaseDate: "2021-10-22" },
+      { tmdbId: 2, releaseDate: "2000-12-03" },
+    ]);
+  });
+
   it("explores mixed movies and series via /trending/all/week and ignores person entries", async () => {
     mockFetch.mockResolvedValueOnce(
       new Response(

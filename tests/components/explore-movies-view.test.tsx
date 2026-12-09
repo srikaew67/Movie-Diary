@@ -161,6 +161,104 @@ describe("ExploreMoviesView", () => {
     expect(mockFetch.mock.calls[0][0]).toContain("q=Spirited");
   });
 
+  it("keeps the search text and filters and sorts its loaded results", async () => {
+    const older = {
+      ...SAMPLE_MOVIES[0],
+      title: "Love Again",
+      releaseDate: "2000-01-01",
+    };
+    const newer = {
+      ...older,
+      tmdbId: 22,
+      title: "Love Later",
+      releaseDate: "2000-10-01",
+    };
+    mockFetch.mockResolvedValueOnce(
+      Response.json({
+        page: 1,
+        totalPages: 1,
+        results: [older, SAMPLE_MOVIES[1], newer],
+      }),
+    );
+    render(
+      <ExploreMoviesView
+        initialMovies={[]}
+        initialPage={1}
+        initialTotalPages={1}
+      />,
+    );
+    const search = screen.getByRole("searchbox");
+    fireEvent.change(search, { target: { value: "Love" } });
+    expect(await screen.findByText("Love Again")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole("combobox", { name: /all genres/i }), {
+      target: { value: "18" },
+    });
+    fireEvent.change(screen.getByRole("combobox", { name: /^sort$/i }), {
+      target: { value: "primary_release_date.desc" },
+    });
+
+    expect(search).toHaveValue("Love");
+    expect(screen.getByRole("button", { name: /now playing/i })).toBeDisabled();
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Spirited Away")).not.toBeInTheDocument();
+    expect(
+      screen
+        .getAllByRole("button", { name: /details for love/i })
+        .map((button) => button.getAttribute("aria-label")),
+    ).toEqual(["Details for Love Later", "Details for Love Again"]);
+  });
+
+  it("can load the next search page when the genre hides every loaded title", async () => {
+    mockFetch
+      .mockResolvedValueOnce(
+        Response.json({ page: 1, totalPages: 2, results: [SAMPLE_MOVIES[1]] }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({ page: 2, totalPages: 2, results: [SAMPLE_MOVIES[0]] }),
+      );
+    render(
+      <ExploreMoviesView
+        initialMovies={[]}
+        initialPage={1}
+        initialTotalPages={1}
+      />,
+    );
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: "Love" },
+    });
+    expect(await screen.findByText("Spirited Away")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole("combobox", { name: /all genres/i }), {
+      target: { value: "18" },
+    });
+    expect(screen.queryByText("Spirited Away")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /load more/i }));
+
+    expect(await screen.findByText("In the Mood for Love")).toBeInTheDocument();
+    expect(mockFetch.mock.calls[1][0]).toContain("page=2");
+    expect(mockFetch.mock.calls[1][0]).toContain("q=Love");
+  });
+
+  it("clears the search field and puts focus back in it", () => {
+    render(
+      <ExploreMoviesView
+        initialMovies={[]}
+        initialPage={1}
+        initialTotalPages={1}
+      />,
+    );
+    const search = screen.getByRole("searchbox");
+    fireEvent.change(search, { target: { value: "Spirited" } });
+    const clear = screen.getByRole("button", { name: /^clear$/i });
+    clear.focus();
+    fireEvent.click(clear);
+
+    expect(search).toHaveValue("");
+    expect(search).toHaveFocus();
+    expect(clear).not.toBeInTheDocument();
+  });
+
   it("submitting searches immediately and ignores the previous response after a new search", async () => {
     const older = Promise.withResolvers<Response>();
     mockFetch

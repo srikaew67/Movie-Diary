@@ -113,6 +113,26 @@ export function ExploreMoviesView({
     () => getTmdbGenres("en", mediaType),
     [mediaType],
   );
+  const selectedGenreName = genres.find((genre) => genre.id === genreId)?.name;
+  const visibleMovies = React.useMemo(() => {
+    if (!activeQuery) return movies;
+
+    const matches = selectedGenreName
+      ? movies.filter((movie) => movie.genres.includes(selectedGenreName))
+      : movies;
+
+    if (sort === "vote_average.desc") {
+      return [...matches].sort(
+        (a, b) => (b.tmdbRating ?? -1) - (a.tmdbRating ?? -1),
+      );
+    }
+    if (sort === "primary_release_date.desc") {
+      return [...matches].sort((a, b) =>
+        (b.releaseDate ?? "").localeCompare(a.releaseDate ?? ""),
+      );
+    }
+    return matches;
+  }, [activeQuery, movies, selectedGenreName, sort]);
   const { run, cancel } = useSearchRequest();
 
   function fetchExplore(
@@ -148,14 +168,12 @@ export function ExploreMoviesView({
           page: String(nextPage),
           lang: "en",
         });
-        if (nextGenreId) {
-          params.set("genre", String(nextGenreId));
-        }
-        if (nextSort) {
-          params.set("sort", nextSort);
-        }
-        if (nextQuery.trim()) {
-          params.set("q", nextQuery.trim());
+        const query = nextQuery.trim();
+        if (query) {
+          params.set("q", query);
+        } else {
+          if (nextGenreId) params.set("genre", String(nextGenreId));
+          if (nextSort) params.set("sort", nextSort);
         }
 
         const response = await fetch(`/api/tmdb/explore?${params.toString()}`, {
@@ -216,8 +234,6 @@ export function ExploreMoviesView({
     setCategory(nextCategory);
     setGenreId(null);
     setSort(null);
-    setSearchInput("");
-    setActiveQuery("");
     fetchExplore({
       nextMediaType: mediaType,
       nextCategory,
@@ -232,8 +248,7 @@ export function ExploreMoviesView({
   const handleGenreChange = (raw: string) => {
     const nextGenreId = raw ? Number(raw) : null;
     setGenreId(nextGenreId);
-    setSearchInput("");
-    setActiveQuery("");
+    if (searchInput.trim()) return;
     fetchExplore({
       nextMediaType: mediaType,
       nextCategory: category,
@@ -248,8 +263,7 @@ export function ExploreMoviesView({
   const handleSortChange = (raw: string) => {
     const nextSort = raw ? (raw as ExploreSort) : null;
     setSort(nextSort);
-    setSearchInput("");
-    setActiveQuery("");
+    if (searchInput.trim()) return;
     fetchExplore({
       nextMediaType: mediaType,
       nextCategory: category,
@@ -367,7 +381,7 @@ export function ExploreMoviesView({
             </div>
           ))}
         </div>
-      ) : movies.length === 0 ? (
+      ) : visibleMovies.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 px-6 py-14 text-center">
           <Sparkles
             className="mb-3 size-8 text-primary/70"
@@ -377,12 +391,14 @@ export function ExploreMoviesView({
             {COPY.explore.emptyTitle}
           </h2>
           <p className="mt-1.5 max-w-md text-sm text-muted-foreground">
-            {COPY.explore.emptyDesc}
+            {activeQuery && page < totalPages
+              ? COPY.explore.emptySearchPageDesc
+              : COPY.explore.emptyDesc}
           </p>
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-          {movies.map((movie) => {
+          {visibleMovies.map((movie) => {
             const mediaKey = getMediaKey(movie);
             return (
               <ExploreMovieCard
@@ -405,7 +421,7 @@ export function ExploreMoviesView({
       {page < totalPages &&
       !isLoading &&
       searchInput.trim() === activeQuery &&
-      movies.length > 0 ? (
+      (activeQuery || movies.length > 0) ? (
         <div className="flex justify-center pt-2">
           <Button
             type="button"

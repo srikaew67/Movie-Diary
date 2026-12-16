@@ -401,6 +401,122 @@ describe.skipIf(!LIVE_SUITE_ENABLED)(
       return data.id;
     }
 
+    function editArgs(entryId: string) {
+      return {
+        p_entry_id: entryId,
+        p_watched_on: "2026-12-09",
+        p_watched_where: "Edited location",
+        p_occasion: null,
+        p_shared_note: null,
+        p_blind_rating: false,
+        p_removed_photo_ids: [],
+        p_photos: [],
+      };
+    }
+
+    it("rolls back an edit and its photo removal when replacement insertion fails", async () => {
+      const before = await owner
+        .from("entries")
+        .select("*")
+        .eq("id", fixtures.entryId)
+        .single();
+      const result = await partner.rpc("update_diary_entry", {
+        ...editArgs(fixtures.entryId),
+        p_removed_photo_ids: [fixtures.entryPhotoId],
+        p_photos: [{ caption: "Missing path" }],
+      });
+
+      expect(before.error).toBeNull();
+      expect(result.error?.code).toBe("23502");
+      const after = await owner
+        .from("entries")
+        .select("*")
+        .eq("id", fixtures.entryId)
+        .single();
+      expect(after.error).toBeNull();
+      expect(after.data).toEqual(before.data);
+      const photo = await owner
+        .from("entry_photos")
+        .select("id")
+        .eq("id", fixtures.entryPhotoId)
+        .single();
+      expect(photo.data?.id).toBe(fixtures.entryPhotoId);
+    });
+
+    it("serializes simultaneous edits competing for the fifth photo slot", async () => {
+      const entryId = await createEntry("2026-12-04", fixtures.ownerId);
+      const { error } = await owner
+        .from("entry_photos")
+        .insert(
+          Array.from({ length: 4 }, (_, index) => ({
+            entry_id: entryId,
+            storage_path: `fixtures/initial-${index}.jpg`,
+          })),
+        );
+      expect(error).toBeNull();
+
+      const results = await Promise.all(
+        [owner, partner].map((client, index) =>
+          client.rpc("update_diary_entry", {
+            ...editArgs(entryId),
+            p_photos: [{ storage_path: `fixtures/entrant-${index}.jpg` }],
+          }),
+        ),
+      );
+
+      expect(results.filter((result) => result.error === null)).toHaveLength(1);
+      expect(results.find((result) => result.error)?.error?.message).toMatch(
+        /5 photos/,
+      );
+      const photos = await owner
+        .from("entry_photos")
+        .select("id")
+        .eq("entry_id", entryId);
+      expect(photos.error).toBeNull();
+      expect(photos.data).toHaveLength(5);
+    });
+
+    it("does not return paths still used by a photo on the edited entry", async () => {
+      const entryId = await createEntry("2026-12-04", fixtures.ownerId);
+      const path = "fixtures/shared-on-entry.jpg";
+      const photo = await owner
+        .from("entry_photos")
+        .insert({ entry_id: entryId, storage_path: path })
+        .select("id")
+        .single();
+      expect(photo.error).toBeNull();
+
+      const result = await partner.rpc("update_diary_entry", {
+        ...editArgs(entryId),
+        p_removed_photo_ids: [photo.data!.id, fixtures.entryPhotoId],
+        p_photos: [{ storage_path: path, caption: "Updated" }],
+      });
+
+      expect(result.error).toBeNull();
+      expect(result.data).toEqual([]);
+      const photos = await owner
+        .from("entry_photos")
+        .select("storage_path, caption")
+        .eq("entry_id", entryId);
+      expect(photos.data).toEqual([{ storage_path: path, caption: "Updated" }]);
+      const unrelated = await owner
+        .from("entry_photos")
+        .select("id")
+        .eq("id", fixtures.entryPhotoId)
+        .single();
+      expect(unrelated.data?.id).toBe(fixtures.entryPhotoId);
+    });
+
+    it("denies the atomic edit RPC to anonymous and non-allowlisted callers", async () => {
+      for (const client of [anon, stranger]) {
+        const result = await client.rpc(
+          "update_diary_entry",
+          editArgs(fixtures.entryId),
+        );
+        expect(result.error?.code).toBe("42501");
+      }
+    });
+
     function expectDeniedMutation(
       data: unknown[] | null,
       error: { code?: string } | null,

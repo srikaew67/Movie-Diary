@@ -7,7 +7,6 @@ import { removeDiaryMediaObjects } from "@/lib/storage";
 import { entryFormSchema } from "@/lib/validation/entry";
 
 import {
-  applyEntryPhotoChanges,
   buildEntryPhotoInsertRows,
   entryUpdateSchema,
   fetchEntryPhotoStoragePaths,
@@ -18,7 +17,6 @@ import {
   rollbackCreatedEntry,
   upsertRatingSchema,
   uuidSchema,
-  validateUpdateEntryPhotos,
   type CreateEntryActionInput,
   type EntryActionResult,
   type UpdateEntryActionInput,
@@ -200,46 +198,29 @@ export async function updateEntryAction(
     return { error: auth.error };
   }
 
-  const { photosToRemove, error: photoValidationError } =
-    await validateUpdateEntryPhotos(
-      auth.supabase,
-      parsedId.data,
-      parsedFields.data.removed_photo_ids,
-      parsedFields.data.photos,
-    );
-  if (photoValidationError) {
-    return { error: photoValidationError };
-  }
-
-  const { data: updated, error: updateError } = await auth.supabase
-    .from("entries")
-    .update({
-      watched_on: parsedFields.data.watched_on,
-      watched_where: normalizeOptionalText(parsedFields.data.watched_where),
-      occasion: normalizeOptionalText(parsedFields.data.occasion),
-      shared_note: normalizeOptionalText(parsedFields.data.shared_note),
-      blind_rating: parsedFields.data.blind_rating,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", parsedId.data)
-    .select("id")
-    .maybeSingle();
-
-  if (updateError) {
-    return { error: updateError.message };
-  }
-  if (!updated) {
-    return { error: "Diary entry not found." };
-  }
-
-  const photoChangeError = await applyEntryPhotoChanges(
-    auth.supabase,
-    parsedId.data,
-    photosToRemove,
-    parsedFields.data.photos,
+  const { data: removedPaths, error } = await auth.supabase.rpc(
+    "update_diary_entry",
+    {
+      p_entry_id: parsedId.data,
+      p_watched_on: parsedFields.data.watched_on,
+      p_watched_where: normalizeOptionalText(parsedFields.data.watched_where),
+      p_occasion: normalizeOptionalText(parsedFields.data.occasion),
+      p_shared_note: normalizeOptionalText(parsedFields.data.shared_note),
+      p_blind_rating: parsedFields.data.blind_rating,
+      p_removed_photo_ids: parsedFields.data.removed_photo_ids,
+      p_photos: parsedFields.data.photos.map(({ storage_path, caption }) => ({
+        storage_path,
+        caption: normalizeOptionalText(caption),
+      })),
+    },
   );
-  if (photoChangeError) {
-    return { error: photoChangeError };
+
+  if (error) return { error: error.message };
+
+  try {
+    await removeDiaryMediaObjects(removedPaths ?? [], auth.supabase);
+  } catch {
+    // The database edit is already committed even if Storage is unavailable.
   }
 
   revalidateEntryPaths(parsedId.data);

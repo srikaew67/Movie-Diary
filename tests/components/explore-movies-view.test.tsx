@@ -257,6 +257,31 @@ describe("ExploreMoviesView", () => {
     expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 
+  it("reloads browse results when a failed search is cleared", async () => {
+    mockFetch
+      .mockResolvedValueOnce(Response.json({ error: "Search failed" }, { status: 503 }))
+      .mockResolvedValueOnce(
+        Response.json({ page: 1, totalPages: 2, results: [SAMPLE_MOVIES[1]] }),
+      );
+    render(
+      <ExploreMoviesView
+        initialMovies={[SAMPLE_MOVIES[0]]}
+        initialPage={1}
+        initialTotalPages={2}
+      />,
+    );
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Missing" } });
+    fireEvent.click(screen.getByRole("button", { name: /^search$/i }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Search failed");
+
+    fireEvent.click(screen.getByRole("button", { name: /^clear$/i }));
+
+    expect(await screen.findByText("Spirited Away")).toBeVisible();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    const [, request] = mockFetch.mock.lastCall![0].split("?");
+    expect(new URLSearchParams(request).has("q")).toBe(false);
+  });
+
   it("keeps the search text and filters and sorts its loaded results", async () => {
     const older = {
       ...SAMPLE_MOVIES[0],

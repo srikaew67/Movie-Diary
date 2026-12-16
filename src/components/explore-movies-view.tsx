@@ -339,6 +339,7 @@ export function ExploreMoviesView({
       composing ||
       (!query &&
         !activeQuery &&
+        !error &&
         sameMediaAndCategory &&
         sameBrowseFilters &&
         !isLoading &&

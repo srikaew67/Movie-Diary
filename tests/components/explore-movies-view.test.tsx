@@ -161,6 +161,46 @@ describe("ExploreMoviesView", () => {
     expect(mockFetch.mock.calls[0][0]).toContain("q=Spirited");
   });
 
+  it.each([
+    { page: 1, totalPages: 1 },
+    { page: 1, totalPages: 1, results: "not an array" },
+    { page: 0, totalPages: 1, results: [SAMPLE_MOVIES[1]] },
+    { page: 1, totalPages: "2", results: [SAMPLE_MOVIES[1]] },
+  ])("keeps the existing results when an HTTP 200 contains an invalid page %#", async (payload) => {
+    mockFetch.mockResolvedValueOnce(Response.json(payload));
+    render(
+      <ExploreMoviesView
+        initialMovies={[SAMPLE_MOVIES[0]]}
+        initialPage={1}
+        initialTotalPages={2}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^search$/i }));
+
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(screen.getByText("In the Mood for Love")).toBeInTheDocument();
+    expect(screen.queryByText("Spirited Away")).not.toBeInTheDocument();
+  });
+
+  it("accepts an empty valid page", async () => {
+    mockFetch.mockResolvedValueOnce(
+      Response.json({ page: 1, totalPages: 1, results: [] }),
+    );
+    render(
+      <ExploreMoviesView
+        initialMovies={[SAMPLE_MOVIES[0]]}
+        initialPage={1}
+        initialTotalPages={2}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^search$/i }));
+
+    await waitFor(() =>
+      expect(screen.queryByText("In the Mood for Love")).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("keeps the search text and filters and sorts its loaded results", async () => {
     const older = {
       ...SAMPLE_MOVIES[0],

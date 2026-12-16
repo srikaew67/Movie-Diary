@@ -37,6 +37,15 @@ function getMediaKey(
   return `${movie.mediaType === "tv" ? "tv" : "movie"}:${movie.tmdbId}`;
 }
 
+function isExplorePageNumber(value: unknown): value is number {
+  return (
+    typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= 500
+  );
+}
+
 function buildInitialKeySet(
   keys?: string[],
   legacyIds?: number[],
@@ -179,8 +188,8 @@ export function ExploreMoviesView({
         const response = await fetch(`/api/tmdb/explore?${params.toString()}`, {
           signal,
         });
-        const payload = (await response.json().catch(() => ({}))) as
-          Partial<ExploreResponse> | { error?: string };
+        const payload = (await response.json().catch(() => null)) as
+          (Partial<ExploreResponse> & { error?: unknown }) | null;
 
         if (signal.aborted) {
           return;
@@ -188,21 +197,23 @@ export function ExploreMoviesView({
 
         if (
           !response.ok ||
-          !("results" in payload && Array.isArray(payload.results))
+          !Array.isArray(payload?.results) ||
+          !isExplorePageNumber(payload.page) ||
+          !isExplorePageNumber(payload.totalPages)
         ) {
           setError(
-            ("error" in payload && payload.error) ||
+            (typeof payload?.error === "string" && payload.error) ||
               COPY.explore.unavailableError,
           );
           return;
         }
 
-        const typed = payload as ExploreResponse;
+        const { results, page, totalPages } = payload;
         setMovies((prev) =>
-          append ? mergeUniqueMovies(prev, typed.results) : typed.results,
+          append ? mergeUniqueMovies(prev, results) : results,
         );
-        setPage(typed.page);
-        setTotalPages(typed.totalPages);
+        setPage(page);
+        setTotalPages(totalPages);
       } catch {
         if (!signal.aborted) {
           setError(COPY.explore.unavailableError);

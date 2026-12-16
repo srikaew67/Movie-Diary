@@ -201,6 +201,62 @@ describe("ExploreMoviesView", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("does not load page two for a failed replacement search", async () => {
+    const movie = { ...SAMPLE_MOVIES[1], mediaType: "movie" };
+    const series = { ...movie, mediaType: "tv", title: "Spirited Away Series" };
+    mockFetch
+      .mockResolvedValueOnce(Response.json({ error: "Search failed" }, { status: 503 }))
+      .mockResolvedValueOnce(Response.json({ page: 1, totalPages: 2, results: [movie] }))
+      .mockResolvedValueOnce(Response.json({ page: 2, totalPages: 2, results: [series] }));
+    render(
+      <ExploreMoviesView
+        initialMovies={[SAMPLE_MOVIES[0]]}
+        initialPage={1}
+        initialTotalPages={2}
+      />,
+    );
+    const search = screen.getByRole("button", { name: /^search$/i });
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Spirited" } });
+    fireEvent.click(search);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Search failed");
+    expect(screen.getByText("In the Mood for Love")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /load more/i })).not.toBeInTheDocument();
+
+    fireEvent.click(search);
+    expect(await screen.findByText(movie.title)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /load more/i }));
+    expect(await screen.findByText(series.title)).toBeVisible();
+    expect(screen.getByText(movie.title)).toBeVisible();
+    const [, request] = mockFetch.mock.lastCall![0].split("?");
+    expect(Object.fromEntries(new URLSearchParams(request))).toMatchObject({
+      q: "Spirited",
+      type: "all",
+      page: "2",
+    });
+  });
+
+  it("does not append after a failed browse filter change", async () => {
+    mockFetch.mockResolvedValueOnce(
+      Response.json({ error: "Browse failed" }, { status: 503 }),
+    );
+    render(
+      <ExploreMoviesView
+        initialMovies={SAMPLE_MOVIES}
+        initialPage={1}
+        initialTotalPages={2}
+      />,
+    );
+    fireEvent.change(screen.getByRole("combobox", { name: /all genres/i }), {
+      target: { value: "18" },
+    });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Browse failed");
+    expect(screen.getByText("Spirited Away")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /load more/i })).not.toBeInTheDocument();
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps the search text and filters and sorts its loaded results", async () => {
     const older = {
       ...SAMPLE_MOVIES[0],

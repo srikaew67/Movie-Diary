@@ -103,7 +103,19 @@ export function ExploreMoviesView({
   const [genreId, setGenreId] = React.useState<number | null>(null);
   const [sort, setSort] = React.useState<ExploreSort | null>(null);
   const [searchInput, setSearchInput] = React.useState("");
-  const [activeQuery, setActiveQuery] = React.useState("");
+  const [committedRequest, setCommittedRequest] = React.useState<{
+    mediaType: ExploreMediaType;
+    category: ExploreCategory;
+    genreId: number | null;
+    sort: ExploreSort | null;
+    query: string;
+  }>({
+    mediaType: "all",
+    category: "trending",
+    genreId: null,
+    sort: null,
+    query: "",
+  });
   const [isLoading, setIsLoading] = React.useState(false);
   const [isLoadingMore, setIsLoadingMore] = React.useState(false);
   const [error, setError] = React.useState<string | null>(initialError);
@@ -117,6 +129,17 @@ export function ExploreMoviesView({
   const [addingKeys, setAddingKeys] = React.useState<Set<string>>(new Set());
   const [detailMovie, setDetailMovie] =
     React.useState<ExploreMovieResult | null>(null);
+
+  const activeQuery = committedRequest.query;
+  const sameMediaAndCategory =
+    mediaType === committedRequest.mediaType &&
+    category === committedRequest.category;
+  const sameBrowseFilters =
+    genreId === committedRequest.genreId && sort === committedRequest.sort;
+  const matchesCommittedRequest =
+    searchInput.trim() === activeQuery &&
+    sameMediaAndCategory &&
+    (Boolean(activeQuery) || sameBrowseFilters);
 
   const genres = React.useMemo(
     () => getTmdbGenres("en", mediaType),
@@ -167,7 +190,6 @@ export function ExploreMoviesView({
     run(async (signal) => {
       setIsLoadingMore(append);
       setIsLoading(!append);
-      setActiveQuery(nextQuery.trim());
       setError(null);
 
       try {
@@ -214,6 +236,15 @@ export function ExploreMoviesView({
         );
         setPage(page);
         setTotalPages(totalPages);
+        if (!append) {
+          setCommittedRequest({
+            mediaType: nextMediaType,
+            category: nextCategory,
+            genreId: nextGenreId,
+            sort: nextSort,
+            query,
+          });
+        }
       } catch {
         if (!signal.aborted) {
           setError(COPY.explore.unavailableError);
@@ -304,7 +335,15 @@ export function ExploreMoviesView({
   const handleSearchInputChange = (value: string, composing = false) => {
     setSearchInput(value);
     const query = value.trim();
-    if (composing || (!query && !activeQuery && !isLoading)) {
+    if (
+      composing ||
+      (!query &&
+        !activeQuery &&
+        sameMediaAndCategory &&
+        sameBrowseFilters &&
+        !isLoading &&
+        !isLoadingMore)
+    ) {
       cancel();
       return;
     }
@@ -431,7 +470,7 @@ export function ExploreMoviesView({
 
       {page < totalPages &&
       !isLoading &&
-      searchInput.trim() === activeQuery &&
+      matchesCommittedRequest &&
       (activeQuery || movies.length > 0) ? (
         <div className="flex justify-center pt-2">
           <Button

@@ -150,7 +150,7 @@ function makeRawWatchlist() {
       movie_id: MOVIE_ID_2,
       added_by: PARTNER_ID,
       note: "Rewatch queue",
-      watched_entry_id: null,
+      watched_entry_id: null as string | null,
       created_at: "2026-11-01T18:00:00.000Z",
       movie: {
         id: MOVIE_ID_2,
@@ -175,11 +175,76 @@ function makeRawWatchlist() {
   ];
 }
 
+function mockPagedQuery<Row extends { id: string; created_at: string }>(
+  rows: Row[],
+  failAfterFirstPage = false,
+  rowCap = 1000,
+) {
+  const order: string[] = [];
+  let cursor: string | undefined;
+  let limit = rowCap;
+  const value = (row: Row, field: string) => String(row[field as keyof Row]);
+  return {
+    order(field: string) {
+      order.push(field);
+      return this;
+    },
+    limit(count: number) {
+      limit = Math.min(count, rowCap);
+      return this;
+    },
+    or(filter: string) {
+      cursor = filter;
+      return this;
+    },
+    then(
+      resolve: (result: {
+        data: Row[];
+        error: { message: string } | null;
+      }) => void,
+    ) {
+      if (cursor && failAfterFirstPage) {
+        resolve({ data: [], error: { message: "Next page failed" } });
+        return;
+      }
+
+      const conditions = cursor?.split(/,(?![^()]*\))/);
+      const data = rows
+        .filter(
+          (row) =>
+            !conditions ||
+            conditions.some((condition) =>
+              condition
+                .replace(/^and\(|\)$/g, "")
+                .split(",")
+                .every((predicate) => {
+                  const [, field, op, operand] =
+                    /^(\w+)\.(lt|eq)\."([^"]+)"$/.exec(predicate)!;
+                  return op === "lt"
+                    ? value(row, field) < operand
+                    : value(row, field) === operand;
+                }),
+            ),
+        )
+        .sort((a, b) =>
+          order.reduce(
+            (result, field) =>
+              result || value(b, field).localeCompare(value(a, field)),
+            0,
+          ),
+        );
+      resolve({ data: data.slice(0, limit), error: null });
+    },
+  };
+}
+
 function createExportMockSupabase(options?: {
   user?: { id: string; email?: string } | null;
   allowlisted?: boolean;
   rawEntries?: RawEntryRecord[];
-  rawWatchlist?: unknown[];
+  rawWatchlist?: ReturnType<typeof makeRawWatchlist>[number][];
+  failEntryPage?: boolean;
+  rowCap?: number;
 }) {
   const user =
     options && "user" in options
@@ -189,18 +254,12 @@ function createExportMockSupabase(options?: {
   const rawEntries = options?.rawEntries ?? makeRawEntries();
   const rawWatchlist = options?.rawWatchlist ?? makeRawWatchlist();
 
-  const entriesSecondOrder = vi.fn().mockResolvedValue({
-    data: rawEntries,
-    error: null,
-  });
-  const entriesFirstOrder = vi.fn(() => ({ order: entriesSecondOrder }));
-  const entriesSelect = vi.fn(() => ({ order: entriesFirstOrder }));
-
-  const watchlistOrder = vi.fn().mockResolvedValue({
-    data: rawWatchlist,
-    error: null,
-  });
-  const watchlistSelect = vi.fn(() => ({ order: watchlistOrder }));
+  const entriesSelect = vi.fn(() =>
+    mockPagedQuery(rawEntries, options?.failEntryPage, options?.rowCap),
+  );
+  const watchlistSelect = vi.fn(() =>
+    mockPagedQuery(rawWatchlist, false, options?.rowCap),
+  );
 
   const allowlistMaybeSingle = vi.fn().mockResolvedValue({
     data: allowlisted
@@ -450,6 +509,83 @@ describe("GET /api/export", () => {
     expect(csvText).toContain('"Interstellar, Part I"');
     expect(csvText).not.toContain("Secret partner note");
     expect(csvText).not.toContain("9.5");
+  });
+
+  it("exports all rows across the API cap with stable ordering and later-page redaction", async () => {
+    const [blindEntry, visibleEntry] = makeRawEntries();
+    const [watchlistItem] = makeRawWatchlist();
+    const ids = Array.from(
+      { length: 1001 },
+      (_, index) =>
+        `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
+    );
+    const rawEntries = ids.map((id, index) => ({
+      ...(index ? visibleEntry : blindEntry),
+      id,
+      watched_on: index >= 800 ? "2026-11-20" : "2026-11-10",
+      created_at:
+        index >= 400 ? "2026-11-10T21:00:00.000Z" : "2026-11-10T20:00:00.000Z",
+      movie: visibleEntry.movie,
+      shared_note: null,
+      ratings: index
+        ? []
+        : (blindEntry.ratings ?? []).map((rating) => ({ ...rating, entry_id: id })),
+    }));
+    const rawWatchlist = ids.map((id, index) => ({
+      ...watchlistItem,
+      id,
+      watched_entry_id: index ? null : ids[0],
+    }));
+    mockCreateClient.mockResolvedValue(
+      createExportMockSupabase({ rawEntries, rawWatchlist }),
+    );
+
+    const expectedOrder = ids.toReversed();
+    const json = await GET(
+      new Request("http://localhost/api/export?format=json"),
+    );
+    expect(json.status).toBe(200);
+    const payload = await json.json();
+    expect(payload.entries.map((entry: { id: string }) => entry.id)).toEqual(
+      expectedOrder,
+    );
+    expect(payload.watchlist.map((item: { id: string }) => item.id)).toEqual(
+      expectedOrder,
+    );
+    expect(payload.watchlist.at(-1).watched_entry_id).toBe(ids[0]);
+    expect(payload.entries.at(-1).partnerRating).toMatchObject({
+      isHidden: true,
+      score: null,
+      note: null,
+    });
+    expect(JSON.stringify(payload.entries.at(-1))).not.toContain(
+      "Secret partner note",
+    );
+
+    mockCreateClient.mockResolvedValue(
+      createExportMockSupabase({ rawEntries, rawWatchlist, rowCap: 137 }),
+    );
+    const csv = await GET(
+      new Request("http://localhost/api/export?format=csv"),
+    );
+    expect(csv.status).toBe(200);
+    const body = await csv.text();
+    const [header, ...lines] = body.split("\r\n");
+    expect(header).toBe(entriesToCsv([]));
+    expect(lines.map((line) => line.split(",")[0])).toEqual(expectedOrder);
+    expect(body).not.toContain("Secret partner note");
+  });
+
+  it("rejects an export when a later entry page fails", async () => {
+    mockCreateClient.mockResolvedValue(
+      createExportMockSupabase({ failEntryPage: true, rowCap: 1 }),
+    );
+
+    const response = await GET(
+      new Request("http://localhost/api/export?format=json"),
+    );
+    expect(response.status).toBe(500);
+    expect(response.headers.has("Content-Disposition")).toBe(false);
   });
 });
 

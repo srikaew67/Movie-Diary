@@ -1,7 +1,7 @@
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 
-import { resolveSafeNextPath } from "@/lib/password";
+import { resolveSafeNextUrl } from "@/lib/password";
 import { isUserAllowlisted } from "@/lib/supabase/allowlist";
 import { createClient } from "@/lib/supabase/server";
 
@@ -21,10 +21,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const code = searchParams.get("code");
   const tokenHash = searchParams.get("token_hash");
   const otpType = searchParams.get("type");
-  const nextPath = resolveSafeNextPath(
-    searchParams.get("next"),
-    "/reset-password",
-  );
 
   const expiredRedirect = NextResponse.redirect(
     new URL("/forgot-password?error=expired", request.url),
@@ -59,5 +55,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
-  return NextResponse.redirect(new URL(nextPath, request.url));
+  return NextResponse.redirect(
+    resolveSafeNextUrl(searchParams.get("next"), request.url),
+  );
 }

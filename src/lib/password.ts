@@ -2,10 +2,7 @@ export const PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_MAX_LENGTH = 128;
 
 export type PasswordValidationIssue =
-  | "too_short"
-  | "too_long"
-  | "mismatch"
-  | "same_as_current";
+  "too_short" | "too_long" | "mismatch" | "same_as_current";
 
 export function validatePasswordPair(
   newPassword: string,
@@ -69,18 +66,21 @@ export function getLocalizedPasswordIssueMessage(
   }
 }
 
-export function resolveSafeNextPath(
-  nextParam: string | null | undefined,
-  fallback = "/reset-password",
-): string {
-  if (!nextParam) {
+export function resolveSafeNextUrl(
+  nextParam: string | null,
+  requestUrl: string,
+): URL {
+  const base = new URL(requestUrl);
+  const fallback = new URL("/reset-password", base);
+  const path = nextParam?.trim();
+  if (!path?.startsWith("/") || path.startsWith("//")) {
     return fallback;
   }
 
-  const trimmed = nextParam.trim();
-  if (!trimmed.startsWith("/") || trimmed.startsWith("//")) {
+  try {
+    const destination = new URL(path, base);
+    return destination.origin === base.origin ? destination : fallback;
+  } catch {
     return fallback;
   }
-
-  return trimmed;
 }

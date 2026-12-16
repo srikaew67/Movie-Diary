@@ -92,22 +92,10 @@ describe("entry server actions", () => {
     expect(noteWithoutScore.error).toMatch(/score/i);
   });
 
-  it("createEntryAction caches TMDB movie, inserts entry + rating, and redirects", async () => {
+  it("createEntryAction caches the TMDB movie, calls the create transaction, and redirects", async () => {
     mockUpsertCachedMovie.mockResolvedValue(MOVIE_ID);
 
-    const entrySingle = vi.fn().mockResolvedValue({
-      data: { id: ENTRY_ID },
-      error: null,
-    });
-    const entrySelect = vi.fn(() => ({ single: entrySingle }));
-    const entryInsert = vi.fn(() => ({ select: entrySelect }));
-    const ratingInsert = vi.fn().mockResolvedValue({ error: null });
-
-    const from = vi.fn((table: string) => {
-      if (table === "entries") return { insert: entryInsert };
-      if (table === "ratings") return { insert: ratingInsert };
-      throw new Error(`Unexpected table: ${table}`);
-    });
+    const rpc = vi.fn().mockResolvedValue({ data: ENTRY_ID, error: null });
 
     mockCreateClient.mockResolvedValue({
       auth: {
@@ -116,7 +104,7 @@ describe("entry server actions", () => {
           error: null,
         }),
       },
-      from,
+      rpc,
     });
 
     await expect(
@@ -142,27 +130,17 @@ describe("entry server actions", () => {
     ).rejects.toThrow(`NEXT_REDIRECT:/entries/${ENTRY_ID}`);
 
     expect(mockUpsertCachedMovie).toHaveBeenCalledTimes(1);
-    expect(entryInsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        movie_id: MOVIE_ID,
-        watched_on: "2026-12-04",
-        watched_where: "Living room",
-        occasion: "Friday night",
-        shared_note: "Great popcorn",
-        blind_rating: true,
-        created_by: USER_ID,
-        updated_at: expect.any(String),
-      }),
-    );
-    expect(ratingInsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        entry_id: ENTRY_ID,
-        user_id: USER_ID,
-        score: 4.5,
-        note: "Loved the soundtrack",
-        updated_at: expect.any(String),
-      }),
-    );
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("create_diary_entry", {
+      p_movie_id: MOVIE_ID,
+      p_watched_on: "2026-12-04",
+      p_watched_where: "Living room",
+      p_occasion: "Friday night",
+      p_shared_note: "Great popcorn",
+      p_blind_rating: true,
+      p_score: 4.5,
+      p_rating_note: "Loved the soundtrack",
+      p_photos: [],
+    });
     expect(mockRevalidatePath).toHaveBeenCalledWith("/");
     expect(mockRevalidatePath).toHaveBeenCalledWith(`/entries/${ENTRY_ID}`);
     expect(mockRevalidatePath).toHaveBeenCalledWith("/stats");
@@ -170,18 +148,12 @@ describe("entry server actions", () => {
   });
 
   it("createEntryAction links watchlist item when movie_id and watchlist_id are provided", async () => {
-    const entrySingle = vi.fn().mockResolvedValue({
-      data: { id: ENTRY_ID },
-      error: null,
-    });
-    const entrySelect = vi.fn(() => ({ single: entrySingle }));
-    const entryInsert = vi.fn(() => ({ select: entrySelect }));
+    const rpc = vi.fn().mockResolvedValue({ data: ENTRY_ID, error: null });
 
     const watchlistEq = vi.fn().mockResolvedValue({ error: null });
     const watchlistUpdate = vi.fn(() => ({ eq: watchlistEq }));
 
     const from = vi.fn((table: string) => {
-      if (table === "entries") return { insert: entryInsert };
       if (table === "watchlist") return { update: watchlistUpdate };
       throw new Error(`Unexpected table: ${table}`);
     });
@@ -193,6 +165,7 @@ describe("entry server actions", () => {
           error: null,
         }),
       },
+      rpc,
       from,
     });
 
@@ -204,6 +177,10 @@ describe("entry server actions", () => {
       }),
     ).rejects.toThrow(`NEXT_REDIRECT:/entries/${ENTRY_ID}`);
 
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc.mock.invocationCallOrder[0]).toBeLessThan(
+      watchlistUpdate.mock.invocationCallOrder[0],
+    );
     expect(watchlistUpdate).toHaveBeenCalledWith({
       watched_entry_id: ENTRY_ID,
     });
@@ -212,12 +189,7 @@ describe("entry server actions", () => {
   });
 
   it("createEntryAction surfaces error cleanly when watchlist linking fails", async () => {
-    const entrySingle = vi.fn().mockResolvedValue({
-      data: { id: ENTRY_ID },
-      error: null,
-    });
-    const entrySelect = vi.fn(() => ({ single: entrySingle }));
-    const entryInsert = vi.fn(() => ({ select: entrySelect }));
+    const rpc = vi.fn().mockResolvedValue({ data: ENTRY_ID, error: null });
 
     const watchlistEq = vi.fn().mockResolvedValue({
       error: { message: "watchlist update failed" },
@@ -225,7 +197,6 @@ describe("entry server actions", () => {
     const watchlistUpdate = vi.fn(() => ({ eq: watchlistEq }));
 
     const from = vi.fn((table: string) => {
-      if (table === "entries") return { insert: entryInsert };
       if (table === "watchlist") return { update: watchlistUpdate };
       throw new Error(`Unexpected table: ${table}`);
     });
@@ -237,6 +208,7 @@ describe("entry server actions", () => {
           error: null,
         }),
       },
+      rpc,
       from,
     });
 
@@ -247,7 +219,8 @@ describe("entry server actions", () => {
     });
 
     expect(result).toEqual({
-      error: "Entry saved, but failed to link the watchlist item: watchlist update failed",
+      error:
+        "Entry saved, but failed to link the watchlist item: watchlist update failed",
       entryId: ENTRY_ID,
     });
     expect(mockRevalidatePath).toHaveBeenCalledWith("/");
@@ -257,110 +230,44 @@ describe("entry server actions", () => {
     expect(mockRedirect).not.toHaveBeenCalled();
   });
 
-  it("createEntryAction rolls back inserted entry when rating insert fails and preserves storage objects", async () => {
-    const entrySingle = vi.fn().mockResolvedValue({
-      data: { id: ENTRY_ID },
-      error: null,
-    });
-    const entrySelect = vi.fn(() => ({ single: entrySingle }));
-    const entryInsert = vi.fn(() => ({ select: entrySelect }));
-    const entryDeleteEq = vi.fn().mockResolvedValue({ error: null });
-    const entryDelete = vi.fn(() => ({ eq: entryDeleteEq }));
-    const ratingInsert = vi.fn().mockResolvedValue({
-      error: { message: "rating insert failed" },
-    });
-    const photoInsert = vi.fn();
-    const storageRemove = vi.fn();
+  it.each([
+    "Failed to save your rating: rating insert failed",
+    "Failed to attach photos: photo insert failed",
+    "TypeError: fetch failed",
+  ])(
+    "preserves pending uploads and does not replay a failed create transaction (%s)",
+    async (message) => {
+      const rpc = vi.fn().mockResolvedValue({ data: null, error: { message } });
+      const from = vi.fn();
+      const storageFrom = vi.fn();
+      mockCreateClient.mockResolvedValue({
+        auth: {
+          getUser: vi
+            .fn()
+            .mockResolvedValue({ data: { user: { id: USER_ID } } }),
+        },
+        rpc,
+        from,
+        storage: { from: storageFrom },
+      });
 
-    const from = vi.fn((table: string) => {
-      if (table === "entries") return { insert: entryInsert, delete: entryDelete };
-      if (table === "ratings") return { insert: ratingInsert };
-      if (table === "entry_photos") return { insert: photoInsert };
-      throw new Error(`Unexpected table: ${table}`);
-    });
-
-    mockCreateClient.mockResolvedValue({
-      auth: {
-        getUser: vi.fn().mockResolvedValue({
-          data: { user: { id: USER_ID } },
-          error: null,
+      await expect(
+        createEntryAction({
+          movie_id: MOVIE_ID,
+          watchlist_id: WATCHLIST_ID,
+          watched_on: "2026-12-04",
+          score: 4.5,
+          photos: [{ storage_path: `${USER_ID}/entries/preuploaded.jpg` }],
         }),
-      },
-      from,
-      storage: {
-        from: vi.fn(() => ({ remove: storageRemove })),
-      },
-    });
+      ).resolves.toEqual({ error: message });
 
-    const result = await createEntryAction({
-      movie_id: MOVIE_ID,
-      watched_on: "2026-12-04",
-      score: 4.5,
-      photos: [{ storage_path: `${USER_ID}/entries/preuploaded.jpg` }],
-    });
-
-    expect(result).toEqual({
-      error: expect.stringMatching(/rating insert failed/i),
-    });
-    expect(result.entryId).toBeUndefined();
-    expect(entryDeleteEq).toHaveBeenCalledWith("id", ENTRY_ID);
-    expect(photoInsert).not.toHaveBeenCalled();
-    expect(storageRemove).not.toHaveBeenCalled();
-    expect(mockRevalidatePath).not.toHaveBeenCalled();
-    expect(mockRedirect).not.toHaveBeenCalled();
-  });
-
-  it("createEntryAction rolls back inserted entry when entry_photos insert fails and preserves storage objects", async () => {
-    const entrySingle = vi.fn().mockResolvedValue({
-      data: { id: ENTRY_ID },
-      error: null,
-    });
-    const entrySelect = vi.fn(() => ({ single: entrySingle }));
-    const entryInsert = vi.fn(() => ({ select: entrySelect }));
-    const entryDeleteEq = vi.fn().mockResolvedValue({ error: null });
-    const entryDelete = vi.fn(() => ({ eq: entryDeleteEq }));
-    const ratingInsert = vi.fn().mockResolvedValue({ error: null });
-    const photoInsert = vi.fn().mockResolvedValue({
-      error: { message: "photo insert failed" },
-    });
-    const storageRemove = vi.fn();
-
-    const from = vi.fn((table: string) => {
-      if (table === "entries") return { insert: entryInsert, delete: entryDelete };
-      if (table === "ratings") return { insert: ratingInsert };
-      if (table === "entry_photos") return { insert: photoInsert };
-      throw new Error(`Unexpected table: ${table}`);
-    });
-
-    mockCreateClient.mockResolvedValue({
-      auth: {
-        getUser: vi.fn().mockResolvedValue({
-          data: { user: { id: USER_ID } },
-          error: null,
-        }),
-      },
-      from,
-      storage: {
-        from: vi.fn(() => ({ remove: storageRemove })),
-      },
-    });
-
-    const result = await createEntryAction({
-      movie_id: MOVIE_ID,
-      watched_on: "2026-12-04",
-      score: 4.5,
-      photos: [{ storage_path: `${USER_ID}/entries/preuploaded.jpg` }],
-    });
-
-    expect(result).toEqual({
-      error: expect.stringMatching(/photo insert failed/i),
-    });
-    expect(result.entryId).toBeUndefined();
-    expect(entryDeleteEq).toHaveBeenCalledWith("id", ENTRY_ID);
-    expect(storageRemove).not.toHaveBeenCalled();
-    expect(mockRevalidatePath).not.toHaveBeenCalled();
-    expect(mockRedirect).not.toHaveBeenCalled();
-  });
+      expect(rpc).toHaveBeenCalledTimes(1);
+      expect(from).not.toHaveBeenCalled();
+      expect(storageFrom).not.toHaveBeenCalled();
+      expect(mockRevalidatePath).not.toHaveBeenCalled();
+      expect(mockRedirect).not.toHaveBeenCalled();
+    },
+  );
 
   it("deleteEntryAction deletes entry, revalidates, and redirects to /", async () => {
     const eq = vi.fn().mockResolvedValue({ error: null });
@@ -457,52 +364,49 @@ describe("entry server actions", () => {
     expect(tooMany.error).toBeTruthy();
   });
 
-  it("createEntryAction inserts validated entry_photos rows when photos are provided", async () => {
-    const entrySingle = vi.fn().mockResolvedValue({
-      data: { id: ENTRY_ID },
-      error: null,
-    });
-    const entrySelect = vi.fn(() => ({ single: entrySingle }));
-    const entryInsert = vi.fn(() => ({ select: entrySelect }));
-    const photoInsert = vi.fn().mockResolvedValue({ error: null });
+  it.each([
+    [0, 0],
+    [0.50000000001, 0.5],
+  ])(
+    "passes validated score %s as %s with normalized photos",
+    async (score, expectedScore) => {
+      const rpc = vi.fn().mockResolvedValue({ data: ENTRY_ID, error: null });
+      mockCreateClient.mockResolvedValue({
+        auth: {
+          getUser: vi
+            .fn()
+            .mockResolvedValue({ data: { user: { id: USER_ID } } }),
+        },
+        rpc,
+      });
 
-    const from = vi.fn((table: string) => {
-      if (table === "entries") return { insert: entryInsert };
-      if (table === "entry_photos") return { insert: photoInsert };
-      throw new Error(`Unexpected table: ${table}`);
-    });
-
-    mockCreateClient.mockResolvedValue({
-      auth: {
-        getUser: vi.fn().mockResolvedValue({
-          data: { user: { id: USER_ID } },
-          error: null,
+      await expect(
+        createEntryAction({
+          movie_id: MOVIE_ID,
+          watched_on: "2026-12-04",
+          score,
+          photos: [
+            {
+              storage_path: `${USER_ID}/entries/ticket.jpg`,
+              caption: " Front row tickets ",
+            },
+          ],
         }),
-      },
-      from,
-    });
-
-    await expect(
-      createEntryAction({
-        movie_id: MOVIE_ID,
-        watched_on: "2026-12-04",
-        photos: [
-          {
-            storage_path: `${USER_ID}/entries/ticket.jpg`,
-            caption: "  Front row tickets ",
-          },
-        ],
-      }),
-    ).rejects.toThrow(`NEXT_REDIRECT:/entries/${ENTRY_ID}`);
-
-    expect(photoInsert).toHaveBeenCalledWith([
-      {
-        entry_id: ENTRY_ID,
-        storage_path: `${USER_ID}/entries/ticket.jpg`,
-        caption: "Front row tickets",
-      },
-    ]);
-  });
+      ).rejects.toThrow(`NEXT_REDIRECT:/entries/${ENTRY_ID}`);
+      expect(rpc).toHaveBeenCalledExactlyOnceWith(
+        "create_diary_entry",
+        expect.objectContaining({
+          p_score: expectedScore,
+          p_photos: [
+            {
+              storage_path: `${USER_ID}/entries/ticket.jpg`,
+              caption: "Front row tickets",
+            },
+          ],
+        }),
+      );
+    },
+  );
 
   it("updates metadata and photos through one RPC before cleaning up storage", async () => {
     const removedPath = `${USER_ID}/entries/old.jpg`;

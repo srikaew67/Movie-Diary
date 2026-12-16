@@ -111,17 +111,6 @@ export async function requireAuthenticatedUser(
   return { supabase, userId: user.id, error: null };
 }
 
-export async function rollbackCreatedEntry(
-  supabase: ServerSupabaseClient,
-  entryId: string,
-): Promise<void> {
-  try {
-    await supabase.from("entries").delete().eq("id", entryId);
-  } catch {
-    // Best-effort cleanup so retrying entry creation stays idempotent.
-  }
-}
-
 async function enrichTmdbMovieIfNeeded(
   tmdbMovie: TmdbMovieResult,
 ): Promise<TmdbMovieResult> {
@@ -210,14 +199,10 @@ export async function resolveMovieIdForEntry(
   };
 }
 
-export function buildEntryPhotoInsertRows(
-  entryId: string,
-  photos: EntryPhotoInput[],
-) {
-  return photos.map((photo) => ({
-    entry_id: entryId,
-    storage_path: photo.storage_path,
-    caption: normalizeOptionalText(photo.caption),
+export function normalizeEntryPhotos(photos: EntryPhotoInput[]) {
+  return photos.map(({ storage_path, caption }) => ({
+    storage_path,
+    caption: normalizeOptionalText(caption),
   }));
 }
 

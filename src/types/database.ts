@@ -299,6 +299,20 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: boolean;
       };
+      create_diary_entry: {
+        Args: {
+          p_movie_id: string;
+          p_watched_on: string;
+          p_watched_where: string | null;
+          p_occasion: string | null;
+          p_shared_note: string | null;
+          p_blind_rating: boolean;
+          p_score: number | null;
+          p_rating_note: string | null;
+          p_photos: Json;
+        };
+        Returns: string;
+      };
       update_diary_entry: {
         Args: {
           p_entry_id: string;

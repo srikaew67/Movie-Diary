@@ -517,6 +517,124 @@ describe.skipIf(!LIVE_SUITE_ENABLED)(
       }
     });
 
+    function createArgs() {
+      return {
+        p_movie_id: fixtures.movieId,
+        p_watched_on: "2026-02-17",
+        p_watched_where: "Cinema",
+        p_occasion: null,
+        p_shared_note: null,
+        p_blind_rating: true,
+        p_score: 0,
+        p_rating_note: "Atomic creation fixture",
+        p_photos: [],
+      };
+    }
+
+    it("leaves no core rows when a create has an invalid rating or photo", async () => {
+      const path = "fixtures/partial-create.jpg";
+      const args = createArgs();
+      for (const [input, code] of [
+        [{ ...args, p_score: 5.5 }, "23514"],
+        [{ ...args, p_score: 4.49 }, "23514"],
+        [
+          {
+            ...args,
+            p_photos: [{ storage_path: path }, { caption: "Missing path" }],
+          },
+          "23502",
+        ],
+        [
+          {
+            ...args,
+            p_photos: Array.from({ length: 6 }, () => ({ storage_path: path })),
+          },
+          "23514",
+        ],
+      ] as const) {
+        const result = await partner.rpc("create_diary_entry", {
+          ...input,
+          p_photos: [...input.p_photos],
+        });
+        expect(result.error?.code).toBe(code);
+      }
+
+      const entries = await owner
+        .from("entries")
+        .select("id")
+        .eq("movie_id", fixtures.movieId)
+        .eq("watched_on", args.p_watched_on);
+      const ratings = await owner
+        .from("ratings")
+        .select("id")
+        .eq("note", args.p_rating_note);
+      const photos = await owner
+        .from("entry_photos")
+        .select("id")
+        .eq("storage_path", path);
+      for (const result of [entries, ratings, photos]) {
+        expect(result.error).toBeNull();
+        expect(result.data).toEqual([]);
+      }
+    });
+
+    it("creates an entry, own zero score, and photos together and permits a rewatch", async () => {
+      const args = createArgs();
+      const path = "fixtures/atomic-create.jpg";
+      const first = await partner.rpc("create_diary_entry", {
+        ...args,
+        p_photos: [{ storage_path: path }],
+      });
+      const rewatch = await partner.rpc("create_diary_entry", {
+        ...args,
+        p_score: null,
+        p_rating_note: null,
+      });
+      expect(first.error).toBeNull();
+      expect(rewatch.error).toBeNull();
+      expect(first.data).toBeTruthy();
+      expect(rewatch.data).toBeTruthy();
+      expect(first.data).not.toBe(rewatch.data);
+      createdEntryIds.push(first.data!, rewatch.data!);
+
+      const entries = await owner
+        .from("entries")
+        .select("created_by, blind_rating")
+        .in("id", [first.data!, rewatch.data!]);
+      expect(entries.data).toEqual(
+        Array.from({ length: 2 }, () => ({
+          created_by: fixtures.partnerId,
+          blind_rating: true,
+        })),
+      );
+      const ratings = await partner
+        .from("ratings")
+        .select("entry_id, user_id, score, note")
+        .in("entry_id", [first.data!, rewatch.data!]);
+      expect(ratings.data).toEqual([
+        {
+          entry_id: first.data,
+          user_id: fixtures.partnerId,
+          score: 0,
+          note: args.p_rating_note,
+        },
+      ]);
+      const photos = await owner
+        .from("entry_photos")
+        .select("entry_id, storage_path")
+        .in("entry_id", [first.data!, rewatch.data!]);
+      expect(photos.data).toEqual([
+        { entry_id: first.data, storage_path: path },
+      ]);
+    });
+
+    it("denies the atomic create RPC to anonymous and non-allowlisted callers", async () => {
+      for (const client of [anon, stranger]) {
+        const result = await client.rpc("create_diary_entry", createArgs());
+        expect(result.error?.code).toBe("42501");
+      }
+    });
+
     function expectDeniedMutation(
       data: unknown[] | null,
       error: { code?: string } | null,

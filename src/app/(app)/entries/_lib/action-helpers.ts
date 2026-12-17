@@ -2,7 +2,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { upsertCachedMovie } from "@/lib/movies";
-import { MAX_ENTRY_PHOTOS, removeDiaryMediaObjects } from "@/lib/storage";
+import { MAX_ENTRY_PHOTOS } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
 import { getTmdbMovieDetails, type TmdbMovieResult } from "@/lib/tmdb";
 import {
@@ -111,17 +111,6 @@ export async function requireAuthenticatedUser(
   return { supabase, userId: user.id, error: null };
 }
 
-export async function rollbackCreatedEntry(
-  supabase: ServerSupabaseClient,
-  entryId: string,
-): Promise<void> {
-  try {
-    await supabase.from("entries").delete().eq("id", entryId);
-  } catch {
-    // Best-effort cleanup so retrying entry creation stays idempotent.
-  }
-}
-
 async function enrichTmdbMovieIfNeeded(
   tmdbMovie: TmdbMovieResult,
 ): Promise<TmdbMovieResult> {
@@ -210,91 +199,11 @@ export async function resolveMovieIdForEntry(
   };
 }
 
-export function buildEntryPhotoInsertRows(
-  entryId: string,
-  photos: EntryPhotoInput[],
-) {
-  return photos.map((photo) => ({
-    entry_id: entryId,
-    storage_path: photo.storage_path,
-    caption: normalizeOptionalText(photo.caption),
+export function normalizeEntryPhotos(photos: EntryPhotoInput[]) {
+  return photos.map(({ storage_path, caption }) => ({
+    storage_path,
+    caption: normalizeOptionalText(caption),
   }));
-}
-
-export async function validateUpdateEntryPhotos(
-  supabase: ServerSupabaseClient,
-  entryId: string,
-  removedPhotoIds: string[],
-  newPhotos: EntryPhotoInput[],
-): Promise<{
-  photosToRemove: Array<{ id: string; storage_path: string }>;
-  error: string | null;
-}> {
-  const removedIdSet = new Set(removedPhotoIds);
-  if (removedIdSet.size === 0 && newPhotos.length === 0) {
-    return { photosToRemove: [], error: null };
-  }
-
-  const { data: existingPhotos, error: existingPhotosError } = await supabase
-    .from("entry_photos")
-    .select("id, storage_path")
-    .eq("entry_id", entryId);
-
-  if (existingPhotosError) {
-    return { photosToRemove: [], error: existingPhotosError.message };
-  }
-
-  const currentRows = existingPhotos ?? [];
-  const photosToRemove = currentRows.filter((photo) =>
-    removedIdSet.has(photo.id),
-  );
-  const remainingCount = currentRows.length - photosToRemove.length;
-
-  if (remainingCount + newPhotos.length > MAX_ENTRY_PHOTOS) {
-    return {
-      photosToRemove: [],
-      error: `You can attach up to ${MAX_ENTRY_PHOTOS} photos per entry.`,
-    };
-  }
-
-  return { photosToRemove, error: null };
-}
-
-export async function applyEntryPhotoChanges(
-  supabase: ServerSupabaseClient,
-  entryId: string,
-  photosToRemove: Array<{ id: string; storage_path: string }>,
-  newPhotos: EntryPhotoInput[],
-): Promise<string | null> {
-  if (photosToRemove.length > 0) {
-    const removeIds = photosToRemove.map((photo) => photo.id);
-    const { error: deletePhotosError } = await supabase
-      .from("entry_photos")
-      .delete()
-      .eq("entry_id", entryId)
-      .in("id", removeIds);
-
-    if (deletePhotosError) {
-      return deletePhotosError.message;
-    }
-
-    await removeDiaryMediaObjects(
-      photosToRemove.map((photo) => photo.storage_path),
-      supabase,
-    );
-  }
-
-  if (newPhotos.length > 0) {
-    const { error: insertPhotosError } = await supabase
-      .from("entry_photos")
-      .insert(buildEntryPhotoInsertRows(entryId, newPhotos));
-
-    if (insertPhotosError) {
-      return insertPhotosError.message;
-    }
-  }
-
-  return null;
 }
 
 export async function fetchEntryPhotoStoragePaths(

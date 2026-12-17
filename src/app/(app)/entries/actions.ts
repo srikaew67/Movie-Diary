@@ -3,22 +3,20 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { RATING_STEP } from "@/lib/config";
 import { removeDiaryMediaObjects } from "@/lib/storage";
 import { entryFormSchema } from "@/lib/validation/entry";
 
 import {
-  applyEntryPhotoChanges,
-  buildEntryPhotoInsertRows,
   entryUpdateSchema,
   fetchEntryPhotoStoragePaths,
+  normalizeEntryPhotos,
   normalizeOptionalText,
   requireAuthenticatedUser,
   resolveMovieIdForEntry,
   revalidateEntryPaths,
-  rollbackCreatedEntry,
   upsertRatingSchema,
   uuidSchema,
-  validateUpdateEntryPhotos,
   type CreateEntryActionInput,
   type EntryActionResult,
   type UpdateEntryActionInput,
@@ -70,10 +68,8 @@ export async function createEntryAction(
   const normalizedRatingNote = normalizeOptionalText(
     parsedEntry.data.rating_note,
   );
-  if (
-    (parsedEntry.data.score === null || parsedEntry.data.score === undefined) &&
-    normalizedRatingNote !== null
-  ) {
+  const score = parsedEntry.data.score ?? null;
+  if (score === null && normalizedRatingNote !== null) {
     return {
       error: "Please pick a rating score before saving a rating note.",
     };
@@ -88,79 +84,45 @@ export async function createEntryAction(
     return { error: movieError ?? "Could not resolve movie." };
   }
 
-  const nowIso = new Date().toISOString();
-  const { data: insertedEntry, error: insertError } = await auth.supabase
-    .from("entries")
-    .insert({
-      movie_id: movieId,
-      watched_on: parsedEntry.data.watched_on,
-      watched_where: normalizeOptionalText(parsedEntry.data.watched_where),
-      occasion: normalizeOptionalText(parsedEntry.data.occasion),
-      shared_note: normalizeOptionalText(parsedEntry.data.shared_note),
-      blind_rating: parsedEntry.data.blind_rating,
-      created_by: auth.userId,
-      updated_at: nowIso,
-    })
-    .select("id")
-    .single();
+  const { data: entryId, error: createError } = await auth.supabase.rpc(
+    "create_diary_entry",
+    {
+      p_movie_id: movieId,
+      p_watched_on: parsedEntry.data.watched_on,
+      p_watched_where: normalizeOptionalText(parsedEntry.data.watched_where),
+      p_occasion: normalizeOptionalText(parsedEntry.data.occasion),
+      p_shared_note: normalizeOptionalText(parsedEntry.data.shared_note),
+      p_blind_rating: parsedEntry.data.blind_rating,
+      p_score:
+        score === null ? null : Math.round(score / RATING_STEP) * RATING_STEP,
+      p_rating_note: normalizedRatingNote,
+      p_photos: normalizeEntryPhotos(parsedEntry.data.photos),
+    },
+  );
 
-  if (insertError || !insertedEntry?.id) {
-    return {
-      error: insertError?.message ?? "Failed to create diary entry.",
-    };
-  }
-
-  if (parsedEntry.data.score !== null && parsedEntry.data.score !== undefined) {
-    const { error: ratingError } = await auth.supabase.from("ratings").insert({
-      entry_id: insertedEntry.id,
-      user_id: auth.userId,
-      score: parsedEntry.data.score,
-      note: normalizedRatingNote,
-      updated_at: nowIso,
-    });
-
-    if (ratingError) {
-      await rollbackCreatedEntry(auth.supabase, insertedEntry.id);
-      return {
-        error: `Failed to save your rating: ${ratingError.message}`,
-      };
-    }
-  }
-
-  if (parsedEntry.data.photos.length > 0) {
-    const { error: photoError } = await auth.supabase
-      .from("entry_photos")
-      .insert(
-        buildEntryPhotoInsertRows(insertedEntry.id, parsedEntry.data.photos),
-      );
-
-    if (photoError) {
-      await rollbackCreatedEntry(auth.supabase, insertedEntry.id);
-      return {
-        error: `Failed to attach photos: ${photoError.message}`,
-      };
-    }
+  if (createError || !entryId) {
+    return { error: createError?.message ?? "Failed to create diary entry." };
   }
 
   if (parsedEntry.data.watchlist_id) {
     const { error: watchlistError } = await auth.supabase
       .from("watchlist")
-      .update({ watched_entry_id: insertedEntry.id })
+      .update({ watched_entry_id: entryId })
       .eq("id", parsedEntry.data.watchlist_id);
 
     if (watchlistError) {
-      revalidateEntryPaths(insertedEntry.id);
+      revalidateEntryPaths(entryId);
       return {
         error: `Entry saved, but failed to link the watchlist item: ${watchlistError.message}`,
-        entryId: insertedEntry.id,
+        entryId,
       };
     }
 
     revalidatePath("/watchlist");
   }
 
-  revalidateEntryPaths(insertedEntry.id);
-  redirect(`/entries/${insertedEntry.id}`);
+  revalidateEntryPaths(entryId);
+  redirect(`/entries/${entryId}`);
 }
 
 /**
@@ -200,46 +162,26 @@ export async function updateEntryAction(
     return { error: auth.error };
   }
 
-  const { photosToRemove, error: photoValidationError } =
-    await validateUpdateEntryPhotos(
-      auth.supabase,
-      parsedId.data,
-      parsedFields.data.removed_photo_ids,
-      parsedFields.data.photos,
-    );
-  if (photoValidationError) {
-    return { error: photoValidationError };
-  }
-
-  const { data: updated, error: updateError } = await auth.supabase
-    .from("entries")
-    .update({
-      watched_on: parsedFields.data.watched_on,
-      watched_where: normalizeOptionalText(parsedFields.data.watched_where),
-      occasion: normalizeOptionalText(parsedFields.data.occasion),
-      shared_note: normalizeOptionalText(parsedFields.data.shared_note),
-      blind_rating: parsedFields.data.blind_rating,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", parsedId.data)
-    .select("id")
-    .maybeSingle();
-
-  if (updateError) {
-    return { error: updateError.message };
-  }
-  if (!updated) {
-    return { error: "Diary entry not found." };
-  }
-
-  const photoChangeError = await applyEntryPhotoChanges(
-    auth.supabase,
-    parsedId.data,
-    photosToRemove,
-    parsedFields.data.photos,
+  const { data: removedPaths, error } = await auth.supabase.rpc(
+    "update_diary_entry",
+    {
+      p_entry_id: parsedId.data,
+      p_watched_on: parsedFields.data.watched_on,
+      p_watched_where: normalizeOptionalText(parsedFields.data.watched_where),
+      p_occasion: normalizeOptionalText(parsedFields.data.occasion),
+      p_shared_note: normalizeOptionalText(parsedFields.data.shared_note),
+      p_blind_rating: parsedFields.data.blind_rating,
+      p_removed_photo_ids: parsedFields.data.removed_photo_ids,
+      p_photos: normalizeEntryPhotos(parsedFields.data.photos),
+    },
   );
-  if (photoChangeError) {
-    return { error: photoChangeError };
+
+  if (error) return { error: error.message };
+
+  try {
+    await removeDiaryMediaObjects(removedPaths ?? [], auth.supabase);
+  } catch {
+    // The database edit is already committed even if Storage is unavailable.
   }
 
   revalidateEntryPaths(parsedId.data);

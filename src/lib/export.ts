@@ -250,6 +250,26 @@ export function buildExportPayload(
   };
 }
 
+const EXPORT_BATCH_SIZE = 250;
+
+async function fetchExportPages<Row extends { id: string }>(
+  label: string,
+  fetchPage: (cursor?: Row) => PromiseLike<{
+    data: unknown;
+    error: { message: string } | null;
+  }>,
+): Promise<Row[]> {
+  const rows: Row[] = [];
+  while (true) {
+    const { data, error } = await fetchPage(rows.at(-1));
+    if (error) throw new Error(`Failed to export ${label}: ${error.message}`);
+
+    const batch = (data ?? []) as Row[];
+    if (batch.length === 0) return rows;
+    rows.push(...batch);
+  }
+}
+
 /**
  * Fetches all diary entries and watchlist items for the authenticated user,
  * enforcing blind-rating redaction before constructing the export payload.
@@ -273,32 +293,44 @@ export async function getExportData(
     userId = user.id;
   }
 
-  const [entriesResult, watchlistResult] = await Promise.all([
-    supabase
-      .from("entries")
-      .select(EXPORT_ENTRY_SELECT)
-      .order("watched_on", { ascending: false })
-      .order("created_at", { ascending: false }),
-    supabase
-      .from("watchlist")
-      .select(EXPORT_WATCHLIST_SELECT)
-      .order("created_at", { ascending: false }),
+  const [rawEntries, rawWatchlist] = await Promise.all([
+    fetchExportPages<RawEntryRecord>("diary entries", (cursor) => {
+      const query = supabase
+        .from("entries")
+        .select(EXPORT_ENTRY_SELECT)
+        .order("watched_on", { ascending: false })
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(EXPORT_BATCH_SIZE);
+
+      if (!cursor) return query;
+
+      return query.or(
+        [
+          `watched_on.lt."${cursor.watched_on}"`,
+          `and(watched_on.eq."${cursor.watched_on}",created_at.lt."${cursor.created_at}")`,
+          `and(watched_on.eq."${cursor.watched_on}",created_at.eq."${cursor.created_at}",id.lt."${cursor.id}")`,
+        ].join(","),
+      );
+    }),
+    fetchExportPages<RawExportWatchlistRecord>("watchlist items", (cursor) => {
+      const query = supabase
+        .from("watchlist")
+        .select(EXPORT_WATCHLIST_SELECT)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(EXPORT_BATCH_SIZE);
+
+      if (!cursor) return query;
+
+      return query.or(
+        [
+          `created_at.lt."${cursor.created_at}"`,
+          `and(created_at.eq."${cursor.created_at}",id.lt."${cursor.id}")`,
+        ].join(","),
+      );
+    }),
   ]);
-
-  if (entriesResult.error) {
-    throw new Error(
-      `Failed to export diary entries: ${entriesResult.error.message}`,
-    );
-  }
-  if (watchlistResult.error) {
-    throw new Error(
-      `Failed to export watchlist items: ${watchlistResult.error.message}`,
-    );
-  }
-
-  const rawEntries = (entriesResult.data ?? []) as unknown as RawEntryRecord[];
-  const rawWatchlist = (watchlistResult.data ??
-    []) as unknown as RawExportWatchlistRecord[];
 
   // Critical privacy invariant: redact hidden partner ratings before returning JSON or CSV.
   const redactedEntries = rawEntries.map((row) =>

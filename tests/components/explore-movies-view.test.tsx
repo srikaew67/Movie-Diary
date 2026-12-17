@@ -161,6 +161,127 @@ describe("ExploreMoviesView", () => {
     expect(mockFetch.mock.calls[0][0]).toContain("q=Spirited");
   });
 
+  it.each([
+    { page: 1, totalPages: 1 },
+    { page: 1, totalPages: 1, results: "not an array" },
+    { page: 0, totalPages: 1, results: [SAMPLE_MOVIES[1]] },
+    { page: 1, totalPages: "2", results: [SAMPLE_MOVIES[1]] },
+  ])("keeps the existing results when an HTTP 200 contains an invalid page %#", async (payload) => {
+    mockFetch.mockResolvedValueOnce(Response.json(payload));
+    render(
+      <ExploreMoviesView
+        initialMovies={[SAMPLE_MOVIES[0]]}
+        initialPage={1}
+        initialTotalPages={2}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^search$/i }));
+
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(screen.getByText("In the Mood for Love")).toBeInTheDocument();
+    expect(screen.queryByText("Spirited Away")).not.toBeInTheDocument();
+  });
+
+  it("accepts an empty valid page", async () => {
+    mockFetch.mockResolvedValueOnce(
+      Response.json({ page: 1, totalPages: 1, results: [] }),
+    );
+    render(
+      <ExploreMoviesView
+        initialMovies={[SAMPLE_MOVIES[0]]}
+        initialPage={1}
+        initialTotalPages={2}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^search$/i }));
+
+    await waitFor(() =>
+      expect(screen.queryByText("In the Mood for Love")).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("does not load page two for a failed replacement search", async () => {
+    const movie = { ...SAMPLE_MOVIES[1], mediaType: "movie" };
+    const series = { ...movie, mediaType: "tv", title: "Spirited Away Series" };
+    mockFetch
+      .mockResolvedValueOnce(Response.json({ error: "Search failed" }, { status: 503 }))
+      .mockResolvedValueOnce(Response.json({ page: 1, totalPages: 2, results: [movie] }))
+      .mockResolvedValueOnce(Response.json({ page: 2, totalPages: 2, results: [series] }));
+    render(
+      <ExploreMoviesView
+        initialMovies={[SAMPLE_MOVIES[0]]}
+        initialPage={1}
+        initialTotalPages={2}
+      />,
+    );
+    const search = screen.getByRole("button", { name: /^search$/i });
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Spirited" } });
+    fireEvent.click(search);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Search failed");
+    expect(screen.getByText("In the Mood for Love")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /load more/i })).not.toBeInTheDocument();
+
+    fireEvent.click(search);
+    expect(await screen.findByText(movie.title)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /load more/i }));
+    expect(await screen.findByText(series.title)).toBeVisible();
+    expect(screen.getByText(movie.title)).toBeVisible();
+    const [, request] = mockFetch.mock.lastCall![0].split("?");
+    expect(Object.fromEntries(new URLSearchParams(request))).toMatchObject({
+      q: "Spirited",
+      type: "all",
+      page: "2",
+    });
+  });
+
+  it("does not append after a failed browse filter change", async () => {
+    mockFetch.mockResolvedValueOnce(
+      Response.json({ error: "Browse failed" }, { status: 503 }),
+    );
+    render(
+      <ExploreMoviesView
+        initialMovies={SAMPLE_MOVIES}
+        initialPage={1}
+        initialTotalPages={2}
+      />,
+    );
+    fireEvent.change(screen.getByRole("combobox", { name: /all genres/i }), {
+      target: { value: "18" },
+    });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Browse failed");
+    expect(screen.getByText("Spirited Away")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /load more/i })).not.toBeInTheDocument();
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("reloads browse results when a failed search is cleared", async () => {
+    mockFetch
+      .mockResolvedValueOnce(Response.json({ error: "Search failed" }, { status: 503 }))
+      .mockResolvedValueOnce(
+        Response.json({ page: 1, totalPages: 2, results: [SAMPLE_MOVIES[1]] }),
+      );
+    render(
+      <ExploreMoviesView
+        initialMovies={[SAMPLE_MOVIES[0]]}
+        initialPage={1}
+        initialTotalPages={2}
+      />,
+    );
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Missing" } });
+    fireEvent.click(screen.getByRole("button", { name: /^search$/i }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Search failed");
+
+    fireEvent.click(screen.getByRole("button", { name: /^clear$/i }));
+
+    expect(await screen.findByText("Spirited Away")).toBeVisible();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    const [, request] = mockFetch.mock.lastCall![0].split("?");
+    expect(new URLSearchParams(request).has("q")).toBe(false);
+  });
+
   it("keeps the search text and filters and sorts its loaded results", async () => {
     const older = {
       ...SAMPLE_MOVIES[0],

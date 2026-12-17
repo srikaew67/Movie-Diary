@@ -296,36 +296,82 @@ describe("GET /auth/callback", () => {
     vi.clearAllMocks();
   });
 
-  it("exchanges code, checks allowlist, sanitizes next URL, and redirects to /reset-password", async () => {
-    const exchangeCodeForSession = vi.fn().mockResolvedValue({ error: null });
-    const maybeSingle = vi.fn().mockResolvedValue({
-      data: { email: "owner@moviediary.test" },
-      error: null,
-    });
+  it.each([
+    ["//external.invalid", "/reset-password"],
+    [String.raw`/\external.invalid`, "/reset-password"],
+    ["/reset-password?source=recovery", "/reset-password?source=recovery"],
+  ])(
+    "keeps a successful code callback on the app origin (%s)",
+    async (next, destination) => {
+      const exchangeCodeForSession = vi.fn().mockResolvedValue({ error: null });
+      const maybeSingle = vi.fn().mockResolvedValue({
+        data: { email: "owner@moviediary.test" },
+        error: null,
+      });
 
-    mockCreateClient.mockResolvedValue({
-      auth: {
-        exchangeCodeForSession,
-        signOut: vi.fn(),
-      },
-      from: vi.fn(() => ({
-        select: vi.fn(() => ({
-          limit: vi.fn(() => ({ maybeSingle })),
+      mockCreateClient.mockResolvedValue({
+        auth: {
+          exchangeCodeForSession,
+          signOut: vi.fn(),
+        },
+        from: vi.fn(() => ({
+          select: vi.fn(() => ({
+            limit: vi.fn(() => ({ maybeSingle })),
+          })),
         })),
-      })),
-    });
+      });
 
-    const request = new NextRequest(
-      "http://localhost:3000/auth/callback?code=pkce-code-123&next=//evil.example",
-    );
-    const response = await authCallbackGet(request);
+      const callback = new URL("http://localhost:3000/auth/callback");
+      callback.search = new URLSearchParams({
+        code: "pkce-code-123",
+        next,
+      }).toString();
+      const response = await authCallbackGet(new NextRequest(callback));
 
-    expect(exchangeCodeForSession).toHaveBeenCalledWith("pkce-code-123");
-    expect(response.status).toBe(307);
-    expect(new URL(response.headers.get("location")!).pathname).toBe(
-      "/reset-password",
-    );
-  });
+      expect(exchangeCodeForSession).toHaveBeenCalledWith("pkce-code-123");
+      expect(response.status).toBe(307);
+      expect(response.headers.get("location")).toBe(
+        `http://localhost:3000${destination}`,
+      );
+    },
+  );
+
+  it.each([true, false])(
+    "checks the allowlist after OTP exchange (%s)",
+    async (allowlisted) => {
+      const verifyOtp = vi.fn().mockResolvedValue({ error: null });
+      const signOut = vi.fn();
+      const maybeSingle = vi.fn().mockResolvedValue({
+        data: allowlisted ? { email: "owner@moviediary.test" } : null,
+        error: null,
+      });
+      mockCreateClient.mockResolvedValue({
+        auth: { verifyOtp, signOut },
+        from: vi.fn(() => ({
+          select: vi.fn(() => ({ limit: vi.fn(() => ({ maybeSingle })) })),
+        })),
+      });
+
+      const callback = new URL("http://localhost:3000/auth/callback");
+      callback.search = new URLSearchParams({
+        token_hash: "recovery-token",
+        type: "recovery",
+        next: "/reset-password?source=email",
+      }).toString();
+      const response = await authCallbackGet(new NextRequest(callback));
+
+      expect(verifyOtp).toHaveBeenCalledWith({
+        token_hash: "recovery-token",
+        type: "recovery",
+      });
+      expect(signOut).toHaveBeenCalledTimes(allowlisted ? 0 : 1);
+      expect(response.headers.get("location")).toBe(
+        allowlisted
+          ? "http://localhost:3000/reset-password?source=email"
+          : "http://localhost:3000/login",
+      );
+    },
+  );
 
   it("redirects to /forgot-password?error=expired when code exchange fails", async () => {
     mockCreateClient.mockResolvedValue({

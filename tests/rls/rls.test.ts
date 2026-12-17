@@ -401,6 +401,240 @@ describe.skipIf(!LIVE_SUITE_ENABLED)(
       return data.id;
     }
 
+    function editArgs(entryId: string) {
+      return {
+        p_entry_id: entryId,
+        p_watched_on: "2026-12-09",
+        p_watched_where: "Edited location",
+        p_occasion: null,
+        p_shared_note: null,
+        p_blind_rating: false,
+        p_removed_photo_ids: [],
+        p_photos: [],
+      };
+    }
+
+    it("rolls back an edit and its photo removal when replacement insertion fails", async () => {
+      const before = await owner
+        .from("entries")
+        .select("*")
+        .eq("id", fixtures.entryId)
+        .single();
+      const result = await partner.rpc("update_diary_entry", {
+        ...editArgs(fixtures.entryId),
+        p_removed_photo_ids: [fixtures.entryPhotoId],
+        p_photos: [{ caption: "Missing path" }],
+      });
+
+      expect(before.error).toBeNull();
+      expect(result.error?.code).toBe("23502");
+      const after = await owner
+        .from("entries")
+        .select("*")
+        .eq("id", fixtures.entryId)
+        .single();
+      expect(after.error).toBeNull();
+      expect(after.data).toEqual(before.data);
+      const photo = await owner
+        .from("entry_photos")
+        .select("id")
+        .eq("id", fixtures.entryPhotoId)
+        .single();
+      expect(photo.data?.id).toBe(fixtures.entryPhotoId);
+    });
+
+    it("serializes simultaneous edits competing for the fifth photo slot", async () => {
+      const entryId = await createEntry("2026-12-04", fixtures.ownerId);
+      const { error } = await owner
+        .from("entry_photos")
+        .insert(
+          Array.from({ length: 4 }, (_, index) => ({
+            entry_id: entryId,
+            storage_path: `fixtures/initial-${index}.jpg`,
+          })),
+        );
+      expect(error).toBeNull();
+
+      const results = await Promise.all(
+        [owner, partner].map((client, index) =>
+          client.rpc("update_diary_entry", {
+            ...editArgs(entryId),
+            p_photos: [{ storage_path: `fixtures/entrant-${index}.jpg` }],
+          }),
+        ),
+      );
+
+      expect(results.filter((result) => result.error === null)).toHaveLength(1);
+      expect(results.find((result) => result.error)?.error?.message).toMatch(
+        /5 photos/,
+      );
+      const photos = await owner
+        .from("entry_photos")
+        .select("id")
+        .eq("entry_id", entryId);
+      expect(photos.error).toBeNull();
+      expect(photos.data).toHaveLength(5);
+    });
+
+    it("does not return paths still used by a photo on the edited entry", async () => {
+      const entryId = await createEntry("2026-12-04", fixtures.ownerId);
+      const path = "fixtures/shared-on-entry.jpg";
+      const photo = await owner
+        .from("entry_photos")
+        .insert({ entry_id: entryId, storage_path: path })
+        .select("id")
+        .single();
+      expect(photo.error).toBeNull();
+
+      const result = await partner.rpc("update_diary_entry", {
+        ...editArgs(entryId),
+        p_removed_photo_ids: [photo.data!.id, fixtures.entryPhotoId],
+        p_photos: [{ storage_path: path, caption: "Updated" }],
+      });
+
+      expect(result.error).toBeNull();
+      expect(result.data).toEqual([]);
+      const photos = await owner
+        .from("entry_photos")
+        .select("storage_path, caption")
+        .eq("entry_id", entryId);
+      expect(photos.data).toEqual([{ storage_path: path, caption: "Updated" }]);
+      const unrelated = await owner
+        .from("entry_photos")
+        .select("id")
+        .eq("id", fixtures.entryPhotoId)
+        .single();
+      expect(unrelated.data?.id).toBe(fixtures.entryPhotoId);
+    });
+
+    it("denies the atomic edit RPC to anonymous and non-allowlisted callers", async () => {
+      for (const client of [anon, stranger]) {
+        const result = await client.rpc(
+          "update_diary_entry",
+          editArgs(fixtures.entryId),
+        );
+        expect(result.error?.code).toBe("42501");
+      }
+    });
+
+    function createArgs() {
+      return {
+        p_movie_id: fixtures.movieId,
+        p_watched_on: "2026-02-17",
+        p_watched_where: "Cinema",
+        p_occasion: null,
+        p_shared_note: null,
+        p_blind_rating: true,
+        p_score: 0,
+        p_rating_note: "Atomic creation fixture",
+        p_photos: [],
+      };
+    }
+
+    it("leaves no core rows when a create has an invalid rating or photo", async () => {
+      const path = "fixtures/partial-create.jpg";
+      const args = createArgs();
+      for (const [input, code] of [
+        [{ ...args, p_score: 5.5 }, "23514"],
+        [{ ...args, p_score: 4.49 }, "23514"],
+        [
+          {
+            ...args,
+            p_photos: [{ storage_path: path }, { caption: "Missing path" }],
+          },
+          "23502",
+        ],
+        [
+          {
+            ...args,
+            p_photos: Array.from({ length: 6 }, () => ({ storage_path: path })),
+          },
+          "23514",
+        ],
+      ] as const) {
+        const result = await partner.rpc("create_diary_entry", {
+          ...input,
+          p_photos: [...input.p_photos],
+        });
+        expect(result.error?.code).toBe(code);
+      }
+
+      const entries = await owner
+        .from("entries")
+        .select("id")
+        .eq("movie_id", fixtures.movieId)
+        .eq("watched_on", args.p_watched_on);
+      const ratings = await owner
+        .from("ratings")
+        .select("id")
+        .eq("note", args.p_rating_note);
+      const photos = await owner
+        .from("entry_photos")
+        .select("id")
+        .eq("storage_path", path);
+      for (const result of [entries, ratings, photos]) {
+        expect(result.error).toBeNull();
+        expect(result.data).toEqual([]);
+      }
+    });
+
+    it("creates an entry, own zero score, and photos together and permits a rewatch", async () => {
+      const args = createArgs();
+      const path = "fixtures/atomic-create.jpg";
+      const first = await partner.rpc("create_diary_entry", {
+        ...args,
+        p_photos: [{ storage_path: path }],
+      });
+      const rewatch = await partner.rpc("create_diary_entry", {
+        ...args,
+        p_score: null,
+        p_rating_note: null,
+      });
+      expect(first.error).toBeNull();
+      expect(rewatch.error).toBeNull();
+      expect(first.data).toBeTruthy();
+      expect(rewatch.data).toBeTruthy();
+      expect(first.data).not.toBe(rewatch.data);
+      createdEntryIds.push(first.data!, rewatch.data!);
+
+      const entries = await owner
+        .from("entries")
+        .select("created_by, blind_rating")
+        .in("id", [first.data!, rewatch.data!]);
+      expect(entries.data).toEqual(
+        Array.from({ length: 2 }, () => ({
+          created_by: fixtures.partnerId,
+          blind_rating: true,
+        })),
+      );
+      const ratings = await partner
+        .from("ratings")
+        .select("entry_id, user_id, score, note")
+        .in("entry_id", [first.data!, rewatch.data!]);
+      expect(ratings.data).toEqual([
+        {
+          entry_id: first.data,
+          user_id: fixtures.partnerId,
+          score: 0,
+          note: args.p_rating_note,
+        },
+      ]);
+      const photos = await owner
+        .from("entry_photos")
+        .select("entry_id, storage_path")
+        .in("entry_id", [first.data!, rewatch.data!]);
+      expect(photos.data).toEqual([
+        { entry_id: first.data, storage_path: path },
+      ]);
+    });
+
+    it("denies the atomic create RPC to anonymous and non-allowlisted callers", async () => {
+      for (const client of [anon, stranger]) {
+        const result = await client.rpc("create_diary_entry", createArgs());
+        expect(result.error?.code).toBe("42501");
+      }
+    });
+
     function expectDeniedMutation(
       data: unknown[] | null,
       error: { code?: string } | null,

@@ -140,6 +140,7 @@ export function NewEntryForm({
 
   // Submit state
   const [submitError, setSubmitError] = React.useState<string | null>(null);
+  const [savedEntryId, setSavedEntryId] = React.useState<string>();
   const [isPending, startTransition] = React.useTransition();
 
   const {
@@ -165,6 +166,7 @@ export function NewEntryForm({
 
   const handleEntrySubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (savedEntryId || isPending) return;
     setSubmitError(null);
 
     if (mode === "tmdb" && !selectedTmdbMovie) {
@@ -222,6 +224,7 @@ export function NewEntryForm({
       });
 
       if (result?.error) {
+        setSavedEntryId(result.entryId);
         setSubmitError(result.error);
       }
     });
@@ -614,6 +617,14 @@ export function NewEntryForm({
             className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
           >
             {submitError}
+            {savedEntryId ? (
+              <Link
+                href={`/entries/${savedEntryId}`}
+                className="mt-2 block w-fit font-medium underline"
+              >
+                View saved entry
+              </Link>
+            ) : null}
           </div>
         ) : null}
 
@@ -629,7 +640,12 @@ export function NewEntryForm({
           )}
           <Button
             type="submit"
-            disabled={isPending || isUploadingPoster || isUploadingPhotos}
+            disabled={
+              Boolean(savedEntryId) ||
+              isPending ||
+              isUploadingPoster ||
+              isUploadingPhotos
+            }
             className="min-w-36"
           >
             {isPending ? (

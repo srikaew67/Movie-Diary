@@ -85,9 +85,15 @@ test.describe("Core Diary E2E Flow", () => {
       page.getByRole("link", { name: new RegExp(movieTitle, "i") }),
     ).toBeVisible();
 
-    // Open entry detail and edit own rating
+    // Edit the entry through the normal form before updating the rating.
     await page.getByRole("link", { name: new RegExp(movieTitle, "i") }).click();
     await expect(page).toHaveURL(new RegExp(`/entries/${entryId}$`));
+    await page.getByRole("link", { name: "Edit", exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/entries/${entryId}/edit$`));
+    await page.getByLabel("Where", { exact: true }).fill("Cinema lobby");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page).toHaveURL(entryUrl);
+    await expect(page.getByText("Cinema lobby", { exact: true })).toBeVisible();
 
     await page.getByRole("button", { name: /edit my rating/i }).click();
     await page.getByLabel(/your score numeric input/i).fill("4.5");

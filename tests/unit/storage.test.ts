@@ -426,6 +426,46 @@ describe("getSignedMediaUrls with useServerCache", () => {
     expect(adminCreateSignedUrls).toHaveBeenCalledTimes(1);
   });
 
+  it("returns a usable avatar URL on the first request after the cached URL expires", async () => {
+    const path = "user-1/avatars/me.webp";
+    const cachedUrl = "https://supabase.test/sign/me.webp?token=old";
+    const freshUrl = "https://supabase.test/sign/me.webp?token=new";
+    const signedAvatar = (signedUrl: string) => ({
+      storage: {
+        from: () => ({
+          createSignedUrls: async () => ({
+            data: [{ path, signedUrl, error: null }],
+            error: null,
+          }),
+        }),
+      },
+    });
+    mockCreateAdminClient.mockReturnValue(signedAvatar(cachedUrl));
+    const client = signedAvatar(
+      freshUrl,
+    ) as unknown as SupabaseClient<Database>;
+    const options = { useServerCache: true };
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+
+    try {
+      await expect(
+        getSignedMediaUrls([path], client, options),
+      ).resolves.toEqual({
+        [path]: cachedUrl,
+      });
+
+      clock.mockReturnValue(now + SIGNED_URL_EXPIRY_SECONDS * 1000);
+      await expect(
+        getSignedMediaUrls([path], client, options),
+      ).resolves.toEqual({
+        [path]: freshUrl,
+      });
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it("falls back cleanly to client.storage.from(DIARY_MEDIA_BUCKET).createSignedUrls when createAdminClient() returns null", async () => {
     mockCreateAdminClient.mockReturnValue(null);
 

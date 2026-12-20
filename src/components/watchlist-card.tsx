@@ -39,6 +39,7 @@ export function WatchlistCard({ item }: WatchlistCardProps) {
   const genres = (item.movie.genres ?? []).slice(0, 4);
 
   const handleRemove = () => {
+    if (!window.confirm(COPY.watchlist.confirmRemove(item.movie.title))) return;
     setError(null);
     startTransition(async () => {
       const result = await removeFromWatchlistAction(item.id);

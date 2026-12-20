@@ -51,7 +51,7 @@ export function ForgotPasswordForm({
             autoComplete="username"
             required
             placeholder={COPY.forgotPassword.identifierPlaceholder}
-            className="h-10 bg-background/60"
+            className="h-11 sm:h-10 bg-background/60"
           />
         </div>
 
@@ -77,7 +77,7 @@ export function ForgotPasswordForm({
         <Button
           type="submit"
           disabled={isPending}
-          className="h-10 w-full font-medium"
+          className="h-11 sm:h-10 w-full font-medium"
         >
           {isPending
             ? COPY.forgotPassword.sending

@@ -112,12 +112,23 @@ describe("WatchlistCard", () => {
     expect(screen.queryByAltText("Past Lives poster")).not.toBeInTheDocument();
   });
 
+  it("keeps the item when removal is cancelled", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    render(<WatchlistCard item={makeWatchlistItem()} />);
+    await userEvent.click(screen.getByRole("button", { name: /remove/i }));
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("Past Lives"));
+    expect(mockRemoveFromWatchlistAction).not.toHaveBeenCalled();
+    confirm.mockRestore();
+  });
+
   it("calls removeFromWatchlistAction and refreshes router when Remove is clicked", async () => {
     const user = userEvent.setup();
     const item = makeWatchlistItem();
     render(<WatchlistCard item={item} />);
 
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     await user.click(screen.getByRole("button", { name: /remove/i }));
+    confirm.mockRestore();
 
     await waitFor(() => {
       expect(mockRemoveFromWatchlistAction).toHaveBeenCalledWith(item.id);
@@ -133,7 +144,9 @@ describe("WatchlistCard", () => {
     const item = makeWatchlistItem();
     render(<WatchlistCard item={item} />);
 
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     await user.click(screen.getByRole("button", { name: /remove/i }));
+    confirm.mockRestore();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Could not remove item.",

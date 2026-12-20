@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Crop, Loader2, RotateCcw, Upload } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Crop, Loader2, RotateCcw, Upload } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -191,6 +191,20 @@ function ImageCropDialogInner({
     return computeResizedDimensions(rect.sw, rect.sh, maxDimension);
   }, [aspect, maxDimension, naturalSize, offsetX, offsetY, zoom]);
 
+  const moves = [
+    ["ArrowLeft", ArrowLeft, COPY.crop.left, setOffsetX, -0.1],
+    ["ArrowRight", ArrowRight, COPY.crop.right, setOffsetX, 0.1],
+    ["ArrowUp", ArrowUp, COPY.crop.up, setOffsetY, -0.1],
+    ["ArrowDown", ArrowDown, COPY.crop.down, setOffsetY, 0.1],
+  ] as const;
+
+  function moveCrop(key: string) {
+    const move = moves.find(([arrow]) => arrow === key);
+    if (!move) return;
+    const [, , , setOffset, delta] = move;
+    setOffset(value => Math.max(-1, Math.min(1, value + delta)));
+  }
+
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     event.currentTarget.setPointerCapture?.(event.pointerId);
     dragRef.current = {
@@ -312,6 +326,26 @@ function ImageCropDialogInner({
               )}
             </div>
 
+            {naturalSize && (zoom > 1 || aspect !== "free") && (
+              <div
+                role="group"
+                aria-label={COPY.crop.move}
+                className="flex justify-center gap-2"
+                onKeyDown={(event) => {
+                  if (!moves.some(([key]) => key === event.key)) return;
+                  event.preventDefault();
+                  moveCrop(event.key);
+                }}
+              >
+                {moves.map(([key, Icon, label]) => (
+                  <Button key={key} type="button" variant="outline" size="icon"
+                    className="size-11" aria-label={label} disabled={isApplying}
+                    onClick={() => moveCrop(key)}>
+                    <Icon aria-hidden="true" />
+                  </Button>
+                ))}
+              </div>
+            )}
             {outputSize ? (
               <p className="text-center text-xs text-muted-foreground tabular-nums">
                 Output: {outputSize.width} × {outputSize.height} px
@@ -342,6 +376,8 @@ function ImageCropDialogInner({
                     key={option.value}
                     type="button"
                     size="xs"
+                    className="min-h-11 min-w-11"
+                    aria-pressed={aspect === option.value}
                     variant={aspect === option.value ? "default" : "outline"}
                     onClick={() => {
                       setAspect(option.value);
@@ -385,6 +421,8 @@ function ImageCropDialogInner({
                 {RESIZE_OPTIONS.map((option) => (
                   <Button
                     key={String(option.value)}
+                    className="min-h-11"
+                    aria-pressed={maxDimension === option.value}
                     type="button"
                     size="xs"
                     variant={

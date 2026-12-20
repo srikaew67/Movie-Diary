@@ -94,6 +94,7 @@ export function TimelineList({
 }: TimelineListProps) {
   const pathname = usePathname() ?? "/";
   const searchParams = useSearchParams();
+  const timeline = searchParams.toString();
   const urlViewParam = searchParams?.get("view");
   const syncedView: "grid" | "list" =
     urlViewParam === "list" ? "list" : urlViewParam === "grid" ? "grid" : view;
@@ -285,7 +286,7 @@ export function TimelineList({
                 )}
               >
                 {group.entries.map((entry) => (
-                  <EntryCard key={entry.id} entry={entry} view={activeView} />
+                  <EntryCard key={entry.id} entry={entry} view={activeView} timeline={timeline} />
                 ))}
               </div>
             </section>

@@ -45,6 +45,7 @@ function buildFilteredTimelineUrl(
 ): string {
   const nextParams = new URLSearchParams(currentParams?.toString() ?? "");
   nextParams.delete("page");
+  nextParams.delete("view");
 
   for (const [key, value] of Object.entries(updates)) {
     if (value === null || value.trim() === "") {
@@ -280,7 +281,7 @@ function useDebouncedScoreParam(
 
 /**
  * URL-synced timeline search bar and multi-criteria filter controls
- * (desktop inline bar + mobile shadcn Sheet drawer) preserving `view` and resetting `page`.
+ * (desktop inline bar + mobile shadcn Sheet drawer) resetting `page`.
  */
 export function TimelineFilters({
   availableYears,

@@ -166,3 +166,20 @@ describe("LogMovieDialog & LogMovieTrigger", () => {
     },
   );
 });
+
+it("closes a draft immediately without confirmation", async () => {
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  render(
+    <LogMovieProvider>
+      <LogMovieTrigger>Log movie</LogMovieTrigger>
+    </LogMovieProvider>,
+  );
+  fireEvent.click(screen.getByText("Log movie"));
+  fireEvent.change(await screen.findByLabelText(/shared memory/i), {
+    target: { value: "Birthday" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(confirm).not.toHaveBeenCalled();
+  confirm.mockRestore();
+});

@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useRef } from "react";
+import { loadTitleInfo } from "./load-title-info";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -43,12 +45,32 @@ export function ExploreMovieCard({
 }: ExploreMovieCardProps) {
   const posterUrl = getTmdbPosterUrl(movie.posterPath, "w342");
   const isSeries = movie.mediaType === "tv";
+  const timer = useRef<number | undefined>(undefined);
+  function cancelPreview() {
+    window.clearTimeout(timer.current);
+  }
+  useEffect(() => cancelPreview, [movie]);
 
   return (
     <article className="flex flex-col overflow-hidden rounded-xl border border-border/90 bg-card text-card-foreground shadow-xs transition-colors hover:border-primary/40">
       <button
         type="button"
         aria-label={COPY.explore.detailsFor(movie.title)}
+        onMouseEnter={() => {
+          timer.current = window.setTimeout(
+            () => void loadTitleInfo(movie),
+            200,
+          );
+        }}
+        onMouseLeave={cancelPreview}
+        onPointerDown={() => {
+          cancelPreview();
+          void loadTitleInfo(movie);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ")
+            void loadTitleInfo(movie);
+        }}
         onClick={() => onSelect(movie)}
         className="group flex flex-1 flex-col text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
@@ -93,7 +115,7 @@ export function ExploreMovieCard({
         </div>
 
         <div className="flex flex-1 flex-col gap-1.5 p-3">
-          <h2 className="line-clamp-2 font-heading text-sm font-semibold leading-snug text-foreground group-hover:text-primary sm:text-base">
+          <h2 className="line-clamp-2 font-heading text-sm leading-snug font-semibold text-foreground group-hover:text-primary sm:text-base">
             {movie.title}
           </h2>
           <p className="text-xs text-muted-foreground tabular-nums">

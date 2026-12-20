@@ -15,6 +15,7 @@ import {
   searchTmdbMovies,
 } from "@/lib/tmdb";
 import { upsertCachedMovie } from "@/lib/movies";
+import { GET as details } from "@/app/api/tmdb/details/route";
 import { GET } from "@/app/api/tmdb/search/route";
 import type { Database } from "@/types/database";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -379,7 +380,7 @@ describe("TMDB search, caching, and API route", () => {
     });
   });
 
-  describe("GET /api/tmdb/search", () => {
+  describe("TMDB API routes", () => {
     function createAuthSupabaseMock({
       allowlisted = true,
       allowlistError = null,
@@ -410,6 +411,44 @@ describe("TMDB search, caching, and API route", () => {
         from,
       };
     }
+
+    it("limits details to allowlisted users and valid media types", async () => {
+      const request = new Request("http://localhost/api/tmdb/details?id=10&type=person");
+      mockCreateClient.mockResolvedValue(createAuthSupabaseMock({allowlisted:false}));
+      expect((await details(request)).status).toBe(403);
+      mockCreateClient.mockResolvedValue(createAuthSupabaseMock());
+      expect((await details(request)).status).toBe(400);
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it("returns only runtime and release date without requesting credits", async () => {
+      mockCreateClient.mockResolvedValue(createAuthSupabaseMock());
+      mockFetch.mockResolvedValueOnce(Response.json({
+        id: 10, runtime: 98, release_date: "2000-09-29",
+        credits: {
+          crew: [{job: "Director", name: "Lee"}, {job: "Editor", name: "Joe"}],
+          cast: [{name: "Mai", profile_path: "/mai.jpg"}],
+        },
+      }));
+      const response = await details(new Request("http://localhost/api/tmdb/details?id=10&type=movie"));
+      expect(await response.json()).toEqual({
+        runtime: "1h 38m", date: "2000-09-29",
+      });
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(new URL(mockFetch.mock.calls[0][0]).searchParams.get("append_to_response")).toBeNull();
+    });
+
+    it("uses episode runtime and first air date", async () => {
+      mockCreateClient.mockResolvedValue(createAuthSupabaseMock());
+      mockFetch.mockResolvedValueOnce(Response.json({
+        id: 10, episode_run_time: [45], first_air_date: "2024-01-01", created_by: [{name: "Ann"}],
+      }));
+      const response = await details(new Request("http://localhost/api/tmdb/details?id=10&type=tv"));
+      expect(mockFetch.mock.calls[0][0]).toContain("/tv/10?");
+      expect(await response.json()).toEqual({
+        runtime: "45m", date: "2024-01-01",
+      });
+    });
 
     it("returns 401 when request is unauthenticated", async () => {
       mockCreateClient.mockResolvedValue({

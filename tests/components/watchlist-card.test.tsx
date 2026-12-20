@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -99,6 +99,55 @@ describe("WatchlistCard", () => {
     expect(screen.getByTestId("tmdb-rating-badge")).toHaveTextContent("7.8");
   });
 
+  it("opens Explore details with the watchlist link and restores focus on Escape", async () => {
+    const user = userEvent.setup();
+    const item = makeWatchlistItem();
+    const fetchDetails = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(
+        Response.json({ runtime: "1h 46m", date: "2023-06-02" }),
+      );
+    try {
+      render(<WatchlistCard item={item} />);
+      const trigger = screen.getByRole("button", {
+        name: "Details for Past Lives",
+      });
+      await user.click(trigger);
+      const dialog = within(screen.getByRole("dialog", { name: "Past Lives" }));
+      expect(await dialog.findByText("Jun 2, 2023")).toBeVisible();
+      expect(dialog.getByText("1h 46m")).toBeVisible();
+      expect(
+        dialog.getByRole("link", { name: /mark as watched/i }),
+      ).toHaveAttribute(
+        "href",
+        `/entries/new?movieId=${item.movie_id}&watchlistId=${item.id}`,
+      );
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(trigger).toHaveFocus());
+      expect(mockRemoveFromWatchlistAction).not.toHaveBeenCalled();
+    } finally {
+      fetchDetails.mockRestore();
+    }
+  });
+
+  it("shows manual titles without requesting TMDB", async () => {
+    const item = makeWatchlistItem();
+    item.movie.tmdb_id = null;
+    const fetchDetails = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(Response.json({}));
+    try {
+      render(<WatchlistCard item={item} />);
+      await userEvent.click(
+        screen.getByRole("button", { name: "Details for Past Lives" }),
+      );
+      expect(screen.getByRole("dialog")).toHaveTextContent("106 min");
+      expect(fetchDetails).not.toHaveBeenCalled();
+    } finally {
+      fetchDetails.mockRestore();
+    }
+  });
+
   it("renders fallback poster when poster_path is missing", () => {
     const item = makeWatchlistItem({
       movie: {
@@ -112,12 +161,21 @@ describe("WatchlistCard", () => {
     expect(screen.queryByAltText("Past Lives poster")).not.toBeInTheDocument();
   });
 
-  it("calls removeFromWatchlistAction and refreshes router when Remove is clicked", async () => {
+  it("removes and refreshes only after confirmation", async () => {
     const user = userEvent.setup();
     const item = makeWatchlistItem();
     render(<WatchlistCard item={item} />);
 
     await user.click(screen.getByRole("button", { name: /remove/i }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("Past Lives");
+    await user.click(screen.getByRole("button", { name: /cancel/i }));
+    expect(mockRemoveFromWatchlistAction).not.toHaveBeenCalled();
+    expect(mockRefresh).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: /remove/i }));
+    await user.click(
+      screen.getByRole("button", { name: /remove from watchlist/i }),
+    );
 
     await waitFor(() => {
       expect(mockRemoveFromWatchlistAction).toHaveBeenCalledWith(item.id);
@@ -134,6 +192,9 @@ describe("WatchlistCard", () => {
     render(<WatchlistCard item={item} />);
 
     await user.click(screen.getByRole("button", { name: /remove/i }));
+    await user.click(
+      screen.getByRole("button", { name: /remove from watchlist/i }),
+    );
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Could not remove item.",
@@ -179,16 +240,16 @@ describe("AddToWatchlistForm", () => {
     await user.type(screen.getByLabelText(/search tmdb movies/i), "Past Lives");
     await user.click(screen.getByRole("button", { name: /^search$/i }));
 
-    const resultBtn = await screen.findByRole("button", { name: /past lives/i });
+    const resultBtn = await screen.findByRole("button", {
+      name: /past lives/i,
+    });
     await user.click(resultBtn);
 
     await user.type(
       screen.getByLabelText(/why watch this/i),
       "Friday movie night pick",
     );
-    await user.click(
-      screen.getByRole("button", { name: /add to watchlist/i }),
-    );
+    await user.click(screen.getByRole("button", { name: /add to watchlist/i }));
 
     await waitFor(() => {
       expect(mockAddToWatchlistAction).toHaveBeenCalledWith({
@@ -230,9 +291,7 @@ describe("AddToWatchlistForm", () => {
     );
 
     await user.type(screen.getByLabelText(/release year/i), "2025");
-    await user.click(
-      screen.getByRole("button", { name: /add to watchlist/i }),
-    );
+    await user.click(screen.getByRole("button", { name: /add to watchlist/i }));
 
     await waitFor(() => {
       expect(mockAddToWatchlistAction).toHaveBeenCalledWith({

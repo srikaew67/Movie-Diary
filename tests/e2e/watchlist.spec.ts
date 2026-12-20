@@ -61,7 +61,10 @@ test.describe("Watchlist & One-Tap Mark as Watched E2E Flow", () => {
     await expect(card).toContainText(/added by/i);
     await expect(card).toContainText(watchlistNote);
 
-    await card.getByRole("link", { name: /mark as watched/i }).click();
+    await card.click({ position: { x: 40, y: 40 } });
+    const details = page.getByRole("dialog", { name: movieTitle });
+    await expect(details).toBeVisible();
+    await details.getByRole("link", { name: /mark as watched/i }).click();
     await expect(page).toHaveURL(/\/entries\/new\?movieId=.*&watchlistId=/);
     await expect(page.getByText(movieTitle)).toBeVisible();
 

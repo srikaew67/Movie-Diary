@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/(auth)/login/actions", () => ({
@@ -21,5 +21,18 @@ describe("LoginForm", () => {
     expect(
       screen.getByRole("button", { name: /sign in/i }),
     ).toBeInTheDocument();
+  });
+
+  it("shows and hides the same password without submitting", () => {
+    render(<LoginForm />);
+    const password = screen.getByLabelText(/password/i);
+    fireEvent.change(password, { target: { value: "test value" } });
+    const toggle = screen.getByRole("button", { name: "Show password" });
+    expect(toggle).toHaveAttribute("type", "button");
+    fireEvent.click(toggle);
+    expect(password).toHaveAttribute("type", "text");
+    fireEvent.click(screen.getByRole("button", { name: "Hide password" }));
+    expect(password).toHaveAttribute("type", "password");
+    expect(password).toHaveValue("test value");
   });
 });

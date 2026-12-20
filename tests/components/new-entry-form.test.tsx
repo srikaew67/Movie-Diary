@@ -32,10 +32,9 @@ it("shows the saved entry and prevents a second submit after a watchlist link fa
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Entry saved, but failed to link the watchlist item",
   );
-  expect(screen.getByRole("link", { name: "View saved entry" })).toHaveAttribute(
-    "href",
-    "/entries/saved-entry",
-  );
+  expect(
+    screen.getByRole("link", { name: "View saved entry" }),
+  ).toHaveAttribute("href", "/entries/saved-entry");
   expect(submit).toBeDisabled();
 
   fireEvent.submit(submit.closest("form")!);
@@ -52,4 +51,30 @@ it("allows another submit when the entry was not saved", async () => {
   await user.click(submit);
 
   await waitFor(() => expect(saveEntry).toHaveBeenCalledTimes(2));
+});
+
+it("orders movie, rating, date and memories and focuses an invalid field", async () => {
+  const { user, submit } = await fillEntry();
+  const fields = [
+    /movie title/i,
+    /your score numeric/i,
+    /watched on/i,
+    /shared memory/i,
+  ].map((label) => screen.getByLabelText(label));
+  for (const [index, field] of fields.slice(1).entries()) {
+    expect(
+      fields[index].compareDocumentPosition(field) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  }
+  await user.clear(fields[0]);
+  await user.click(submit);
+  expect(fields[0]).toHaveFocus();
+  expect(fields[0]).toHaveAccessibleDescription(/enter a movie title/i);
+  await user.type(fields[0], "Arrival");
+  await user.type(screen.getByLabelText(/your personal note/i), "Great");
+  await user.click(submit);
+  expect(fields[1]).toHaveFocus();
+  expect(fields[1]).toHaveAccessibleDescription(/rating/i);
+  expect(saveEntry).not.toHaveBeenCalled();
 });

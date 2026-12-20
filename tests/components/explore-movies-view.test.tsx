@@ -415,10 +415,49 @@ describe("ExploreMoviesView", () => {
     expect(screen.queryByText("In the Mood for Love")).not.toBeInTheDocument();
   });
 
+  it("warms only the hovered card after a short pause", () => {
+    vi.useFakeTimers();
+    try {
+      mockFetch.mockResolvedValueOnce(Response.json({}));
+      render(<ExploreMoviesView initialMovies={SAMPLE_MOVIES.map(movie => ({...movie}))} initialPage={1} initialTotalPages={1} />);
+      const [first, second] = screen.getAllByRole("button", {name: /details for/i});
+      fireEvent.mouseEnter(first);
+      vi.advanceTimersByTime(100);
+      fireEvent.mouseLeave(first);
+      fireEvent.mouseEnter(second);
+      vi.advanceTimersByTime(200);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(mockFetch.mock.calls[0][0]).toContain("id=" + SAMPLE_MOVIES[1].tmdbId);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("starts on pointer down and reuses details when reopening the same card", async () => {
+    mockFetch.mockResolvedValueOnce(Response.json({
+      runtime: "1h 38m", date: null,
+    }));
+    render(<ExploreMoviesView initialMovies={[{...SAMPLE_MOVIES[0]}]} initialPage={1} initialTotalPages={1} />);
+    const card = screen.getByRole("button", {name: /details for in the mood/i});
+    expect(mockFetch).not.toHaveBeenCalled();
+    fireEvent.pointerDown(card);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    fireEvent.click(card);
+    expect(await screen.findByText("1h 38m")).toBeVisible();
+    fireEvent.click(screen.getByRole("button",{name:"Close"}));
+    fireEvent.click(card);
+    expect(await screen.findByText("1h 38m")).toBeVisible();
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
   it("opens full synopsis detail dialog when clicking a movie title/poster", async () => {
+    mockFetch.mockResolvedValueOnce(Response.json({}, { status: 503 }))
+      .mockResolvedValueOnce(Response.json({
+        runtime: "1h 38m", date: "2000-09-29",
+      }));
     render(
       <ExploreMoviesView
-        initialMovies={SAMPLE_MOVIES}
+        initialMovies={[{ ...SAMPLE_MOVIES[0], releaseDate: "2000-09-29" }]}
         initialPage={1}
         initialTotalPages={1}
         initialWatchlistTmdbIds={[]}
@@ -431,7 +470,19 @@ describe("ExploreMoviesView", () => {
     );
 
     const dialog = await screen.findByRole("dialog");
+    expect(dialog.querySelector("img")).toHaveAttribute(
+      "src",
+      "https://image.tmdb.org/t/p/w500/mood.jpg",
+    );
     expect(dialog).toHaveTextContent("In the Mood for Love");
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    expect(dialog).toHaveTextContent("Sep 29, 2000");
+    fireEvent.click(retry);
+    expect(await screen.findByText("1h 38m")).toBeVisible();
+    expect(mockFetch.mock.calls[0][0]).toBe("/api/tmdb/details?type=movie&id=10");
+    expect(dialog.querySelectorAll("img")).toHaveLength(1);
+    expect(dialog).toHaveTextContent("1h 38m");
+    expect(dialog).toHaveTextContent("Sep 29, 2000");
     expect(dialog).toHaveTextContent("Two neighbors form an intimate bond.");
   });
 
@@ -460,6 +511,7 @@ describe("ExploreMoviesView", () => {
       screen.getByRole("button", { name: /in watchlist/i }),
     ).toBeDisabled();
 
+    mockFetch.mockResolvedValueOnce(Response.json({runtime: null, date: null}));
     fireEvent.click(
       screen.getByRole("button", { name: /details for in the mood for love/i }),
     );

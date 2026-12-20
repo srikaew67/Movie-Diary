@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import { EntryLink } from "@/components/entry-dialog";
 import { Calendar, Film, Lock, MapPin, Sparkles } from "lucide-react";
 
 import { TmdbRatingBadge } from "@/components/imdb-badge";
@@ -16,7 +16,6 @@ import { cn, resolveAccentColor } from "@/lib/utils";
 
 export interface EntryCardProps {
   entry: DiaryEntry;
-  view?: "grid" | "list";
 }
 
 interface RatingBadgeProps {
@@ -101,64 +100,35 @@ interface PosterMediaProps {
   title: string;
   year: number | null;
   posterUrl: string | null;
-  view: "grid" | "list";
 }
 
-function PosterMedia({
-  title,
-  year,
-  posterUrl,
-  view,
-}: PosterMediaProps) {
-  const isList = view === "list";
-
+function PosterMedia({ title, year, posterUrl }: PosterMediaProps) {
   if (!posterUrl) {
     return (
       <div
         data-testid="poster-fallback"
         aria-hidden="true"
-        className={cn(
-          "flex flex-col items-center justify-center gap-1.5 border border-dashed border-border/90 bg-secondary/45 text-center text-muted-foreground",
-          isList
-            ? "aspect-[2/3] w-20 shrink-0 rounded-lg p-2 sm:w-24"
-            : "aspect-[2/3] w-full rounded-t-xl border-x-0 border-t-0 p-4",
-        )}
+        className="flex aspect-[2/3] w-full flex-col items-center justify-center gap-1.5 rounded-t-xl border border-x-0 border-t-0 border-dashed border-border/90 bg-secondary/45 p-4 text-center text-muted-foreground"
       >
-        <Film
-          className={cn("text-primary/70", isList ? "size-5" : "size-7")}
-          aria-hidden="true"
-        />
-        {!isList ? (
-          <div className="space-y-0.5">
-            <p className="line-clamp-2 font-heading text-sm font-medium text-foreground">
-              {title}
-            </p>
-            {year ? <p className="text-xs">{year}</p> : null}
-          </div>
-        ) : null}
+        <Film className="size-7 text-primary/70" aria-hidden="true" />
+        <div className="space-y-0.5">
+          <p className="line-clamp-2 font-heading text-sm font-medium text-foreground">
+            {title}
+          </p>
+          {year ? <p className="text-xs">{year}</p> : null}
+        </div>
       </div>
     );
   }
 
   return (
-    <div
-      className={cn(
-        "relative overflow-hidden bg-muted",
-        isList
-          ? "aspect-[2/3] w-20 shrink-0 rounded-lg border border-border/80 sm:w-24"
-          : "aspect-[2/3] w-full rounded-t-xl border-b border-border/70",
-      )}
-    >
+    <div className="relative aspect-[2/3] w-full overflow-hidden rounded-t-xl border-b border-border/70 bg-muted">
       <Image
         src={posterUrl}
         alt={`${title} poster`}
         fill
         unoptimized
-        sizes={
-          isList
-            ? "96px"
-            : "(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-        }
+        sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
         className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
       />
     </div>
@@ -196,8 +166,7 @@ function resolveOwnerPartnerRatings(entry: DiaryEntry): {
  * Diary timeline card displaying a watched film's poster, watch metadata,
  * and 2-line owner/partner star ratings (respecting blind-rating hiding).
  */
-export function EntryCard({ entry, view = "grid" }: EntryCardProps) {
-  const isList = view === "list";
+export function EntryCard({ entry }: EntryCardProps) {
   const tmdbPosterUrl = getTmdbPosterUrl(entry.movie.poster_path, "w342");
   const posterUrl = tmdbPosterUrl ?? entry.posterSignedUrl ?? null;
   const formattedDate = formatWatchedDate(entry.watched_on, "en");
@@ -212,31 +181,21 @@ export function EntryCard({ entry, view = "grid" }: EntryCardProps) {
     COPY.entryCard.member2;
 
   return (
-    <Link
-      href={`/entries/${entry.id}`}
+    <EntryLink
+      id={entry.id}
       data-testid="entry-card"
-      data-view={view}
-      className={cn(
-        "group block rounded-xl border border-border/90 bg-card text-card-foreground shadow-xs transition-all hover:border-primary/45 hover:shadow-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-        isList ? "flex items-start gap-4 p-3.5 sm:p-4" : "flex flex-col",
-      )}
+      className="group flex flex-col rounded-xl border border-border/90 bg-card text-card-foreground shadow-xs transition-all hover:border-primary/45 hover:shadow-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
     >
       <PosterMedia
         title={entry.movie.title}
         year={entry.movie.year}
         posterUrl={posterUrl}
-        view={view}
       />
 
-      <div
-        className={cn(
-          "flex min-w-0 flex-1 flex-col justify-between gap-3",
-          isList ? "py-0.5" : "p-3.5",
-        )}
-      >
+      <div className="flex min-w-0 flex-1 flex-col justify-between gap-3 p-3.5">
         <div className="space-y-1.5">
           <div className="flex items-baseline justify-between gap-2">
-            <h3 className="line-clamp-2 font-heading text-base font-semibold leading-snug tracking-tight text-foreground transition-colors group-hover:text-primary sm:text-lg">
+            <h3 className="line-clamp-2 font-heading text-base leading-snug font-semibold tracking-tight text-foreground transition-colors group-hover:text-primary sm:text-lg">
               {entry.movie.title}
             </h3>
             {entry.movie.year ? (
@@ -264,7 +223,10 @@ export function EntryCard({ entry, view = "grid" }: EntryCardProps) {
                 </Badge>
               ) : null}
               {entry.watched_where ? (
-                <Badge variant="outline" className="max-w-full gap-1 font-normal">
+                <Badge
+                  variant="outline"
+                  className="max-w-full gap-1 font-normal"
+                >
                   <MapPin className="size-3 shrink-0" aria-hidden="true" />
                   <span className="truncate">{entry.watched_where}</span>
                 </Badge>
@@ -280,20 +242,9 @@ export function EntryCard({ entry, view = "grid" }: EntryCardProps) {
               ) : null}
             </div>
           ) : null}
-
-          {isList && entry.movie.overview ? (
-            <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-              {entry.movie.overview}
-            </p>
-          ) : null}
         </div>
 
-        <div
-          className={cn(
-            "flex flex-col gap-1.5 pt-1",
-            isList ? "max-w-sm" : "w-full",
-          )}
-        >
+        <div className="flex w-full flex-col gap-1.5 pt-1">
           <RatingBadge
             testId="owner-rating-row"
             label={ownerLabel}
@@ -316,6 +267,6 @@ export function EntryCard({ entry, view = "grid" }: EntryCardProps) {
           />
         </div>
       </div>
-    </Link>
+    </EntryLink>
   );
 }

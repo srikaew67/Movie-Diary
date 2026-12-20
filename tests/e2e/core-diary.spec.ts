@@ -32,7 +32,8 @@ test.describe("Core Diary E2E Flow", () => {
               year: 2000,
               genres: ["Drama", "Romance"],
               runtimeMin: 98,
-              overview: "Two neighbors form an intimate bond in 1962 Hong Kong.",
+              overview:
+                "Two neighbors form an intimate bond in 1962 Hong Kong.",
               posterPath: "/iYypPT4bhqXfq1b6EnmxvRt6b2Y.jpg",
             },
           ],
@@ -78,16 +79,20 @@ test.describe("Core Diary E2E Flow", () => {
     await expect(entryCardLink).toBeVisible();
     await expect(entryCardLink).toHaveAttribute("href", `/entries/${entryId}`);
 
-    // Verify grid/list toggle updates URL and keeps entry visible
-    await page.getByRole("link", { name: /list view/i }).click();
-    await expect(page).toHaveURL(/\?.*view=list/);
     await expect(
-      page.getByRole("link", { name: new RegExp(movieTitle, "i") }),
-    ).toBeVisible();
+      page.getByRole("group", { name: "Timeline view mode" }),
+    ).toHaveCount(0);
+    const diaryUrl = page.url();
 
     // Edit the entry through the normal form before updating the rating.
     await page.getByRole("link", { name: new RegExp(movieTitle, "i") }).click();
-    await expect(page).toHaveURL(new RegExp(`/entries/${entryId}$`));
+    const detail = page.getByRole("dialog", { name: "Memory details" });
+    await expect(detail).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(detail).toBeHidden();
+    await expect(page).toHaveURL(diaryUrl);
+    await entryCardLink.click();
+    await expect(detail).toBeVisible();
     await page.getByRole("link", { name: "Edit", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/entries/${entryId}/edit$`));
     await page.getByLabel("Where", { exact: true }).fill("Cinema lobby");
@@ -182,7 +187,9 @@ test.describe("Core Diary E2E Flow", () => {
       });
 
       await partnerPage.goto("/entries/new");
-      await partnerPage.getByRole("button", { name: /enter manually/i }).click();
+      await partnerPage
+        .getByRole("button", { name: /enter manually/i })
+        .click();
       await partnerPage.getByLabel(/movie title/i).fill(blindTitle);
       await partnerPage.getByLabel(/watched on/i).fill("2026-12-03");
       await partnerPage.getByLabel(/blind rating/i).check();
@@ -205,13 +212,15 @@ test.describe("Core Diary E2E Flow", () => {
       await expect(timelineCard).not.toContainText("4.5");
 
       await timelineCard.click();
-      await expect(ownerPage).toHaveURL(new RegExp(`/entries/${entryId}$`));
+      const detail = ownerPage.getByRole("dialog", { name: "Memory details" });
+      await expect(detail).toBeVisible();
+      await expect(ownerPage).toHaveURL(new RegExp(`entry=${entryId}`));
 
       await expect(
-        ownerPage.getByText(/hidden until you submit your own rating/i),
+        detail.getByText(/hidden until you submit your own rating/i),
       ).toBeVisible();
       await expect(ownerPage.getByText(partnerNote)).toHaveCount(0);
-      await expect(ownerPage.getByText("4.5")).toHaveCount(0);
+      await expect(detail.getByText("4.5")).toHaveCount(0);
 
       // Owner submits rating -> partner's rating and note are revealed
       await ownerPage.getByLabel(/your score numeric input/i).fill("4.0");
@@ -220,8 +229,8 @@ test.describe("Core Diary E2E Flow", () => {
         .fill("Owner reveal note.");
       await ownerPage.getByRole("button", { name: /save my rating/i }).click();
 
-      await expect(ownerPage.getByText("4.5 / 5")).toBeVisible();
-      await expect(ownerPage.getByText(partnerNote)).toBeVisible();
+      await expect(detail.getByText("4.5 / 5")).toBeVisible();
+      await expect(detail.getByText(partnerNote)).toBeVisible();
     } finally {
       await partnerContext.close();
       await ownerContext.close();

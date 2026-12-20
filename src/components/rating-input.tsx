@@ -16,6 +16,7 @@ export interface RatingInputProps {
   allowClear?: boolean;
   disabled?: boolean;
   id?: string;
+  errorId?: string;
   name?: string;
   label?: string;
   className?: string;
@@ -41,6 +42,7 @@ export function RatingInput({
   allowClear = false,
   disabled = false,
   id,
+  errorId,
   name,
   label = "Rating",
   className,
@@ -133,7 +135,7 @@ export function RatingInput({
   return (
     <div
       className={cn(
-        "space-y-3 rounded-xl border border-border/80 bg-card/80 p-4",
+        "@container space-y-3 rounded-xl border border-border/80 bg-card/80 p-2 sm:p-4",
         className,
       )}
     >
@@ -145,7 +147,7 @@ export function RatingInput({
         />
       ) : null}
 
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <label
           htmlFor={resolvedId}
           className="text-sm font-medium text-foreground"
@@ -179,7 +181,7 @@ export function RatingInput({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2.5">
+      <div className="grid grid-cols-[auto_1fr_auto] items-center gap-2 @sm:flex">
         <Button
           type="button"
           variant="outline"
@@ -197,7 +199,7 @@ export function RatingInput({
           role="group"
           aria-label={`${label} stars`}
           onMouseLeave={() => setHoverScore(null)}
-          className="flex flex-1 flex-wrap items-center justify-center gap-1 py-1"
+          className="col-span-full row-start-1 flex flex-1 items-center justify-center gap-1 py-1"
         >
           <button
             type="button"
@@ -207,7 +209,7 @@ export function RatingInput({
             aria-label={COPY.ratingForm.rateZeroLabel(RATING_MAX)}
             aria-pressed={value === 0}
             className={cn(
-              "mr-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors",
+              "shrink-0 rounded-md border px-2 py-1 text-xs font-medium transition-colors",
               value === 0
                 ? "border-primary bg-primary/10 text-primary"
                 : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground",
@@ -225,7 +227,7 @@ export function RatingInput({
               return (
                 <div
                   key={starIndex}
-                  className="relative inline-flex size-6 items-center justify-center sm:size-7"
+                  className="relative inline-flex h-10 w-8 items-center justify-center"
                 >
                   <StarGlyph
                     fill={fill}
@@ -276,6 +278,8 @@ export function RatingInput({
 
         <Input
           id={resolvedId}
+          aria-invalid={errorId ? true : undefined}
+          aria-describedby={errorId}
           type="number"
           inputMode="decimal"
           min={RATING_MIN}
@@ -288,7 +292,7 @@ export function RatingInput({
           disabled={disabled}
           placeholder="0.0"
           aria-label={`${label} numeric input`}
-          className="h-10 w-20 shrink-0 text-center font-medium tabular-nums"
+          className="col-start-2 row-start-2 h-10 w-full max-w-20 justify-self-center text-center font-medium tabular-nums"
         />
       </div>
     </div>

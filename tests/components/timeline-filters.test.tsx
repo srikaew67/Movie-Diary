@@ -33,15 +33,21 @@ describe("TimelineFilters", () => {
     expect(screen.getByLabelText(/genre/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/min score/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/max score/i)).toBeInTheDocument();
-    expect(screen.queryByLabelText(/who rated higher/i)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /filters/i })).toBeInTheDocument();
+    expect(
+      screen.queryByLabelText(/who rated higher/i),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /filters/i }),
+    ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /clear filters/i }),
     ).not.toBeInTheDocument();
   });
 
-  it("updates URL query params on search submit, preserves view, and resets page", async () => {
-    mockUseSearchParams.mockReturnValue(new URLSearchParams("view=list&page=3"));
+  it("updates URL query params on search submit, drops legacy view, and resets page", async () => {
+    mockUseSearchParams.mockReturnValue(
+      new URLSearchParams("view=list&page=3"),
+    );
     const user = userEvent.setup();
 
     render(
@@ -58,12 +64,14 @@ describe("TimelineFilters", () => {
     const pushedUrl = mockPush.mock.calls[0]?.[0] as string;
     const pushedParams = new URLSearchParams(pushedUrl.split("?")[1] ?? "");
     expect(pushedParams.get("q")).toBe("Past Lives");
-    expect(pushedParams.get("view")).toBe("list");
+    expect(pushedParams.get("view")).toBeNull();
     expect(pushedParams.has("page")).toBe(false);
   });
 
-  it("updates year, genre, minScore, and maxScore query params while preserving view and resetting page", async () => {
-    mockUseSearchParams.mockReturnValue(new URLSearchParams("view=list&page=4"));
+  it("updates year, genre, minScore, and maxScore query params and resets page", async () => {
+    mockUseSearchParams.mockReturnValue(
+      new URLSearchParams("view=list&page=4"),
+    );
     const user = userEvent.setup();
 
     render(
@@ -74,17 +82,17 @@ describe("TimelineFilters", () => {
     );
 
     await user.selectOptions(screen.getByLabelText(/watched year/i), "2026");
-    expect(mockPush).toHaveBeenLastCalledWith("/?view=list&year=2026");
+    expect(mockPush).toHaveBeenLastCalledWith("/?year=2026");
 
     await user.selectOptions(screen.getByLabelText(/genre/i), "Sci-Fi");
-    expect(mockPush).toHaveBeenLastCalledWith("/?view=list&genre=Sci-Fi");
+    expect(mockPush).toHaveBeenLastCalledWith("/?genre=Sci-Fi");
 
     const minScoreInput = screen.getByLabelText(/min score/i);
     fireEvent.change(minScoreInput, { target: { value: "3.5" } });
     fireEvent.blur(minScoreInput);
 
     await waitFor(() => {
-      expect(mockPush).toHaveBeenLastCalledWith("/?view=list&minScore=3.5");
+      expect(mockPush).toHaveBeenLastCalledWith("/?minScore=3.5");
     });
 
     const maxScoreInput = screen.getByLabelText(/max score/i);
@@ -92,11 +100,11 @@ describe("TimelineFilters", () => {
     fireEvent.blur(maxScoreInput);
 
     await waitFor(() => {
-      expect(mockPush).toHaveBeenLastCalledWith("/?view=list&maxScore=4.5");
+      expect(mockPush).toHaveBeenLastCalledWith("/?maxScore=4.5");
     });
   });
 
-  it("shows Clear filters button when filters are active and clears all filters while preserving view", async () => {
+  it("shows Clear filters button when filters are active and clears all filters", async () => {
     mockUseSearchParams.mockReturnValue(
       new URLSearchParams(
         "view=list&page=2&q=mood&year=2026&genre=Drama&minScore=3&maxScore=5",
@@ -114,7 +122,7 @@ describe("TimelineFilters", () => {
     const clearBtn = screen.getByRole("button", { name: /clear filters/i });
     await user.click(clearBtn);
 
-    expect(mockPush).toHaveBeenCalledWith("/?view=list");
+    expect(mockPush).toHaveBeenCalledWith("/");
   });
 
   it("triggers debounced minScore and search updates immediately after clicking Clear filters when those fields were already empty", async () => {
@@ -206,7 +214,6 @@ describe("TimelineFilters", () => {
         page={1}
         totalPages={0}
         totalCount={0}
-        view="list"
         hasActiveFilters={true}
       />,
     );
@@ -215,6 +222,6 @@ describe("TimelineFilters", () => {
       screen.getByRole("heading", { name: /no matching movies found/i }),
     ).toBeInTheDocument();
     const showAllLink = screen.getByRole("link", { name: /show all movies/i });
-    expect(showAllLink).toHaveAttribute("href", "/?view=list");
+    expect(showAllLink).toHaveAttribute("href", "/");
   });
 });

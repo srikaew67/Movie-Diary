@@ -22,7 +22,8 @@ import { MAX_ENTRY_PHOTOS } from "@/lib/storage-shared";
 
 export interface EntryMetadataFieldsProps {
   idPrefix?: string;
-  detailsDescription: string;
+  detailsDescription?: string;
+  dateError?: string;
   watchedOn: string;
   onWatchedOnChange: (value: string) => void;
   watchedWhere: string;
@@ -52,6 +53,7 @@ export interface EntryMetadataFieldsProps {
 export function EntryMetadataFields({
   idPrefix = "",
   detailsDescription,
+  dateError,
   watchedOn,
   onWatchedOnChange,
   watchedWhere,
@@ -82,8 +84,14 @@ export function EntryMetadataFields({
     <>
       <Card>
         <CardHeader>
-          <CardTitle>{COPY.entryForm.step2Title}</CardTitle>
-          <CardDescription>{detailsDescription}</CardDescription>
+          <CardTitle>
+            {idPrefix
+              ? COPY.entryForm.editDetailsTitle
+              : COPY.entryForm.step3Title}
+          </CardTitle>
+          {detailsDescription && (
+            <CardDescription>{detailsDescription}</CardDescription>
+          )}
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -100,9 +108,22 @@ export function EntryMetadataFields({
                 name="watched_on"
                 type="date"
                 required
+                aria-invalid={dateError ? true : undefined}
+                aria-describedby={
+                  dateError ? watchedOnId + "-error" : undefined
+                }
                 value={watchedOn}
                 onChange={(event) => onWatchedOnChange(event.target.value)}
               />
+              {dateError && (
+                <p
+                  role="alert"
+                  id={watchedOnId + "-error"}
+                  className="text-sm text-destructive"
+                >
+                  {dateError}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -116,6 +137,7 @@ export function EntryMetadataFields({
               <Input
                 id={watchedWhereId}
                 name="watched_where"
+                maxLength={200}
                 value={watchedWhere}
                 onChange={(event) => onWatchedWhereChange(event.target.value)}
                 placeholder={COPY.entryForm.watchedWherePlaceholder}
@@ -134,23 +156,10 @@ export function EntryMetadataFields({
             <Input
               id={occasionId}
               name="occasion"
+              maxLength={200}
               value={occasion}
               onChange={(event) => onOccasionChange(event.target.value)}
               placeholder={COPY.entryForm.occasionPlaceholder}
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor={sharedNoteId}>
-              {COPY.entryForm.sharedNoteLabel}
-            </Label>
-            <Textarea
-              id={sharedNoteId}
-              name="shared_note"
-              rows={sharedNoteRows}
-              value={sharedNote}
-              onChange={(event) => onSharedNoteChange(event.target.value)}
-              placeholder={COPY.entryForm.sharedNotePlaceholder}
             />
           </div>
 
@@ -182,9 +191,24 @@ export function EntryMetadataFields({
       <Card>
         <CardHeader>
           <CardTitle>{photosTitle}</CardTitle>
-          <CardDescription>{COPY.entryForm.step3Desc}</CardDescription>
+          <CardDescription>{COPY.entryForm.step4Desc}</CardDescription>
         </CardHeader>
-        <CardContent className={beforePhotoUploader ? "space-y-4" : undefined}>
+        <CardContent className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor={sharedNoteId}>
+              {COPY.entryForm.sharedNoteLabel}
+            </Label>
+            <Textarea
+              id={sharedNoteId}
+              name="shared_note"
+              maxLength={5000}
+              rows={sharedNoteRows}
+              value={sharedNote}
+              onChange={(event) => onSharedNoteChange(event.target.value)}
+              placeholder={COPY.entryForm.sharedNotePlaceholder}
+            />
+          </div>
+
           {beforePhotoUploader}
 
           <PhotoUploader

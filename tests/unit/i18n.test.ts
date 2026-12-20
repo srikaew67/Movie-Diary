@@ -19,7 +19,7 @@ describe("COPY dictionary & date formatting", () => {
     expect(COPY.entryDetail.logRewatch).toBe("Save a rewatch");
     expect(COPY.entryDetail.addSharedMemory).toBe("Add one");
     expect(COPY.entryDetail.managePhotos).toBe("Manage photos");
-    expect(COPY.entryForm.step2Title).toBe("2. Memory details");
+    expect(COPY.entryForm.step2Title).toBe("2. Your rating (optional)");
     expect(COPY.explore.logMovie).toBe("Save memory");
     expect(COPY.explore.subtitle).toBe(
       "Browse trending films, series, theater releases, and genres — add to Watchlist or save a memory in one tap.",

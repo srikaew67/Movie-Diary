@@ -15,6 +15,19 @@ beforeAll(() => {
 });
 
 describe("RatingInput", () => {
+  it("associates the numeric input with its validation message", () => {
+    render(
+      <>
+        <RatingInput value={null} onChange={vi.fn()} errorId="score-error" />
+        <p id="score-error">Choose a score.</p>
+      </>,
+    );
+
+    const input = screen.getByRole("spinbutton");
+    expect(input).toBeInvalid();
+    expect(input).toHaveAccessibleDescription("Choose a score.");
+  });
+
   it("increments and decrements by 0.5 step and displays X.X / 5", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();

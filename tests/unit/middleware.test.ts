@@ -48,6 +48,8 @@ describe("auth route protection proxy", () => {
   it.each([
     ["/api/tmdb/search?q=alien", false],
     ["/api/tmdb/explore/", false],
+    ["/api/tmdb/details?type=movie&id=10", false],
+    ["/api/tmdb/details/other", true],
     ["/api/tmdb/explore/other", true],
     ["/api/export", true],
     ["/", true],

@@ -90,7 +90,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
 export const config = {
   matcher: [
-    // The two TMDB Route Handlers authenticate and can refresh their own cookies.
-    "/((?!api/tmdb/(?:search|explore)/?$|_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|manifest.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    // TMDB Route Handlers authenticate and can refresh their own cookies.
+    "/((?!api/tmdb/(?:search|explore|details)/?$|_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|manifest.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };

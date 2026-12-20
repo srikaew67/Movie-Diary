@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 const mockUseSearchParams = vi.fn(() => new URLSearchParams("q=mood"));
@@ -53,13 +53,7 @@ describe("TimelineList", () => {
     ];
 
     render(
-      <TimelineList
-        entries={entries}
-        page={1}
-        totalPages={1}
-        totalCount={3}
-        view="grid"
-      />,
+      <TimelineList entries={entries} page={1} totalPages={1} totalCount={3} />,
     );
 
     const decemberHeading = screen.getByRole("heading", {
@@ -93,8 +87,10 @@ describe("TimelineList", () => {
     ).toBeInTheDocument();
   });
 
-  it("renders view toggle links preserving existing searchParams and updating ?view=", () => {
-    mockUseSearchParams.mockReturnValue(new URLSearchParams("q=mood&page=2"));
+  it("always renders the grid without a toggle and drops legacy view from pagination", () => {
+    mockUseSearchParams.mockReturnValue(
+      new URLSearchParams("view=list&page=2&q=film"),
+    );
     const entries = [makeEntry("e1", "Past Lives", "2026-12-04")];
 
     render(
@@ -103,97 +99,34 @@ describe("TimelineList", () => {
         page={2}
         totalPages={3}
         totalCount={45}
-        view="grid"
       />,
     );
 
-    const gridLink = screen.getByRole("link", { name: /grid view/i });
-    const listLink = screen.getByRole("link", { name: /list view/i });
-
-    expect(gridLink).toHaveAttribute("aria-current", "true");
-    expect(listLink).not.toHaveAttribute("aria-current", "true");
-    expect(listLink.getAttribute("href")).toContain("q=mood");
-    expect(listLink.getAttribute("href")).toContain("view=list");
-  });
-
-  it("toggles between grid and list immediately via shallow URL update without server navigation", () => {
-    mockUseSearchParams.mockReturnValue(new URLSearchParams("q=mood&page=2"));
-    const replaceStateSpy = vi.spyOn(window.history, "replaceState");
-    const entries = [makeEntry("e1", "Past Lives", "2026-12-04")];
-
-    try {
-      const { container } = render(
-        <TimelineList
-          entries={entries}
-          page={2}
-          totalPages={3}
-          totalCount={45}
-          view="grid"
-        />,
-      );
-
-      expect(
-        container.querySelector(".grid.grid-cols-2.gap-4"),
-      ).not.toBeNull();
-
-      const listLink = screen.getByRole("link", { name: /list view/i });
-      fireEvent.click(listLink);
-
-      expect(listLink).toHaveAttribute("aria-current", "true");
-      expect(
-        screen.getByRole("link", { name: /grid view/i }),
-      ).not.toHaveAttribute("aria-current", "true");
-      expect(container.querySelector(".grid.grid-cols-2.gap-4")).toBeNull();
-      expect(container.querySelector(".flex.flex-col.gap-3")).not.toBeNull();
-      expect(replaceStateSpy).toHaveBeenCalledWith(
-        window.history.state,
-        "",
-        "/?q=mood&page=2&view=list",
-      );
-      expect(
-        screen.getByRole("link", { name: /next/i }).getAttribute("href"),
-      ).toContain("view=list");
-    } finally {
-      replaceStateSpy.mockRestore();
-    }
-  });
-
-  it("renders pagination controls when totalPages > 1 and preserves view param", () => {
-    mockUseSearchParams.mockReturnValue(new URLSearchParams("view=list&page=2"));
-    const entries = [makeEntry("e1", "Past Lives", "2026-12-04")];
-
-    render(
-      <TimelineList
-        entries={entries}
-        page={2}
-        totalPages={3}
-        totalCount={45}
-        view="list"
-      />,
+    expect(
+      screen.queryByRole("group", { name: "Timeline view mode" }),
+    ).toBeNull();
+    expect(screen.getByTestId("entry-card").parentElement).toHaveClass(
+      "grid",
+      "grid-cols-2",
+      "sm:grid-cols-3",
+      "lg:grid-cols-4",
     );
-
     expect(screen.getByText("Page 2 of 3")).toBeInTheDocument();
 
     const prevLink = screen.getByRole("link", { name: /previous/i });
     const nextLink = screen.getByRole("link", { name: /next/i });
 
     expect(prevLink.getAttribute("href")).toContain("page=1");
-    expect(prevLink.getAttribute("href")).toContain("view=list");
+    expect(prevLink.getAttribute("href")).toContain("q=film");
     expect(nextLink.getAttribute("href")).toContain("page=3");
-    expect(nextLink.getAttribute("href")).toContain("view=list");
+    expect(nextLink.getAttribute("href")).not.toContain("view=");
   });
 
   it("renders warm empty state with CTA to /entries/new when there are 0 entries", () => {
     mockUseSearchParams.mockReturnValue(new URLSearchParams());
 
     render(
-      <TimelineList
-        entries={[]}
-        page={1}
-        totalPages={0}
-        totalCount={0}
-        view="grid"
-      />,
+      <TimelineList entries={[]} page={1} totalPages={0} totalCount={0} />,
     );
 
     expect(screen.getByText(/no movies logged yet/i)).toBeInTheDocument();

@@ -3,13 +3,7 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  Film,
-  Loader2,
-  PenLine,
-  Search,
-} from "lucide-react";
+import { ArrowLeft, Film, Loader2, PenLine, Search } from "lucide-react";
 
 import { createEntryAction } from "@/app/(app)/entries/actions";
 import { EntryMetadataFields } from "@/components/entries/entry-metadata-fields";
@@ -160,28 +154,54 @@ export function NewEntryForm({
           : "Could not reach TMDB search — enter the movie details manually below.",
       );
       setManualTitle(query);
+      setInvalid(undefined);
       setMode("manual");
     },
   });
 
+  const entryFormId = React.useId();
+  const busy = isPending || isUploadingPhotos || isUploadingPoster;
+  const [invalid, setInvalid] = React.useState<string>();
+  const movieError =
+    invalid === "movie-search"
+      ? COPY.entryForm.selectMovie
+      : invalid === "manual-title"
+        ? COPY.entryForm.missingTitle
+        : undefined;
+  const movieProps = {
+    "aria-invalid": movieError ? true : undefined,
+    "aria-describedby": movieError ? "movie-error" : undefined,
+  };
+  const movieAlert = movieError && (
+    <p role="alert" id="movie-error" className="text-sm text-destructive">
+      {movieError}
+    </p>
+  );
+
   const handleEntrySubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (savedEntryId || isPending) return;
+    if (savedEntryId || busy) return;
     setSubmitError(null);
-
-    if (mode === "tmdb" && !selectedTmdbMovie) {
-      setSubmitError(
-        "Please select a movie from search results or switch to manual entry.",
-      );
+    const field =
+      mode === "tmdb" && !selectedTmdbMovie
+        ? "movie-search"
+        : mode === "manual" && !manualTitle.trim()
+          ? "manual-title"
+          : score === null && ratingNote.trim()
+            ? "entry-score"
+            : !watchedOn
+              ? "watched-on"
+              : undefined;
+    setInvalid(field);
+    if (field) {
+      document.getElementById(field)?.focus();
       return;
     }
 
+    if (!event.currentTarget.reportValidity()) return;
+
     let manualPayload = null;
     if (mode === "manual") {
-      if (!manualTitle.trim()) {
-        setSubmitError("Please enter a movie title.");
-        return;
-      }
       const parsedYear = manualYear.trim() ? Number(manualYear.trim()) : null;
       const parsedRuntime = manualRuntime.trim()
         ? Number(manualRuntime.trim())
@@ -291,6 +311,7 @@ export function NewEntryForm({
                 onClick={() => {
                   cancelSearch();
                   setSelectedTmdbMovie(null);
+                  setInvalid(undefined);
                   setMode("manual");
                 }}
               >
@@ -304,6 +325,7 @@ export function NewEntryForm({
                 size="sm"
                 onClick={() => {
                   setFallbackNotice(null);
+                  setInvalid(undefined);
                   setMode("tmdb");
                 }}
               >
@@ -330,15 +352,15 @@ export function NewEntryForm({
                 posterPath={activeMovieCard.posterPath}
                 signedPosterUrl={activeMovieCard.signedPosterUrl}
                 title={activeMovieCard.title}
-                className="h-28 w-20"
+                className="h-20 w-14 sm:h-28 sm:w-20"
               />
               <div className="min-w-0 flex-1 space-y-1.5">
-                <div className="flex items-start justify-between gap-2">
+                <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <p className="text-xs font-medium tracking-wide text-primary uppercase">
                       {activeMovieCard.subtitle}
                     </p>
-                    <h2 className="font-heading text-lg font-semibold leading-snug">
+                    <h2 className="font-heading text-lg leading-snug font-semibold wrap-anywhere">
                       {activeMovieCard.title}
                       {activeMovieCard.year ? (
                         <span className="ml-1.5 font-sans text-sm font-normal text-muted-foreground">
@@ -353,6 +375,7 @@ export function NewEntryForm({
                     size="sm"
                     onClick={() => {
                       setSelectedTmdbMovie(null);
+                      setInvalid(undefined);
                       setMode("tmdb");
                     }}
                   >
@@ -380,6 +403,9 @@ export function NewEntryForm({
               <form onSubmit={handleSearchSubmit} className="flex gap-2">
                 <Input
                   type="search"
+                  id="movie-search"
+                  {...movieProps}
+                  onInput={() => setInvalid(undefined)}
                   value={searchQuery}
                   onChange={(event) =>
                     updateSearch(
@@ -410,6 +436,7 @@ export function NewEntryForm({
                   <span>{COPY.entryForm.searchBtn}</span>
                 </Button>
               </form>
+              {movieAlert}
 
               {searchError ? (
                 <p role="alert" className="text-sm text-destructive">
@@ -428,6 +455,7 @@ export function NewEntryForm({
                         type="button"
                         onClick={() => {
                           cancelSearch();
+                          setInvalid(undefined);
                           setSelectedTmdbMovie(movie);
                         }}
                         className="flex w-full items-start gap-3 rounded-xl border border-border bg-background/70 p-2.5 text-left transition-colors hover:border-primary/50 hover:bg-secondary/50"
@@ -442,7 +470,10 @@ export function NewEntryForm({
                               {movie.title}
                             </span>
                             {movie.mediaType === "tv" ? (
-                              <Badge variant="default" className="px-1.5 py-0 text-[10px]">
+                              <Badge
+                                variant="default"
+                                className="px-1.5 py-0 text-[10px]"
+                              >
                                 {COPY.entryCard.seriesBadge}
                               </Badge>
                             ) : null}
@@ -485,17 +516,22 @@ export function NewEntryForm({
                 </Label>
                 <Input
                   id="manual-title"
+                  {...movieProps}
+                  maxLength={300}
+                  onInput={() => setInvalid(undefined)}
                   value={manualTitle}
                   onChange={(event) => setManualTitle(event.target.value)}
                   placeholder="e.g. In the Mood for Love"
                   required={mode === "manual"}
                 />
+                {movieAlert}
               </div>
 
               <div className="space-y-1.5">
                 <Label htmlFor="manual-year">{COPY.entryForm.yearLabel}</Label>
                 <Input
                   id="manual-year"
+                  form={entryFormId}
                   type="number"
                   min={1888}
                   max={2100}
@@ -511,6 +547,7 @@ export function NewEntryForm({
                 </Label>
                 <Input
                   id="manual-runtime"
+                  form={entryFormId}
                   type="number"
                   min={1}
                   max={2000}
@@ -538,6 +575,7 @@ export function NewEntryForm({
                 </Label>
                 <Textarea
                   id="manual-overview"
+                  maxLength={4000}
                   rows={2}
                   value={manualOverview}
                   onChange={(event) => setManualOverview(event.target.value)}
@@ -560,41 +598,41 @@ export function NewEntryForm({
         </CardContent>
       </Card>
 
-      {/* Step 2 & 3: Diary details + optional initial rating */}
-      <form onSubmit={handleEntrySubmit} className="space-y-6">
-        <EntryMetadataFields
-          detailsDescription={COPY.entryForm.logSubtitle}
-          watchedOn={watchedOn}
-          onWatchedOnChange={setWatchedOn}
-          watchedWhere={watchedWhere}
-          onWatchedWhereChange={setWatchedWhere}
-          occasion={occasion}
-          onOccasionChange={setOccasion}
-          sharedNote={sharedNote}
-          onSharedNoteChange={setSharedNote}
-          blindRating={blindRating}
-          onBlindRatingChange={setBlindRating}
-          photosTitle={COPY.entryForm.step3Title}
-          photos={entryPhotos}
-          onPhotosChange={setEntryPhotos}
-          onUploadingPhotosChange={setIsUploadingPhotos}
-          disabled={isPending}
-        />
-
+      {/* Rating, watch details and memories */}
+      <form
+        id={entryFormId}
+        noValidate
+        onSubmit={handleEntrySubmit}
+        className="space-y-6"
+      >
         <Card>
           <CardHeader>
-            <CardTitle>{COPY.entryForm.step4Title}</CardTitle>
-            <CardDescription>{COPY.entryForm.step4Desc}</CardDescription>
+            <CardTitle>{COPY.entryForm.step2Title}</CardTitle>
+            <CardDescription>{COPY.entryForm.step2Desc}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <RatingInput
               value={score}
-              onChange={setScore}
+              id="entry-score"
+              errorId={invalid === "entry-score" ? "score-error" : undefined}
+              onChange={(value) => {
+                setScore(value);
+                if (invalid === "entry-score") setInvalid(undefined);
+              }}
               allowClear
               name="score"
               label={COPY.ratingForm.yourScore}
             />
 
+            {invalid === "entry-score" && (
+              <p
+                role="alert"
+                id="score-error"
+                className="text-sm text-destructive"
+              >
+                {COPY.entryForm.missingScore}
+              </p>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="rating-note">
                 {COPY.ratingForm.yourPersonalNote}
@@ -602,6 +640,10 @@ export function NewEntryForm({
               <Textarea
                 id="rating-note"
                 name="rating_note"
+                maxLength={2000}
+                onInput={() => {
+                  if (invalid === "entry-score") setInvalid(undefined);
+                }}
                 rows={3}
                 value={ratingNote}
                 onChange={(event) => setRatingNote(event.target.value)}
@@ -610,6 +652,30 @@ export function NewEntryForm({
             </div>
           </CardContent>
         </Card>
+
+        <EntryMetadataFields
+          dateError={
+            invalid === "watched-on" ? COPY.entryForm.missingDate : undefined
+          }
+          watchedOn={watchedOn}
+          onWatchedOnChange={(value) => {
+            setWatchedOn(value);
+            if (invalid === "watched-on") setInvalid(undefined);
+          }}
+          watchedWhere={watchedWhere}
+          onWatchedWhereChange={setWatchedWhere}
+          occasion={occasion}
+          onOccasionChange={setOccasion}
+          sharedNote={sharedNote}
+          onSharedNoteChange={setSharedNote}
+          blindRating={blindRating}
+          onBlindRatingChange={setBlindRating}
+          photosTitle={COPY.entryForm.step4Title}
+          photos={entryPhotos}
+          onPhotosChange={setEntryPhotos}
+          onUploadingPhotosChange={setIsUploadingPhotos}
+          disabled={isPending}
+        />
 
         {submitError ? (
           <div
@@ -628,7 +694,7 @@ export function NewEntryForm({
           </div>
         ) : null}
 
-        <div className="flex items-center justify-end gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-3">
           {onCancel ? (
             <Button type="button" variant="outline" onClick={onCancel}>
               {COPY.entryForm.cancel}
@@ -640,12 +706,7 @@ export function NewEntryForm({
           )}
           <Button
             type="submit"
-            disabled={
-              Boolean(savedEntryId) ||
-              isPending ||
-              isUploadingPoster ||
-              isUploadingPhotos
-            }
+            disabled={Boolean(savedEntryId) || busy}
             className="min-w-36"
           >
             {isPending ? (

@@ -201,22 +201,6 @@ describe("EntryCard", () => {
     );
   });
 
-  it("supports both grid and list view variants", () => {
-    const entry = makeEntry();
-    const { rerender } = render(<EntryCard entry={entry} view="grid" />);
-
-    expect(screen.getByTestId("entry-card")).toHaveAttribute(
-      "data-view",
-      "grid",
-    );
-
-    rerender(<EntryCard entry={entry} view="list" />);
-    expect(screen.getByTestId("entry-card")).toHaveAttribute(
-      "data-view",
-      "list",
-    );
-  });
-
   it("places owner rating on row 1 and partner rating on row 2 even when partner is logged in", () => {
     const entry = makeEntry({
       ownerUserId: "user-owner",

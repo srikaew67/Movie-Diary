@@ -7,10 +7,21 @@ import { useRouter } from "next/navigation";
 import { CheckCircle2, Clock, Film, Loader2, Trash2 } from "lucide-react";
 
 import { removeFromWatchlistAction } from "@/app/(app)/watchlist/actions";
+import { MovieDetailContent } from "@/components/explore/explore-detail-dialog";
 import { TmdbRatingBadge } from "@/components/imdb-badge";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { COPY } from "@/lib/copy";
 import { getTmdbPosterUrl } from "@/lib/tmdb";
 import { resolveAccentColor } from "@/lib/utils";
@@ -30,13 +41,34 @@ export function WatchlistCard({ item }: WatchlistCardProps) {
   const [isPending, startTransition] = React.useTransition();
 
   const posterUrl = getTmdbPosterUrl(item.movie.poster_path, "w342");
-  const addedByName =
-    item.addedByProfile?.display_name?.trim() || "Member";
+  const addedByName = item.addedByProfile?.display_name?.trim() || "Member";
   const accentColor = resolveAccentColor(
     item.addedByProfile?.accent_color,
     "#a84b2f",
   );
   const genres = (item.movie.genres ?? []).slice(0, 4);
+
+  const movie = React.useMemo(
+    () => ({
+      tmdbId: item.movie.tmdb_id,
+      mediaType: item.movie.media_type,
+      title: item.movie.title,
+      originalTitle: item.movie.original_title,
+      year: item.movie.year,
+      genres: item.movie.genres ?? [],
+      runtimeMin: item.movie.runtime_min,
+      overview: item.movie.overview,
+      posterPath: item.movie.poster_path,
+      tmdbRating: item.movie.tmdb_rating,
+    }),
+    [item.movie],
+  );
+  const watchedLink = (
+    <Link href={`/entries/new?movieId=${item.movie_id}&watchlistId=${item.id}`}>
+      <CheckCircle2 className="size-4" aria-hidden="true" />
+      <span>{COPY.watchlist.markAsWatched}</span>
+    </Link>
+  );
 
   const handleRemove = () => {
     setError(null);
@@ -53,7 +85,7 @@ export function WatchlistCard({ item }: WatchlistCardProps) {
   return (
     <article
       data-testid="watchlist-card"
-      className="flex flex-col gap-4 rounded-xl border border-border/90 bg-card p-4 text-card-foreground shadow-xs transition-colors hover:border-primary/35 sm:flex-row sm:items-start"
+      className="relative isolate flex flex-col gap-4 rounded-xl border border-border/90 bg-card p-4 text-card-foreground shadow-xs transition-colors hover:border-primary/35 sm:flex-row sm:items-start"
     >
       {posterUrl ? (
         <div className="relative aspect-[2/3] w-24 shrink-0 overflow-hidden rounded-lg border border-border/80 bg-muted sm:w-28">
@@ -79,12 +111,26 @@ export function WatchlistCard({ item }: WatchlistCardProps) {
         </div>
       )}
 
+      <Dialog>
+        <DialogTrigger asChild>
+          <button
+            type="button"
+            aria-label={COPY.explore.detailsFor(movie.title)}
+            className="absolute inset-0 z-10 cursor-pointer rounded-xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          />
+        </DialogTrigger>
+        <MovieDetailContent movie={movie}>
+          <Button asChild className="min-h-11 gap-1.5">
+            {watchedLink}
+          </Button>
+        </MovieDetailContent>
+      </Dialog>
       <div className="flex min-w-0 flex-1 flex-col justify-between gap-3">
         <div className="space-y-2">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-baseline gap-2">
-                <h2 className="font-heading text-xl font-semibold leading-snug tracking-tight text-foreground">
+                <h2 className="font-heading text-xl leading-snug font-semibold tracking-tight text-foreground">
                   {item.movie.title}
                 </h2>
                 {item.movie.year ? (
@@ -158,30 +204,51 @@ export function WatchlistCard({ item }: WatchlistCardProps) {
         ) : null}
 
         <div className="flex flex-wrap items-center gap-2 pt-1">
-          <Button asChild size="sm" className="gap-1.5">
-            <Link
-              href={`/entries/new?movieId=${item.movie_id}&watchlistId=${item.id}`}
-            >
-              <CheckCircle2 className="size-4" aria-hidden="true" />
-              <span>{COPY.watchlist.markAsWatched}</span>
-            </Link>
+          <Button asChild size="sm" className="relative z-20 gap-1.5">
+            {watchedLink}
           </Button>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={isPending}
-            onClick={handleRemove}
-            className="gap-1.5 text-muted-foreground hover:text-destructive"
-          >
-            {isPending ? (
-              <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-            ) : (
-              <Trash2 className="size-3.5" aria-hidden="true" />
-            )}
-            <span>{COPY.watchlist.remove}</span>
-          </Button>
+          <Dialog>
+            <DialogTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isPending}
+                className="relative z-20 gap-1.5 text-muted-foreground hover:text-destructive"
+              >
+                {isPending ? (
+                  <Loader2
+                    className="size-3.5 animate-spin"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Trash2 className="size-3.5" aria-hidden="true" />
+                )}
+                <span>{COPY.watchlist.remove}</span>
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>
+                  {COPY.watchlist.removeTitle(item.movie.title)}
+                </DialogTitle>
+                <DialogDescription>
+                  {COPY.watchlist.removeDesc}
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <DialogClose asChild>
+                  <Button variant="outline">{COPY.entryForm.cancel}</Button>
+                </DialogClose>
+                <DialogClose asChild>
+                  <Button variant="destructive" onClick={handleRemove}>
+                    {COPY.watchlist.confirmRemove}
+                  </Button>
+                </DialogClose>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         </div>
       </div>
     </article>

@@ -15,6 +15,8 @@ export {
 } from "./genres";
 export {
   buildImdbUrl,
+  getExploreDetails,
+  type ExploreDetails,
   exploreTmdbMovies,
   getTmdbMovieDetails,
   getTmdbPosterUrl,

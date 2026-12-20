@@ -80,7 +80,7 @@ export function LogMovieProvider({
     <LogMovieModalContext.Provider value={contextValue}>
       {children}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto bg-background p-6 sm:max-w-2xl">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto bg-background p-3 sm:max-w-2xl sm:p-6">
           <DialogHeader>
             <DialogTitle className="font-heading text-2xl font-semibold tracking-tight">
               {COPY.entryForm.logTitle}

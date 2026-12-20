@@ -1,16 +1,8 @@
 "use client";
 
-import { useState, type MouseEvent } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Film,
-  LayoutGrid,
-  List,
-  PlusCircle,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, Film, PlusCircle } from "lucide-react";
 
 import { EntryCard } from "@/components/entry-card";
 import { LogMovieTrigger } from "@/components/log-movie-dialog";
@@ -18,14 +10,12 @@ import { Button } from "@/components/ui/button";
 import { COPY } from "@/lib/copy";
 import { formatMonthYearLabel, parseIsoDate } from "@/lib/date";
 import type { DiaryEntry } from "@/lib/entries";
-import { cn } from "@/lib/utils";
 
 export interface TimelineListProps {
   entries: DiaryEntry[];
   page: number;
   totalPages: number;
   totalCount?: number;
-  view?: "grid" | "list";
   hasActiveFilters?: boolean;
 }
 
@@ -67,6 +57,7 @@ function buildTimelineHref(
   updates: Record<string, string | null>,
 ): string {
   const nextParams = new URLSearchParams(currentParams?.toString() ?? "");
+  nextParams.delete("view");
 
   for (const [key, value] of Object.entries(updates)) {
     if (value === null || value === "") {
@@ -82,58 +73,19 @@ function buildTimelineHref(
 
 /**
  * Renders the paginated diary timeline grouped by Month/Year (using timezone-safe
- * calendar parsing), with a URL-synced grid/list view toggle and warm empty state.
+ * calendar parsing), with a responsive grid and warm empty state.
  */
 export function TimelineList({
   entries,
   page,
   totalPages,
   totalCount,
-  view = "grid",
   hasActiveFilters = false,
 }: TimelineListProps) {
   const pathname = usePathname() ?? "/";
   const searchParams = useSearchParams();
-  const urlViewParam = searchParams?.get("view");
-  const syncedView: "grid" | "list" =
-    urlViewParam === "list" ? "list" : urlViewParam === "grid" ? "grid" : view;
-
-  const [prevSyncedView, setPrevSyncedView] = useState<"grid" | "list">(syncedView);
-  const [activeView, setActiveView] = useState<"grid" | "list">(syncedView);
-
-  if (syncedView !== prevSyncedView) {
-    setPrevSyncedView(syncedView);
-    setActiveView(syncedView);
-  }
-
   const resolvedTotal = totalCount ?? entries.length;
   const groups = groupEntriesByMonth(entries, COPY.home.unknownDate);
-
-  const gridHref = buildTimelineHref(pathname, searchParams, { view: "grid" });
-  const listHref = buildTimelineHref(pathname, searchParams, { view: "list" });
-
-  function handleViewToggle(
-    event: MouseEvent<HTMLAnchorElement>,
-    nextView: "grid" | "list",
-    nextHref: string,
-  ) {
-    if (
-      event.button !== 0 ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey
-    ) {
-      return;
-    }
-
-    event.preventDefault();
-    setActiveView(nextView);
-
-    if (typeof window !== "undefined") {
-      window.history.replaceState(window.history.state, "", nextHref);
-    }
-  }
 
   if (entries.length === 0) {
     if (resolvedTotal > 0 && page > 1) {
@@ -147,7 +99,9 @@ export function TimelineList({
             You&apos;ve reached beyond the last memory in your diary.
           </p>
           <Button asChild className="mt-6">
-            <Link href={buildTimelineHref(pathname, searchParams, { page: "1" })}>
+            <Link
+              href={buildTimelineHref(pathname, searchParams, { page: "1" })}
+            >
               Back to page 1
             </Link>
           </Button>
@@ -204,57 +158,16 @@ export function TimelineList({
 
   const prevHref = buildTimelineHref(pathname, searchParams, {
     page: String(Math.max(1, page - 1)),
-    view: activeView,
   });
   const nextHref = buildTimelineHref(pathname, searchParams, {
     page: String(page + 1),
-    view: activeView,
   });
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-3">
-        <p className="text-sm text-muted-foreground">
-          {COPY.home.showingFilms(entries.length, resolvedTotal)}
-        </p>
-
-        <div
-          role="group"
-          aria-label="Timeline view mode"
-          className="inline-flex items-center rounded-lg border border-border bg-card p-1"
-        >
-          <Link
-            href={gridHref}
-            onClick={(event) => handleViewToggle(event, "grid", gridHref)}
-            aria-label={COPY.home.gridView}
-            aria-current={activeView === "grid" ? "true" : undefined}
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
-              activeView === "grid"
-                ? "bg-secondary text-foreground shadow-2xs"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <LayoutGrid className="size-3.5" aria-hidden="true" />
-            <span>Grid</span>
-          </Link>
-          <Link
-            href={listHref}
-            onClick={(event) => handleViewToggle(event, "list", listHref)}
-            aria-label={COPY.home.listView}
-            aria-current={activeView === "list" ? "true" : undefined}
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
-              activeView === "list"
-                ? "bg-secondary text-foreground shadow-2xs"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <List className="size-3.5" aria-hidden="true" />
-            <span>List</span>
-          </Link>
-        </div>
-      </div>
+      <p className="border-b border-border/70 pb-3 text-sm text-muted-foreground">
+        {COPY.home.showingFilms(entries.length, resolvedTotal)}
+      </p>
 
       <div className="space-y-10">
         {groups.map((group) => {
@@ -277,15 +190,9 @@ export function TimelineList({
                 </span>
               </div>
 
-              <div
-                className={cn(
-                  activeView === "list"
-                    ? "flex flex-col gap-3"
-                    : "grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4",
-                )}
-              >
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
                 {group.entries.map((entry) => (
-                  <EntryCard key={entry.id} entry={entry} view={activeView} />
+                  <EntryCard key={entry.id} entry={entry} />
                 ))}
               </div>
             </section>

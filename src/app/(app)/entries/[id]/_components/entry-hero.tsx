@@ -20,6 +20,7 @@ import { COPY } from "@/lib/copy";
 import { formatWatchedDate } from "@/lib/date";
 
 export interface EntryHeroProps {
+  inDialog?: boolean;
   entryId: string;
   movieId: string;
   movieTitle: string;
@@ -42,6 +43,7 @@ export interface EntryHeroProps {
  * Top action bar and hero summary card for an individual diary entry.
  */
 export function EntryHero({
+  inDialog,
   entryId,
   movieId,
   movieTitle,
@@ -62,13 +64,15 @@ export function EntryHero({
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ArrowLeft className="size-4" aria-hidden="true" />
-          <span>{COPY.entryDetail.backToDiary}</span>
-        </Link>
+        {!inDialog && (
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            <span>{COPY.entryDetail.backToDiary}</span>
+          </Link>
+        )}
 
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" asChild>

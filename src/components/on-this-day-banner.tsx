@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import { EntryLink } from "@/components/entry-dialog";
 import { Calendar, Film, Lock, Sparkles } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -114,9 +114,9 @@ export function OnThisDayBanner({ entries }: OnThisDayBannerProps) {
             COPY.entryDetail.coViewerFallback;
 
           return (
-            <Link
+            <EntryLink
               key={entry.id}
-              href={`/entries/${entry.id}`}
+              id={entry.id}
               className="group flex items-center gap-3.5 rounded-xl border border-border/80 bg-card/90 p-3 transition-all hover:border-primary/45 hover:shadow-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               {posterUrl ? (
@@ -174,7 +174,7 @@ export function OnThisDayBanner({ entries }: OnThisDayBannerProps) {
                   />
                 </div>
               </div>
-            </Link>
+            </EntryLink>
           );
         })}
       </div>

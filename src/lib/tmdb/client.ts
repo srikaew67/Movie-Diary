@@ -484,3 +484,17 @@ export async function getTmdbMovieDetails(
 
   return normalizeTmdbMovie(data, mediaType);
 }
+
+export async function getExploreDetails(id: number, type: TmdbMediaType) {
+  const raw = await fetchTmdbJson<RawTmdbMovie>(
+    `/${type}/${id}`,
+    { language: "en-US" },
+    DETAIL_REVALIDATE_SECONDS,
+  );
+  return {
+    runtimeMin: normalizeTmdbMovie(raw, type).runtimeMin,
+    date: (type === "tv" ? raw.first_air_date : raw.release_date) || null,
+  };
+}
+
+export type ExploreDetails = Awaited<ReturnType<typeof getExploreDetails>>;

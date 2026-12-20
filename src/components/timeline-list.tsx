@@ -94,7 +94,6 @@ export function TimelineList({
 }: TimelineListProps) {
   const pathname = usePathname() ?? "/";
   const searchParams = useSearchParams();
-  const timeline = searchParams.toString();
   const urlViewParam = searchParams?.get("view");
   const syncedView: "grid" | "list" =
     urlViewParam === "list" ? "list" : urlViewParam === "grid" ? "grid" : view;
@@ -202,6 +201,10 @@ export function TimelineList({
       </section>
     );
   }
+
+  const timelineParams = new URLSearchParams(searchParams.toString());
+  if (activeView === "list" || urlViewParam) timelineParams.set("view", activeView);
+  const timeline = timelineParams.toString();
 
   const prevHref = buildTimelineHref(pathname, searchParams, {
     page: String(Math.max(1, page - 1)),

@@ -141,6 +141,10 @@ describe("TimelineList", () => {
 
       const listLink = screen.getByRole("link", { name: /list view/i });
       fireEvent.click(listLink);
+      expect(screen.getByTestId("entry-card")).toHaveAttribute(
+        "href",
+        "/entries/e1?timeline=q%3Dmood%26page%3D2%26view%3Dlist",
+      );
 
       expect(listLink).toHaveAttribute("aria-current", "true");
       expect(

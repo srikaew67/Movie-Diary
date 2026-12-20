@@ -28,6 +28,7 @@ export interface ProfileMenuUser {
 
 export interface ProfileMenuToggleProps {
   initialUser?: ProfileMenuUser;
+  onNavigate?: (event: { preventDefault(): void }) => void;
   className?: string;
 }
 
@@ -51,6 +52,7 @@ const MENU_ITEM_CLASS =
  */
 export function ProfileMenuToggle({
   initialUser,
+  onNavigate,
   className,
 }: ProfileMenuToggleProps) {
   const [open, setOpen] = React.useState(false);
@@ -194,7 +196,7 @@ export function ProfileMenuToggle({
           />
 
           <div className="space-y-0.5 py-0.5">
-            <Link
+            <Link onNavigate={onNavigate}
               href="/settings?tab=profile"
               role="menuitem"
               onClick={() => setOpen(false)}
@@ -207,7 +209,7 @@ export function ProfileMenuToggle({
               <span>{COPY.profileMenu.profileSettings}</span>
             </Link>
 
-            <Link
+            <Link onNavigate={onNavigate}
               href="/settings?tab=app"
               role="menuitem"
               onClick={() => setOpen(false)}
@@ -251,7 +253,7 @@ export function ProfileMenuToggle({
             className="my-1 border-t border-border/70"
           />
 
-          <form action={signOutAction} className="pt-0.5">
+          <form onSubmit={onNavigate} action={signOutAction} className="pt-0.5">
             <button
               type="submit"
               role="menuitem"

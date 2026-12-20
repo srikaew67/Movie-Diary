@@ -107,6 +107,9 @@ describe("TimelineList", () => {
       />,
     );
 
+    const card = screen.getByTestId("entry-card");
+    expect(card).toHaveAttribute("id", "entry-e1");
+    expect(card).toHaveAttribute("href", "/entries/e1?timeline=q%3Dmood%26page%3D2");
     const gridLink = screen.getByRole("link", { name: /grid view/i });
     const listLink = screen.getByRole("link", { name: /list view/i });
 
@@ -138,6 +141,10 @@ describe("TimelineList", () => {
 
       const listLink = screen.getByRole("link", { name: /list view/i });
       fireEvent.click(listLink);
+      expect(screen.getByTestId("entry-card")).toHaveAttribute(
+        "href",
+        "/entries/e1?timeline=q%3Dmood%26page%3D2%26view%3Dlist",
+      );
 
       expect(listLink).toHaveAttribute("aria-current", "true");
       expect(

@@ -1,3 +1,5 @@
+import type { NextRouter } from "next/router";
+import { RouterContext } from "next/dist/shared/lib/router-context.shared-runtime";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -81,6 +83,56 @@ describe("LogMovieDialog & LogMovieTrigger", () => {
     expect(
       screen.queryByText("1. What did you watch?"),
     ).not.toBeInTheDocument();
+  });
+
+  it("asks before navigating away from the entry page via the main menu", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    render(
+      <RouterContext
+        value={
+          {
+            pathname: "/entries/new",
+            prefetch: vi.fn(),
+          } as unknown as NextRouter
+        }
+      >
+        <NavShell>
+          <NewEntryForm initialWatchedOn="2026-12-06" />
+        </NavShell>
+      </RouterContext>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /enter manually/i }));
+    fireEvent.change(screen.getByLabelText(/movie title/i), {
+      target: { value: "Arrival" },
+    });
+    fireEvent.click(screen.getAllByRole("link", { name: /explore/i })[0]);
+    expect(confirm).toHaveBeenCalledOnce();
+    confirm.mockRestore();
+  });
+
+  it("keeps the draft on Escape and closes after confirmed discard", async () => {
+    const confirm = vi
+      .spyOn(window, "confirm")
+      .mockReturnValueOnce(false)
+      .mockReturnValue(true);
+    render(
+      <LogMovieProvider>
+        <LogMovieTrigger>Log</LogMovieTrigger>
+      </LogMovieProvider>,
+    );
+    fireEvent.click(screen.getByText("Log"));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /enter manually/i }),
+    );
+    fireEvent.change(screen.getByLabelText(/movie title/i), {
+      target: { value: "Arrival" },
+    });
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.getByDisplayValue("Arrival")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /cancel/i }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(confirm).toHaveBeenCalledTimes(2);
+    confirm.mockRestore();
   });
 
   it("opens popup via LogMovieTrigger inside provider while preserving /entries/new href", async () => {

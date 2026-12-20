@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useEntryDiscard } from "@/components/entries/use-entry-discard";
 import {
   ArrowLeft,
   ImageOff,
@@ -74,8 +75,18 @@ export function EditEntryForm({
     );
   };
 
+  const busy = isPending || isUploadingPhotos;
+  const dirty = watchedOn !== initialWatchedOn ||
+    watchedWhere !== (initialWatchedWhere ?? "") ||
+    occasion !== (initialOccasion ?? "") ||
+    sharedNote !== (initialSharedNote ?? "") ||
+    blindRating !== initialBlindRating || removedPhotoIds.length > 0 || newPhotos.length > 0;
+  const discard = useEntryDiscard(dirty, busy, newPhotos);
+
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (busy) return;
+    discard.markSubmitted(newPhotos);
     setError(null);
 
     startTransition(async () => {
@@ -103,7 +114,7 @@ export function EditEntryForm({
     <div className="mx-auto max-w-2xl space-y-6">
       <div>
         <Link
-          href={`/entries/${entryId}`}
+          onNavigate={discard.onNavigate} href={`/entries/${entryId}`}
           className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
@@ -227,11 +238,11 @@ export function EditEntryForm({
 
         <div className="flex items-center justify-end gap-3">
           <Button type="button" variant="outline" asChild>
-            <Link href={`/entries/${entryId}`}>{COPY.entryForm.cancel}</Link>
+            <Link onNavigate={discard.onNavigate} href={`/entries/${entryId}`}>{COPY.entryForm.cancel}</Link>
           </Button>
           <Button
             type="submit"
-            disabled={isPending || isUploadingPhotos}
+            disabled={busy}
             className="min-w-36"
           >
             {isPending ? (

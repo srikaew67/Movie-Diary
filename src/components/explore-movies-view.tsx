@@ -118,6 +118,7 @@ export function ExploreMoviesView({
   });
   const [isLoading, setIsLoading] = React.useState(false);
   const [isLoadingMore, setIsLoadingMore] = React.useState(false);
+  const [retryAppend, setRetryAppend] = React.useState(false);
   const [error, setError] = React.useState<string | null>(initialError);
 
   const [watchlistKeys, setWatchlistKeys] = React.useState<Set<string>>(() =>
@@ -188,6 +189,7 @@ export function ExploreMoviesView({
     delay = 0,
   ) {
     run(async (signal) => {
+      setRetryAppend(append);
       setIsLoadingMore(append);
       setIsLoading(!append);
       setError(null);
@@ -317,6 +319,18 @@ export function ExploreMoviesView({
     });
   };
 
+  function loadMore() {
+    fetchExplore({
+      nextMediaType: mediaType,
+      nextCategory: category,
+      nextGenreId: genreId,
+      nextSort: sort,
+      nextQuery: activeQuery,
+      nextPage: page + 1,
+      append: true,
+    });
+  }
+
   const searchFor = (query: string, delay = 0) => {
     fetchExplore(
       {
@@ -414,6 +428,12 @@ export function ExploreMoviesView({
           className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
         >
           {error}
+          <Button type="button" variant="outline" className="ml-2 min-h-11"
+            onClick={() => retryAppend && matchesCommittedRequest
+              ? loadMore()
+              : searchFor(searchInput.trim())}>
+            {COPY.explore.retry}
+          </Button>
         </div>
       ) : null}
 
@@ -432,7 +452,7 @@ export function ExploreMoviesView({
             </div>
           ))}
         </div>
-      ) : visibleMovies.length === 0 ? (
+      ) : error && visibleMovies.length === 0 ? null : visibleMovies.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 px-6 py-14 text-center">
           <Sparkles
             className="mb-3 size-8 text-primary/70"
@@ -469,7 +489,7 @@ export function ExploreMoviesView({
         </div>
       )}
 
-      {page < totalPages &&
+      {!error && page < totalPages &&
       !isLoading &&
       matchesCommittedRequest &&
       (activeQuery || movies.length > 0) ? (
@@ -478,17 +498,7 @@ export function ExploreMoviesView({
             type="button"
             variant="outline"
             disabled={isLoadingMore}
-            onClick={() =>
-              fetchExplore({
-                nextMediaType: mediaType,
-                nextCategory: category,
-                nextGenreId: genreId,
-                nextSort: sort,
-                nextQuery: activeQuery,
-                nextPage: page + 1,
-                append: true,
-              })
-            }
+            onClick={loadMore}
             className="min-w-36"
           >
             {isLoadingMore ? (

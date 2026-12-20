@@ -40,7 +40,7 @@ export function RecapHighlights({
             <Trophy className="size-4 text-primary" aria-hidden="true" />
             <span>{COPY.recap.topPick}</span>
           </CardDescription>
-          <CardTitle className="truncate text-lg font-semibold">
+          <CardTitle className="line-clamp-2 wrap-anywhere text-lg font-semibold">
             {topMovie ? (
               <Link
                 href={`/entries/${topMovie.entryId}`}
@@ -66,7 +66,7 @@ export function RecapHighlights({
             <Calendar className="size-4 text-primary" aria-hidden="true" />
             <span>{COPY.recap.firstScreening}</span>
           </CardDescription>
-          <CardTitle className="truncate text-lg font-semibold">
+          <CardTitle className="line-clamp-2 wrap-anywhere text-lg font-semibold">
             {firstMovie ? (
               <Link
                 href={`/entries/${firstMovie.id}`}
@@ -90,7 +90,7 @@ export function RecapHighlights({
             <Calendar className="size-4 text-primary" aria-hidden="true" />
             <span>{COPY.recap.lastScreening}</span>
           </CardDescription>
-          <CardTitle className="truncate text-lg font-semibold">
+          <CardTitle className="line-clamp-2 wrap-anywhere text-lg font-semibold">
             {lastMovie ? (
               <Link
                 href={`/entries/${lastMovie.id}`}

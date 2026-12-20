@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -12,6 +12,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { EntryDiscardContext } from "@/components/entries/use-entry-discard";
 import { LogMovieProvider } from "@/components/log-movie-dialog";
 import {
   ProfileMenuToggle,
@@ -73,6 +74,10 @@ function TmdbLogo() {
  * navigation, sign-out control, and required TMDB attribution footer.
  */
 export function NavShell({ children, initialUser }: NavShellProps) {
+  const canLeave = useRef<(() => boolean) | null>(null);
+  function guardNavigation(event: { preventDefault(): void }) {
+    if (canLeave.current?.() === false) event.preventDefault();
+  }
   const pathname = usePathname() ?? "/";
 
   return (
@@ -80,7 +85,7 @@ export function NavShell({ children, initialUser }: NavShellProps) {
       <div className="flex min-h-dvh flex-col">
         <header className="sticky top-0 z-40 border-b border-border/80 bg-background/95 backdrop-blur">
           <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4 md:px-6">
-            <Link
+            <Link onNavigate={guardNavigation}
               href="/"
               className="flex items-center gap-2 font-heading text-xl font-semibold tracking-tight text-foreground"
             >
@@ -95,7 +100,7 @@ export function NavShell({ children, initialUser }: NavShellProps) {
               {NAV_ITEMS.map(({ href, labelKey, icon: Icon }) => {
                 const active = isActiveRoute(pathname, href);
                 return (
-                  <Link
+                  <Link onNavigate={guardNavigation}
                     key={href}
                     href={href}
                     aria-current={active ? "page" : undefined}
@@ -113,7 +118,7 @@ export function NavShell({ children, initialUser }: NavShellProps) {
               })}
             </nav>
 
-            <ProfileMenuToggle initialUser={initialUser} />
+            <ProfileMenuToggle onNavigate={guardNavigation} initialUser={initialUser} />
           </div>
         </header>
 
@@ -122,7 +127,7 @@ export function NavShell({ children, initialUser }: NavShellProps) {
           tabIndex={-1}
           className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-8 outline-none md:px-6"
         >
-          {children}
+          <EntryDiscardContext value={canLeave}>{children}</EntryDiscardContext>
         </main>
 
         <footer className="border-t border-dashed border-border/80 bg-card/50 pb-20 md:pb-6">
@@ -145,7 +150,7 @@ export function NavShell({ children, initialUser }: NavShellProps) {
             {NAV_ITEMS.map(({ href, labelKey, icon: Icon }) => {
               const active = isActiveRoute(pathname, href);
               return (
-                <Link
+                <Link onNavigate={guardNavigation}
                   key={href}
                   href={href}
                   aria-current={active ? "page" : undefined}

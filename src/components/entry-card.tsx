@@ -16,6 +16,7 @@ import { cn, resolveAccentColor } from "@/lib/utils";
 
 export interface EntryCardProps {
   entry: DiaryEntry;
+  timeline?: string;
   view?: "grid" | "list";
 }
 
@@ -196,7 +197,7 @@ function resolveOwnerPartnerRatings(entry: DiaryEntry): {
  * Diary timeline card displaying a watched film's poster, watch metadata,
  * and 2-line owner/partner star ratings (respecting blind-rating hiding).
  */
-export function EntryCard({ entry, view = "grid" }: EntryCardProps) {
+export function EntryCard({ entry, timeline, view = "grid" }: EntryCardProps) {
   const isList = view === "list";
   const tmdbPosterUrl = getTmdbPosterUrl(entry.movie.poster_path, "w342");
   const posterUrl = tmdbPosterUrl ?? entry.posterSignedUrl ?? null;
@@ -213,7 +214,8 @@ export function EntryCard({ entry, view = "grid" }: EntryCardProps) {
 
   return (
     <Link
-      href={`/entries/${entry.id}`}
+      id={timeline === undefined ? undefined : `entry-${entry.id}`}
+      href={`/entries/${entry.id}${timeline === undefined ? "" : "?timeline=" + encodeURIComponent(timeline)}`}
       data-testid="entry-card"
       data-view={view}
       className={cn(

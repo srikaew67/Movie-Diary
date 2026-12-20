@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { EntryDiscardContext } from "@/components/entries/use-entry-discard";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -49,13 +50,10 @@ const LogMovieModalContext =
  * Provides a shared modal dialog for logging a new movie without navigating
  * away from the current page.
  */
-export function LogMovieProvider({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export function LogMovieProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/";
   const [prevPathname, setPrevPathname] = React.useState(pathname);
+  const canLeave = React.useRef<(() => boolean) | null>(null);
   const [open, setOpen] = React.useState(false);
   const [sessionKey, setSessionKey] = React.useState(0);
 
@@ -71,31 +69,33 @@ export function LogMovieProvider({
     setOpen(true);
   }, []);
 
-  const contextValue = React.useMemo(
-    () => ({ openModal }),
-    [openModal],
-  );
+  const contextValue = React.useMemo(() => ({ openModal }), [openModal]);
 
   return (
     <LogMovieModalContext.Provider value={contextValue}>
       {children}
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto bg-background p-6 sm:max-w-2xl">
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          if (next || canLeave.current?.() !== false) setOpen(next);
+        }}
+      >
+        <DialogContent className="max-h-[90dvh] overflow-y-auto bg-background p-4 sm:max-w-2xl sm:p-6">
           <DialogHeader>
             <DialogTitle className="font-heading text-2xl font-semibold tracking-tight">
               {COPY.entryForm.logTitle}
             </DialogTitle>
-            <DialogDescription>
-              {COPY.entryForm.logSubtitle}
-            </DialogDescription>
+            <DialogDescription>{COPY.entryForm.logSubtitle}</DialogDescription>
           </DialogHeader>
           {open ? (
-            <DynamicNewEntryForm
-              key={sessionKey}
-              initialWatchedOn={getTodayDateString()}
-              inDialog
-              onCancel={() => setOpen(false)}
-            />
+            <EntryDiscardContext value={canLeave}>
+              <DynamicNewEntryForm
+                key={sessionKey}
+                initialWatchedOn={getTodayDateString()}
+                inDialog
+                onCancel={() => setOpen(false)}
+              />
+            </EntryDiscardContext>
           ) : null}
         </DialogContent>
       </Dialog>

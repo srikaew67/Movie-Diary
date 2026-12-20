@@ -124,6 +124,7 @@ export const COPY = {
     clear: "Clear",
   },
   entryForm: {
+    discard: "Discard your unsaved changes and any new photos?",
     logTitle: "Save a memory",
     logSubtitle:
       "Capture when and where you watched it together, along with your thoughts.",
@@ -174,6 +175,8 @@ export const COPY = {
     synopsisPrefix: "Synopsis",
   },
   watchlist: {
+    confirmRemove: (title: string) =>
+      `Remove “${title}” and its note from the shared watchlist?`,
     title: "Watchlist",
     subtitle:
       "Movies & series for your upcoming nights together — turn any pick into a memory in one tap.",
@@ -270,6 +273,11 @@ export const COPY = {
     exportCsv: "Export CSV",
   },
   stats: {
+    viewData: "View data",
+    month: "Month",
+    genre: "Genre",
+    count: "Watches",
+    average: "Avg. rating",
     title: "Diary Stats",
     subtitle: "Totals, averages, cadence charts, and your shared top 10.",
     backToDiary: "Back to diary",
@@ -368,6 +376,7 @@ export const COPY = {
     goToDiary: "Go to diary",
   },
   explore: {
+    retry: "Try again",
     title: "Explore",
     subtitle:
       "Browse trending films, series, theater releases, and genres — add to Watchlist or save a memory in one tap.",
@@ -407,6 +416,11 @@ export const COPY = {
       `Added "${title}" to your watchlist.`,
   },
   crop: {
+    move: "Move crop",
+    left: "Move crop left",
+    right: "Move crop right",
+    up: "Move crop up",
+    down: "Move crop down",
     title: "Crop & resize image",
     desc: "Drag the preview or adjust zoom and size before uploading.",
     aspect: "Aspect",

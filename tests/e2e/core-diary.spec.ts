@@ -76,7 +76,7 @@ test.describe("Core Diary E2E Flow", () => {
       name: new RegExp(movieTitle, "i"),
     });
     await expect(entryCardLink).toBeVisible();
-    await expect(entryCardLink).toHaveAttribute("href", `/entries/${entryId}`);
+    await expect(entryCardLink).toHaveAttribute("href", `/entries/${entryId}?timeline=`);
 
     // Verify grid/list toggle updates URL and keeps entry visible
     await page.getByRole("link", { name: /list view/i }).click();
@@ -87,7 +87,11 @@ test.describe("Core Diary E2E Flow", () => {
 
     // Edit the entry through the normal form before updating the rating.
     await page.getByRole("link", { name: new RegExp(movieTitle, "i") }).click();
-    await expect(page).toHaveURL(new RegExp(`/entries/${entryId}$`));
+    await expect(page).toHaveURL(new RegExp(`/entries/${entryId}[?]timeline=`));
+    await page.getByRole("link", { name: /back to diary/i }).click();
+    await expect(page).toHaveURL(new RegExp(`view=list.*#entry-${entryId}$`));
+    await expect(entryCardLink).toBeInViewport();
+    await entryCardLink.click();
     await page.getByRole("link", { name: "Edit", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/entries/${entryId}/edit$`));
     await page.getByLabel("Where", { exact: true }).fill("Cinema lobby");
@@ -205,7 +209,7 @@ test.describe("Core Diary E2E Flow", () => {
       await expect(timelineCard).not.toContainText("4.5");
 
       await timelineCard.click();
-      await expect(ownerPage).toHaveURL(new RegExp(`/entries/${entryId}$`));
+      await expect(ownerPage).toHaveURL(new RegExp(`/entries/${entryId}[?]timeline=$`));
 
       await expect(
         ownerPage.getByText(/hidden until you submit your own rating/i),

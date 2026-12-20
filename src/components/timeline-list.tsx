@@ -202,6 +202,10 @@ export function TimelineList({
     );
   }
 
+  const timelineParams = new URLSearchParams(searchParams.toString());
+  if (activeView === "list" || urlViewParam) timelineParams.set("view", activeView);
+  const timeline = timelineParams.toString();
+
   const prevHref = buildTimelineHref(pathname, searchParams, {
     page: String(Math.max(1, page - 1)),
     view: activeView,
@@ -285,7 +289,7 @@ export function TimelineList({
                 )}
               >
                 {group.entries.map((entry) => (
-                  <EntryCard key={entry.id} entry={entry} view={activeView} />
+                  <EntryCard key={entry.id} entry={entry} view={activeView} timeline={timeline} />
                 ))}
               </div>
             </section>

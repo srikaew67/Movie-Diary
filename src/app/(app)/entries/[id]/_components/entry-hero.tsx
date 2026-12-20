@@ -20,7 +20,6 @@ import { COPY } from "@/lib/copy";
 import { formatWatchedDate } from "@/lib/date";
 
 export interface EntryHeroProps {
-  timeline?: string;
   entryId: string;
   movieId: string;
   movieTitle: string;
@@ -43,7 +42,6 @@ export interface EntryHeroProps {
  * Top action bar and hero summary card for an individual diary entry.
  */
 export function EntryHero({
-  timeline,
   entryId,
   movieId,
   movieTitle,
@@ -65,7 +63,7 @@ export function EntryHero({
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
-          href={timeline === undefined ? "/" : `/${timeline ? "?" + new URLSearchParams(timeline) : ""}#entry-${entryId}`}
+          href="/"
           className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />

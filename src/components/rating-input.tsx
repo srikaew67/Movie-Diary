@@ -128,14 +128,12 @@ export function RatingInput({
   };
 
   const formattedDisplay =
-    value === null
-      ? `— / ${RATING_MAX}`
-      : `${value.toFixed(1)} / ${RATING_MAX}`;
+    value === null ? `— / ${RATING_MAX}` : `${value.toFixed(1)} / ${RATING_MAX}`;
 
   return (
     <div
       className={cn(
-        "space-y-3 rounded-xl border border-border/80 bg-card/80 px-2 py-4 max-[360px]:-mx-4 max-[360px]:px-1 sm:px-4",
+        "space-y-3 rounded-xl border border-border/80 bg-card/80 p-4",
         className,
       )}
     >
@@ -147,7 +145,7 @@ export function RatingInput({
         />
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-3">
         <label
           htmlFor={resolvedId}
           className="text-sm font-medium text-foreground"
@@ -181,14 +179,43 @@ export function RatingInput({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-center gap-2">
+      <div className="flex flex-wrap items-center gap-2.5">
+        <Button
+          type="button"
+          variant="outline"
+          size="icon-lg"
+          onClick={handleDecrement}
+          disabled={disabled || (value !== null && value <= RATING_MIN)}
+          aria-label={COPY.ratingForm.decreaseLabel}
+          className="size-10 shrink-0 rounded-xl"
+        >
+          <Minus className="size-4" aria-hidden="true" />
+        </Button>
+
         <div
           data-testid="star-rating-group"
           role="group"
           aria-label={`${label} stars`}
           onMouseLeave={() => setHoverScore(null)}
-          className="mx-auto grid w-full max-w-60 grid-cols-5 justify-items-center"
+          className="flex flex-1 flex-wrap items-center justify-center gap-1 py-1"
         >
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => handleSelectStarScore(0)}
+            onMouseEnter={() => setHoverScore(0)}
+            aria-label={COPY.ratingForm.rateZeroLabel(RATING_MAX)}
+            aria-pressed={value === 0}
+            className={cn(
+              "mr-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors",
+              value === 0
+                ? "border-primary bg-primary/10 text-primary"
+                : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground",
+            )}
+          >
+            0
+          </button>
+
           {Array.from({ length: RATING_MAX }, (_, idx) => idx + 1).map(
             (starIndex) => {
               const halfScore = snapRating(starIndex - RATING_STEP);
@@ -198,7 +225,7 @@ export function RatingInput({
               return (
                 <div
                   key={starIndex}
-                  className="relative inline-flex h-12 w-full items-center justify-center"
+                  className="relative inline-flex size-6 items-center justify-center sm:size-7"
                 >
                   <StarGlyph
                     fill={fill}
@@ -235,66 +262,34 @@ export function RatingInput({
           )}
         </div>
 
-        <div className="flex w-full flex-wrap items-center justify-center gap-2">
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => handleSelectStarScore(0)}
-            onMouseEnter={() => setHoverScore(0)}
-            onMouseLeave={() => setHoverScore(null)}
-            aria-label={COPY.ratingForm.rateZeroLabel(RATING_MAX)}
-            aria-pressed={value === 0}
-            className={cn(
-              "min-h-11 min-w-11 rounded-md border px-2 py-1 text-xs font-medium transition-colors",
-              value === 0
-                ? "border-primary bg-primary/10 text-primary"
-                : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground",
-            )}
-          >
-            0
-          </button>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon-lg"
+          onClick={handleIncrement}
+          disabled={disabled || (value !== null && value >= RATING_MAX)}
+          aria-label={COPY.ratingForm.increaseLabel}
+          className="size-10 shrink-0 rounded-xl"
+        >
+          <Plus className="size-4" aria-hidden="true" />
+        </Button>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-lg"
-            onClick={handleDecrement}
-            disabled={disabled || (value !== null && value <= RATING_MIN)}
-            aria-label={COPY.ratingForm.decreaseLabel}
-            className="size-11 shrink-0 rounded-xl"
-          >
-            <Minus className="size-4" aria-hidden="true" />
-          </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-lg"
-            onClick={handleIncrement}
-            disabled={disabled || (value !== null && value >= RATING_MAX)}
-            aria-label={COPY.ratingForm.increaseLabel}
-            className="size-11 shrink-0 rounded-xl"
-          >
-            <Plus className="size-4" aria-hidden="true" />
-          </Button>
-
-          <Input
-            id={resolvedId}
-            type="number"
-            inputMode="decimal"
-            min={RATING_MIN}
-            max={RATING_MAX}
-            step={RATING_STEP}
-            value={draft}
-            onFocus={handleNumericFocus}
-            onChange={handleNumericChange}
-            onBlur={handleNumericBlur}
-            disabled={disabled}
-            placeholder="0.0"
-            aria-label={`${label} numeric input`}
-            className="h-11 w-16 min-w-14 shrink-0 text-center font-medium tabular-nums"
-          />
-        </div>
+        <Input
+          id={resolvedId}
+          type="number"
+          inputMode="decimal"
+          min={RATING_MIN}
+          max={RATING_MAX}
+          step={RATING_STEP}
+          value={draft}
+          onFocus={handleNumericFocus}
+          onChange={handleNumericChange}
+          onBlur={handleNumericBlur}
+          disabled={disabled}
+          placeholder="0.0"
+          aria-label={`${label} numeric input`}
+          className="h-10 w-20 shrink-0 text-center font-medium tabular-nums"
+        />
       </div>
     </div>
   );

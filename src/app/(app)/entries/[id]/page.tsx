@@ -18,13 +18,11 @@ import { buildImdbUrl, getTmdbMovieDetails } from "@/lib/tmdb";
 export const dynamic = "force-dynamic";
 
 interface EntryDetailPageProps {
-  searchParams: Promise<{ timeline?: string | string[] }>;
   params: Promise<{ id: string }>;
 }
 
 export default async function EntryDetailPage({
   params,
-  searchParams,
 }: EntryDetailPageProps) {
   const [supabase, user] = await Promise.all([
     getRequestSupabaseClient(),
@@ -36,7 +34,6 @@ export default async function EntryDetailPage({
   }
 
   const { id } = await params;
-  const { timeline } = await searchParams;
   const [entry, profiles] = await Promise.all([
     getEntryById(id),
     getDiaryProfiles(),
@@ -125,7 +122,6 @@ export default async function EntryDetailPage({
   return (
     <div className="space-y-8">
       <EntryHero
-        timeline={typeof timeline === "string" ? timeline : undefined}
         entryId={entry.id}
         movieId={entry.movie_id}
         movieTitle={movieTitle}

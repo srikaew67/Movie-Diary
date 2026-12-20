@@ -5,7 +5,7 @@ import { Check, KeyRound, Loader2 } from "lucide-react";
 
 import { changePasswordAction } from "@/app/(app)/settings/actions";
 import { Button } from "@/components/ui/button";
-import { PasswordInput } from "@/components/password-input";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { COPY } from "@/lib/copy";
 import {
@@ -18,13 +18,6 @@ export function ChangePasswordForm() {
   const [currentPassword, setCurrentPassword] = React.useState("");
   const [newPassword, setNewPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
-  const [invalidField, setInvalidField] = React.useState("");
-  function reportIssue(id: string, message: string) {
-    setInvalidField(id);
-    setError(message);
-    document.getElementById(id)?.focus();
-  }
-
   const [error, setError] = React.useState<string | null>(null);
   const [successMessage, setSuccessMessage] = React.useState<string | null>(
     null,
@@ -33,12 +26,11 @@ export function ChangePasswordForm() {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setInvalidField("");
     setError(null);
     setSuccessMessage(null);
 
     if (!currentPassword) {
-      reportIssue("current-password", COPY.settings.incorrectCurrentPassword);
+      setError(COPY.settings.incorrectCurrentPassword);
       return;
     }
 
@@ -48,10 +40,7 @@ export function ChangePasswordForm() {
       currentPassword,
     );
     if (issue) {
-      reportIssue(
-        issue === "mismatch" ? "confirm-new-password" : "new-password",
-        getLocalizedPasswordIssueMessage(issue, COPY.settings),
-      );
+      setError(getLocalizedPasswordIssueMessage(issue, COPY.settings));
       return;
     }
 
@@ -65,7 +54,7 @@ export function ChangePasswordForm() {
 
       if (result.error || !result.success) {
         if (result.error === "Current password is incorrect.") {
-          reportIssue("current-password", COPY.settings.incorrectCurrentPassword);
+          setError(COPY.settings.incorrectCurrentPassword);
         } else {
           setError(result.error ?? COPY.settings.passwordTooShort);
         }
@@ -100,10 +89,10 @@ export function ChangePasswordForm() {
           <Label htmlFor="current-password">
             {COPY.settings.currentPasswordLabel}
           </Label>
-          <PasswordInput
+          <Input
             id="current-password"
-            error={invalidField === "current-password" ? error : null}
             name="current_password"
+            type="password"
             autoComplete="current-password"
             value={currentPassword}
             onChange={(event) => {
@@ -116,10 +105,10 @@ export function ChangePasswordForm() {
 
         <div className="space-y-1.5">
           <Label htmlFor="new-password">{COPY.settings.newPasswordLabel}</Label>
-          <PasswordInput
+          <Input
             id="new-password"
-            error={invalidField === "new-password" ? error : null}
             name="new_password"
+            type="password"
             autoComplete="new-password"
             minLength={PASSWORD_MIN_LENGTH}
             value={newPassword}
@@ -135,10 +124,10 @@ export function ChangePasswordForm() {
           <Label htmlFor="confirm-new-password">
             {COPY.settings.confirmPasswordLabel}
           </Label>
-          <PasswordInput
+          <Input
             id="confirm-new-password"
-            error={invalidField === "confirm-new-password" ? error : null}
             name="confirm_new_password"
+            type="password"
             autoComplete="new-password"
             minLength={PASSWORD_MIN_LENGTH}
             value={confirmPassword}
@@ -151,7 +140,7 @@ export function ChangePasswordForm() {
         </div>
       </div>
 
-      {error && !invalidField ? (
+      {error ? (
         <p
           role="alert"
           className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"

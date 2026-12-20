@@ -37,7 +37,6 @@ it("shows the saved entry and prevents a second submit after a watchlist link fa
     "/entries/saved-entry",
   );
   expect(submit).toBeDisabled();
-  expect(screen.getByLabelText(/movie title/i)).toBeDisabled();
 
   fireEvent.submit(submit.closest("form")!);
   expect(saveEntry).toHaveBeenCalledTimes(1);

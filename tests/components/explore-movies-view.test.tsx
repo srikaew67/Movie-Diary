@@ -223,7 +223,7 @@ describe("ExploreMoviesView", () => {
     expect(screen.getByText("In the Mood for Love")).toBeVisible();
     expect(screen.queryByRole("button", { name: /load more/i })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /try again/i }));
+    fireEvent.click(search);
     expect(await screen.findByText(movie.title)).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: /load more/i }));
     expect(await screen.findByText(series.title)).toBeVisible();

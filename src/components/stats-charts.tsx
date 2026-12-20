@@ -64,9 +64,7 @@ function ChartTooltip({ active, payload, kind }: CustomTooltipProps) {
   const avgScore = first?.payload?.avgScore;
   return (
     <div className="rounded-lg border border-border bg-card px-3 py-2 text-xs text-card-foreground shadow-sm">
-      <p className="font-heading font-semibold">
-        {first?.payload?.genre ?? ""}
-      </p>
+      <p className="font-heading font-semibold">{first?.payload?.genre ?? ""}</p>
       <p className="text-muted-foreground tabular-nums">
         {count} {count === 1 ? "film" : "films"}
         {avgScore !== null && avgScore !== undefined
@@ -74,52 +72,6 @@ function ChartTooltip({ active, payload, kind }: CustomTooltipProps) {
           : ""}
       </p>
     </div>
-  );
-}
-
-function ChartData({
-  rows,
-  title,
-}: {
-  rows: MonthlyCount[] | GenreStat[];
-  title: string;
-}) {
-  if (!rows.length) return null;
-  const labels = COPY.stats;
-  const genres = "genre" in rows[0];
-  return (
-    <details className="mt-3 text-sm">
-      <summary className="cursor-pointer py-3 font-medium text-primary">
-        {labels.viewData}
-        <span className="sr-only"> — {title}</span>
-      </summary>
-      <table className="w-full text-right tabular-nums">
-        <caption className="sr-only">{title}</caption>
-        <thead>
-          <tr>
-            <th scope="col" className="text-left">
-              {genres ? labels.genre : labels.month}
-            </th>
-            <th scope="col">{labels.count}</th>
-            {genres && <th scope="col">{labels.average}</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr
-              key={"genre" in row ? row.genre : row.month}
-              className="border-t"
-            >
-              <th scope="row" className="py-2 text-left font-medium">
-                {"genre" in row ? row.genre : row.label}
-              </th>
-              <td>{row.count}</td>
-              {"genre" in row && <td>{row.avgScore?.toFixed(1) ?? "—"}</td>}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </details>
   );
 }
 
@@ -133,7 +85,10 @@ export function StatsCharts({
   const topGenres = favoriteGenres.slice(0, 8);
 
   return (
-    <section aria-label="Diary charts" className="grid gap-5 lg:grid-cols-2">
+    <section
+      aria-label="Diary charts"
+      className="grid gap-5 lg:grid-cols-2"
+    >
       <Card className="border-border/90">
         <CardHeader>
           <CardTitle className="text-lg">{COPY.stats.moviesPerMonth}</CardTitle>
@@ -145,10 +100,7 @@ export function StatsCharts({
               {COPY.stats.monthsChartEmpty}
             </div>
           ) : (
-            <div
-              className="h-64 w-full min-w-0"
-              data-testid="movies-per-month-chart"
-            >
+            <div className="h-64 w-full min-w-0" data-testid="movies-per-month-chart">
               <ResponsiveContainer
                 width="100%"
                 height="100%"
@@ -182,7 +134,6 @@ export function StatsCharts({
                     content={<ChartTooltip kind="month" />}
                   />
                   <Bar
-                    isAnimationActive={false}
                     dataKey="count"
                     name="Films watched"
                     fill="var(--primary)"
@@ -193,7 +144,6 @@ export function StatsCharts({
               </ResponsiveContainer>
             </div>
           )}
-          <ChartData rows={moviesPerMonth} title={COPY.stats.moviesPerMonth} />
         </CardContent>
       </Card>
 
@@ -208,10 +158,7 @@ export function StatsCharts({
               {COPY.stats.genresChartEmpty}
             </div>
           ) : (
-            <div
-              className="h-64 w-full min-w-0"
-              data-testid="favorite-genres-chart"
-            >
+            <div className="h-64 w-full min-w-0" data-testid="favorite-genres-chart">
               <ResponsiveContainer
                 width="100%"
                 height="100%"
@@ -248,10 +195,9 @@ export function StatsCharts({
                     content={<ChartTooltip kind="genre" />}
                   />
                   <Bar
-                    isAnimationActive={false}
                     dataKey="count"
                     name="Films"
-                    fill="var(--primary)"
+                    fill="#4A7C7C"
                     radius={[0, 6, 6, 0]}
                     maxBarSize={24}
                   />
@@ -259,7 +205,6 @@ export function StatsCharts({
               </ResponsiveContainer>
             </div>
           )}
-          <ChartData rows={topGenres} title={COPY.stats.favoriteGenres} />
         </CardContent>
       </Card>
     </section>

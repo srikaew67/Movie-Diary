@@ -3,7 +3,6 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useEntryDiscard } from "@/components/entries/use-entry-discard";
 import {
   ArrowLeft,
   Film,
@@ -165,18 +164,9 @@ export function NewEntryForm({
     },
   });
 
-  const busy = isPending || isUploadingPhotos || isUploadingPoster;
-  const dirty = !savedEntryId && Boolean(
-    selectedTmdbMovie !== initialTmdbMovie || manualTitle || manualYear ||
-    manualRuntime || manualGenres || manualOverview || manualPoster.length ||
-    watchedOn !== initialWatchedOn || watchedWhere || occasion || sharedNote ||
-    blindRating || entryPhotos.length || score !== null || ratingNote
-  );
-  const discard = useEntryDiscard(dirty, busy, [...manualPoster, ...entryPhotos]);
-
   const handleEntrySubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (savedEntryId || busy) return;
+    if (savedEntryId || isPending) return;
     setSubmitError(null);
 
     if (mode === "tmdb" && !selectedTmdbMovie) {
@@ -211,7 +201,6 @@ export function NewEntryForm({
       };
     }
 
-    discard.markSubmitted(mode === "manual" ? [...manualPoster, ...entryPhotos] : entryPhotos);
     startTransition(async () => {
       const result = await createEntryAction({
         movie_id:
@@ -265,12 +254,12 @@ export function NewEntryForm({
         : null;
 
   return (
-    <fieldset disabled={isPending || Boolean(savedEntryId)} className={inDialog ? "space-y-6" : "mx-auto max-w-2xl space-y-6"}>
+    <div className={inDialog ? "space-y-6" : "mx-auto max-w-2xl space-y-6"}>
       {!inDialog ? (
         <div className="flex items-center justify-between gap-4">
           <div>
             <Link
-              onNavigate={discard.onNavigate} href="/"
+              href="/"
               className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
             >
               <ArrowLeft className="size-4" aria-hidden="true" />
@@ -639,22 +628,24 @@ export function NewEntryForm({
           </div>
         ) : null}
 
-        <div className="flex flex-wrap items-center justify-end gap-3">
+        <div className="flex items-center justify-end gap-3">
           {onCancel ? (
-            <Button type="button" variant="outline" disabled={busy}
-              onClick={() => {
-                if (discard.canLeave()) onCancel();
-              }}>
+            <Button type="button" variant="outline" onClick={onCancel}>
               {COPY.entryForm.cancel}
             </Button>
           ) : (
             <Button type="button" variant="outline" asChild>
-              <Link onNavigate={discard.onNavigate} href="/">{COPY.entryForm.cancel}</Link>
+              <Link href="/">{COPY.entryForm.cancel}</Link>
             </Button>
           )}
           <Button
             type="submit"
-            disabled={Boolean(savedEntryId) || busy}
+            disabled={
+              Boolean(savedEntryId) ||
+              isPending ||
+              isUploadingPoster ||
+              isUploadingPhotos
+            }
             className="min-w-36"
           >
             {isPending ? (
@@ -668,6 +659,6 @@ export function NewEntryForm({
           </Button>
         </div>
       </form>
-    </fieldset>
+    </div>
   );
 }

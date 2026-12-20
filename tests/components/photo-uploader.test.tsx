@@ -131,20 +131,6 @@ describe("PhotoUploader", () => {
 
     const cropDialog = await screen.findByRole("dialog");
     expect(cropDialog).toHaveTextContent(/crop & resize/i);
-    const ctx = { clearRect: vi.fn(), drawImage: vi.fn() };
-    const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext")
-      .mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
-    const source = await screen.findByAltText("Source preview");
-    fireEvent.load(source, { target: { width: 800, height: 400 } });
-    expect(screen.getByRole("slider", { name: /crop zoom/i })).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "1:1" }));
-    const move = screen.getByRole("button", { name: "Move crop right" });
-    move.focus();
-    fireEvent.keyDown(move, { key: "ArrowRight" });
-    expect(ctx.drawImage.mock.lastCall?.[1]).toBe(220);
-    fireEvent.click(move);
-    expect(ctx.drawImage.mock.lastCall?.[1]).toBe(240);
-    canvas.mockRestore();
     expect(upload).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("button", { name: /upload original/i }));

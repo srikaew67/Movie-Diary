@@ -6,7 +6,7 @@ import { Check, Loader2 } from "lucide-react";
 
 import { resetPasswordAction } from "@/app/(auth)/reset-password/actions";
 import { Button } from "@/components/ui/button";
-import { PasswordInput } from "@/components/password-input";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { COPY } from "@/lib/copy";
 import {
@@ -23,13 +23,6 @@ export function ResetPasswordForm({ userEmail }: ResetPasswordFormProps) {
   const router = useRouter();
   const [newPassword, setNewPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
-  const [invalidField, setInvalidField] = React.useState("");
-  function reportIssue(id: string, message: string) {
-    setInvalidField(id);
-    setError(message);
-    document.getElementById(id)?.focus();
-  }
-
   const [error, setError] = React.useState<string | null>(null);
   const [successMessage, setSuccessMessage] = React.useState<string | null>(
     null,
@@ -38,16 +31,12 @@ export function ResetPasswordForm({ userEmail }: ResetPasswordFormProps) {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setInvalidField("");
     setError(null);
     setSuccessMessage(null);
 
     const issue = validatePasswordPair(newPassword, confirmPassword);
     if (issue) {
-      reportIssue(
-        issue === "mismatch" ? "reset-confirm-password" : "reset-new-password",
-        getLocalizedPasswordIssueMessage(issue, COPY.settings),
-      );
+      setError(getLocalizedPasswordIssueMessage(issue, COPY.settings));
       return;
     }
 
@@ -85,10 +74,10 @@ export function ResetPasswordForm({ userEmail }: ResetPasswordFormProps) {
         <Label htmlFor="reset-new-password">
           {COPY.resetPassword.newPasswordLabel}
         </Label>
-        <PasswordInput
+        <Input
           id="reset-new-password"
-          error={invalidField === "reset-new-password" ? error : null}
           name="new_password"
+          type="password"
           autoComplete="new-password"
           minLength={PASSWORD_MIN_LENGTH}
           value={newPassword}
@@ -96,7 +85,7 @@ export function ResetPasswordForm({ userEmail }: ResetPasswordFormProps) {
             setNewPassword(event.target.value);
             if (error) setError(null);
           }}
-          className="h-11 sm:h-10 bg-background/60"
+          className="h-10 bg-background/60"
         />
       </div>
 
@@ -104,10 +93,10 @@ export function ResetPasswordForm({ userEmail }: ResetPasswordFormProps) {
         <Label htmlFor="reset-confirm-password">
           {COPY.resetPassword.confirmPasswordLabel}
         </Label>
-        <PasswordInput
+        <Input
           id="reset-confirm-password"
-          error={invalidField === "reset-confirm-password" ? error : null}
           name="confirm_password"
+          type="password"
           autoComplete="new-password"
           minLength={PASSWORD_MIN_LENGTH}
           value={confirmPassword}
@@ -115,11 +104,11 @@ export function ResetPasswordForm({ userEmail }: ResetPasswordFormProps) {
             setConfirmPassword(event.target.value);
             if (error) setError(null);
           }}
-          className="h-11 sm:h-10 bg-background/60"
+          className="h-10 bg-background/60"
         />
       </div>
 
-      {error && !invalidField ? (
+      {error ? (
         <p
           role="alert"
           className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
@@ -141,7 +130,7 @@ export function ResetPasswordForm({ userEmail }: ResetPasswordFormProps) {
       <Button
         type="submit"
         disabled={isPending}
-        className="h-11 sm:h-10 w-full font-medium"
+        className="h-10 w-full font-medium"
       >
         {isPending ? (
           <>

@@ -62,10 +62,6 @@ describe("Password management forms", () => {
     fireEvent.click(screen.getByRole("button", { name: /update password/i }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/match/i);
-    const confirm = screen.getByLabelText(/confirm new password/i);
-    expect(confirm).toHaveFocus();
-    expect(confirm).toHaveAccessibleDescription(/match/i);
-    expect(confirm).toHaveAttribute("aria-invalid", "true");
     expect(mockChangePasswordAction).not.toHaveBeenCalled();
 
     fireEvent.change(screen.getByLabelText(/confirm new password/i), {

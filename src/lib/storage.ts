@@ -13,9 +13,8 @@ import type { Database } from "@/types/database";
 export * from "@/lib/storage-shared";
 
 /**
- * Server cache TTL for signed `diary-media` URLs (half of the 3600s URL expiry
- * so cached URLs always retain at least 30 minutes of remaining validity and
- * stay stable across requests for browser HTTP caching).
+ * Revalidation interval for signed `diary-media` URLs, set to half their
+ * validity to keep URLs stable across requests for browser HTTP caching.
  */
 export const SIGNED_URL_CACHE_TTL_SECONDS = 1800;
 
@@ -67,7 +66,11 @@ async function signMediaBatch(
 }
 
 let cachedSignMediaBatch:
-  ((paths: string[]) => Promise<Record<string, string> | null>) | undefined;
+  | ((paths: string[]) => Promise<{
+      signedUrls: Record<string, string>;
+      expiresAt: number;
+    } | null>)
+  | undefined;
 
 function getCachedSignMediaBatch() {
   cachedSignMediaBatch ??= unstable_cache(
@@ -77,11 +80,12 @@ function getCachedSignMediaBatch() {
         return null;
       }
 
+      const expiresAt = Date.now() + SIGNED_URL_EXPIRY_SECONDS * 1000;
       const signedUrls = await signMediaBatch(paths, admin);
       if (paths.some((path) => !signedUrls[path])) {
         throw new IncompleteMediaBatchError(signedUrls);
       }
-      return signedUrls;
+      return { signedUrls, expiresAt };
     },
     ["diary-media-signed-batch"],
     { tags: ["diary-media"], revalidate: SIGNED_URL_CACHE_TTL_SECONDS },
@@ -109,9 +113,10 @@ export async function getSignedMediaUrls(
 
   if (shouldUseCache) {
     try {
-      const signedUrls = await getCachedSignMediaBatch()(uniquePaths.sort());
-      if (signedUrls) {
-        return signedUrls;
+      const cached = await getCachedSignMediaBatch()(uniquePaths.sort());
+      // Next.js can serve stale entries while revalidating in the background.
+      if (cached && cached.expiresAt > Date.now()) {
+        return cached.signedUrls;
       }
     } catch (error) {
       return error instanceof IncompleteMediaBatchError ? error.signedUrls : {};

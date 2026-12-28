@@ -123,13 +123,38 @@ async function loadDiaryProfiles(
   }
 }
 
+const getCrossRequestDiaryProfiles = isTestRuntime
+  ? null
+  : unstable_cache(
+      async (): Promise<EntryProfile[] | null> => {
+        const admin = createAdminClient();
+        if (!admin) {
+          return null;
+        }
+        return loadDiaryProfiles(admin, true);
+      },
+      ["diary-profiles-list"],
+      { tags: ["diary-profiles"], revalidate: 1800 },
+    );
+
 const getCachedDiaryProfiles = cache(async (): Promise<EntryProfile[]> => {
+  if (getCrossRequestDiaryProfiles) {
+    try {
+      const cached = await getCrossRequestDiaryProfiles();
+      if (cached && cached.length > 0) {
+        return cached;
+      }
+    } catch {
+      // Fall back to request-scoped authenticated client below.
+    }
+  }
   return loadDiaryProfiles(await getRequestSupabaseClient(), !isTestRuntime);
 });
 
 /**
  * Fetches all diary member profiles so UI views can display partner identity
- * before both users have submitted ratings. Default-client calls are
+ * before both users have submitted ratings. Default-client calls reuse a
+ * cross-request cache (`"diary-profiles"` tag) outside test runtimes and are
  * deduplicated per request via `React.cache()`.
  */
 export async function getDiaryProfiles(

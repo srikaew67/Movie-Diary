@@ -65,7 +65,6 @@ export function EntryLink({
     <Link
       {...props}
       href={`/entries/${id}`}
-      prefetch={false}
       onClick={(event) => {
         saveCurrentDiaryHref();
         onClick?.(event);

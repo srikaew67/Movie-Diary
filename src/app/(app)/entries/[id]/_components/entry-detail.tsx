@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { after } from "next/server";
 
 import { EntryHero } from "@/app/(app)/entries/[id]/_components/entry-hero";
 import { EntryPhotosGallery } from "@/app/(app)/entries/[id]/_components/entry-photos-gallery";
@@ -59,24 +60,29 @@ export async function EntryDetail({ id }: { id: string }) {
   const tmdbRating =
     entry.movie.tmdb_rating ?? localizedMovie?.tmdbRating ?? null;
 
-  // Persist newly enriched TMDB/IMDb metadata back to Postgres so future views avoid external API calls.
+  // Persist newly enriched TMDB/IMDb metadata back to Postgres after response
+  // streaming so future views avoid external API calls without blocking render.
   if (
     (imdbId && !entry.movie.imdb_id) ||
     (tmdbRating !== null && entry.movie.tmdb_rating == null)
   ) {
-    try {
-      await supabase
-        .from("movies")
-        .update({
-          ...(imdbId && !entry.movie.imdb_id ? { imdb_id: imdbId } : {}),
-          ...(tmdbRating !== null && entry.movie.tmdb_rating == null
-            ? { tmdb_rating: tmdbRating }
-            : {}),
-        })
-        .eq("id", entry.movie.id);
-    } catch {
-      // Non-critical cache backfill; keep rendering smoothly even if write fails.
-    }
+    const backfillPayload = {
+      ...(imdbId && !entry.movie.imdb_id ? { imdb_id: imdbId } : {}),
+      ...(tmdbRating !== null && entry.movie.tmdb_rating == null
+        ? { tmdb_rating: tmdbRating }
+        : {}),
+    };
+    const movieId = entry.movie.id;
+    after(async () => {
+      try {
+        await supabase
+          .from("movies")
+          .update(backfillPayload)
+          .eq("id", movieId);
+      } catch {
+        // Non-critical cache backfill; keep rendering smoothly even if write fails.
+      }
+    });
   }
 
   const imdbUrl = buildImdbUrl(imdbId);

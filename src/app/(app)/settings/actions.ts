@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 
 import { ACCOUNT_NAME_REGEX } from "@/lib/account-name";
@@ -116,6 +116,7 @@ export async function updateProfileAction(
     await removeDiaryMediaObjects([previousAvatarPath], supabase);
   }
 
+  revalidateTag("diary-profiles", "max");
   revalidatePath("/settings");
   revalidatePath("/");
   revalidatePath("/stats");

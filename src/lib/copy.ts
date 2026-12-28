@@ -63,7 +63,6 @@ export const COPY = {
     seriesBadge: "Series",
   },
   entryDetail: {
-    dialogTitle: "Memory details",
     backToDiary: "Back to diary",
     edit: "Edit",
     delete: "Delete",

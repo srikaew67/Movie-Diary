@@ -1,7 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import {
-  ArrowLeft,
   Calendar,
   Clock,
   EyeOff,
@@ -13,6 +12,7 @@ import {
 } from "lucide-react";
 
 import { DeleteEntryDialog } from "@/app/(app)/entries/[id]/delete-entry-dialog";
+import { BackToDiaryLink } from "@/components/entry-navigation";
 import { ImdbLinkBadge, TmdbRatingBadge } from "@/components/imdb-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,7 +20,6 @@ import { COPY } from "@/lib/copy";
 import { formatWatchedDate } from "@/lib/date";
 
 export interface EntryHeroProps {
-  inDialog?: boolean;
   entryId: string;
   movieId: string;
   movieTitle: string;
@@ -43,7 +42,6 @@ export interface EntryHeroProps {
  * Top action bar and hero summary card for an individual diary entry.
  */
 export function EntryHero({
-  inDialog,
   entryId,
   movieId,
   movieTitle,
@@ -64,15 +62,7 @@ export function EntryHero({
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {!inDialog && (
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <ArrowLeft className="size-4" aria-hidden="true" />
-            <span>{COPY.entryDetail.backToDiary}</span>
-          </Link>
-        )}
+        <BackToDiaryLink />
 
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" asChild>

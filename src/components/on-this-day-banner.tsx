@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { EntryLink } from "@/components/entry-dialog";
+import { EntryLink } from "@/components/entry-navigation";
 import { Calendar, Film, Lock, Sparkles } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";

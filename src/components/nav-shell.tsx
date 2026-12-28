@@ -78,8 +78,8 @@ export function NavShell({ children, initialUser }: NavShellProps) {
   return (
     <LogMovieProvider>
       <div className="flex min-h-dvh flex-col">
-        <header className="sticky top-0 z-40 border-b border-border/80 bg-background/95 backdrop-blur">
-          <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4 md:px-6">
+        <header className="pointer-events-none sticky top-3 z-40 mx-auto hidden w-full max-w-5xl px-4 md:block md:px-6">
+          <div className="pointer-events-auto flex h-14 items-center justify-between gap-4 rounded-2xl border border-white/60 bg-card/85 px-3.5 shadow-[0_8px_30px_-6px_rgba(31,27,24,0.12),inset_0_1px_0_rgba(255,255,255,0.65)] ring-1 ring-border/50 backdrop-blur-xl backdrop-saturate-150 supports-backdrop-filter:bg-card/60 sm:px-4 dark:border-white/12 dark:bg-card/80 dark:shadow-[0_8px_30px_-6px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.12)] dark:supports-backdrop-filter:bg-card/55">
             <Link
               href="/"
               className="flex items-center gap-2 font-heading text-xl font-semibold tracking-tight text-foreground"
@@ -100,10 +100,10 @@ export function NavShell({ children, initialUser }: NavShellProps) {
                     href={href}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
+                      "inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-medium transition-colors",
                       active
-                        ? "bg-secondary text-foreground"
-                        : "text-muted-foreground hover:bg-muted/70 hover:text-foreground",
+                        ? "bg-primary/12 text-primary shadow-2xs ring-1 ring-primary/20 dark:bg-primary/18 dark:ring-primary/30"
+                        : "text-muted-foreground hover:bg-foreground/6 hover:text-foreground",
                     )}
                   >
                     <Icon className="size-4" aria-hidden="true" />
@@ -125,7 +125,7 @@ export function NavShell({ children, initialUser }: NavShellProps) {
           {children}
         </main>
 
-        <footer className="border-t border-dashed border-border/80 bg-card/50 pb-20 md:pb-6">
+        <footer className="border-t border-dashed border-border/80 bg-card/50 pb-24 md:pb-6">
           <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-2 px-4 py-5 text-center text-xs text-muted-foreground sm:flex-row sm:text-left md:px-6">
             <div className="flex items-center gap-2.5">
               <TmdbLogo />
@@ -139,9 +139,9 @@ export function NavShell({ children, initialUser }: NavShellProps) {
 
         <nav
           aria-label="Mobile navigation"
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 backdrop-blur md:hidden"
+          className="fixed inset-x-3 bottom-3 z-30 rounded-2xl border border-white/60 bg-card/85 pb-[env(safe-area-inset-bottom)] shadow-[0_8px_30px_-6px_rgba(31,27,24,0.16),inset_0_1px_0_rgba(255,255,255,0.65)] ring-1 ring-border/50 backdrop-blur-xl backdrop-saturate-150 supports-backdrop-filter:bg-card/65 md:hidden dark:border-white/12 dark:bg-card/80 dark:shadow-[0_8px_30px_-6px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.12)] dark:supports-backdrop-filter:bg-card/60"
         >
-          <div className="grid grid-cols-5">
+          <div className="grid grid-cols-5 gap-1 p-1.5">
             {NAV_ITEMS.map(({ href, labelKey, icon: Icon }) => {
               const active = isActiveRoute(pathname, href);
               return (
@@ -150,10 +150,10 @@ export function NavShell({ children, initialUser }: NavShellProps) {
                   href={href}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium transition-colors",
+                    "flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-medium transition-colors",
                     active
-                      ? "text-primary"
-                      : "text-muted-foreground hover:text-foreground",
+                      ? "bg-primary/12 text-primary ring-1 ring-primary/20 dark:bg-primary/18 dark:ring-primary/30"
+                      : "text-muted-foreground hover:bg-foreground/6 hover:text-foreground",
                   )}
                 >
                   <Icon className="size-4" aria-hidden="true" />

@@ -210,15 +210,13 @@ test.describe("Core Diary E2E Flow", () => {
       await expect(timelineCard).not.toContainText("4.5");
 
       await timelineCard.click();
-      const detail = ownerPage.getByRole("dialog", { name: "Memory details" });
-      await expect(detail).toBeVisible();
-      await expect(ownerPage).toHaveURL(new RegExp(`entry=${entryId}`));
+      await expect(ownerPage).toHaveURL(new RegExp(`/entries/${entryId}$`));
 
       await expect(
-        detail.getByText(/hidden until you submit your own rating/i),
+        ownerPage.getByText(/hidden until you submit your own rating/i),
       ).toBeVisible();
       await expect(ownerPage.getByText(partnerNote)).toHaveCount(0);
-      await expect(detail.getByText("4.5")).toHaveCount(0);
+      await expect(ownerPage.getByText("4.5")).toHaveCount(0);
 
       // Owner submits rating -> partner's rating and note are revealed
       await ownerPage.getByLabel(/your score numeric input/i).fill("4.0");
@@ -227,8 +225,8 @@ test.describe("Core Diary E2E Flow", () => {
         .fill("Owner reveal note.");
       await ownerPage.getByRole("button", { name: /save my rating/i }).click();
 
-      await expect(detail.getByText("4.5 / 5")).toBeVisible();
-      await expect(detail.getByText(partnerNote)).toBeVisible();
+      await expect(ownerPage.getByText("4.5 / 5")).toBeVisible();
+      await expect(ownerPage.getByText(partnerNote)).toBeVisible();
     } finally {
       await partnerContext.close();
       await ownerContext.close();

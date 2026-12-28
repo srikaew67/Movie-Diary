@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { EntryLink } from "@/components/entry-dialog";
+import { EntryLink } from "@/components/entry-navigation";
 import { Calendar, Film, Lock, MapPin, Sparkles } from "lucide-react";
 
 import { TmdbRatingBadge } from "@/components/imdb-badge";

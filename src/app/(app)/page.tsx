@@ -1,9 +1,7 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { PlusCircle } from "lucide-react";
 
-import { EntryDialogProvider } from "@/components/entry-dialog";
-import { EntryDetail } from "./entries/[id]/_components/entry-detail";
-import EntryDetailLoading from "./entries/[id]/loading";
 import { LogMovieTrigger } from "@/components/log-movie-dialog";
 import { OnThisDayBanner } from "@/components/on-this-day-banner";
 import { TimelineFilters } from "@/components/timeline-filters";
@@ -20,6 +18,11 @@ interface HomePageProps {
 
 export default async function Home({ searchParams }: HomePageProps) {
   const resolvedSearchParams = await searchParams;
+  const legacyEntryId = resolvedSearchParams.entry;
+  if (typeof legacyEntryId === "string" && legacyEntryId.trim()) {
+    redirect(`/entries/${encodeURIComponent(legacyEntryId.trim())}`);
+  }
+
   const queryParams = parseTimelineSearchParams(resolvedSearchParams);
   const hasActiveFilters = Boolean(
     queryParams.q ||
@@ -34,17 +37,8 @@ export default async function Home({ searchParams }: HomePageProps) {
     pageSize: 20,
   });
 
-  const id = resolvedSearchParams.entry;
-  const detail =
-    typeof id === "string" && id ? (
-      <Suspense key={id} fallback={<EntryDetailLoading />}>
-        <EntryDetail id={id} inDialog />
-      </Suspense>
-    ) : null;
-
   return (
-    <EntryDialogProvider detail={detail}>
-      <div className="space-y-6">
+    <div className="space-y-6">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-1">
             <h1 className="font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
@@ -79,6 +73,5 @@ export default async function Home({ searchParams }: HomePageProps) {
           />
         </Suspense>
       </div>
-    </EntryDialogProvider>
   );
 }

@@ -15,13 +15,7 @@ import {
 } from "@/lib/supabase/request-context";
 import { buildImdbUrl, getTmdbMovieDetails } from "@/lib/tmdb";
 
-export async function EntryDetail({
-  id,
-  inDialog = false,
-}: {
-  id: string;
-  inDialog?: boolean;
-}) {
+export async function EntryDetail({ id }: { id: string }) {
   const [supabase, user] = await Promise.all([
     getRequestSupabaseClient(),
     getCurrentUser(),
@@ -119,7 +113,6 @@ export async function EntryDetail({
   return (
     <div className="space-y-8">
       <EntryHero
-        inDialog={inDialog}
         entryId={entry.id}
         movieId={entry.movie_id}
         movieTitle={movieTitle}

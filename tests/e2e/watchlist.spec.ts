@@ -152,7 +152,9 @@ test.describe("Watchlist & One-Tap Mark as Watched E2E Flow", () => {
     await page.getByLabel(/watched on/i).fill("2026-12-05");
     await page.getByRole("button", { name: /save entry/i }).click();
 
-    await expect(page.getByRole("alert")).toContainText(/watchlist/i);
+    await expect(
+      page.getByRole("alert").filter({ hasText: /watchlist/i }),
+    ).toBeVisible();
     await expect(page).toHaveURL(/\/entries\/new\?/);
 
     // Watchlist item for Movie A must still be active

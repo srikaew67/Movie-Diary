@@ -6,7 +6,6 @@ import { requireAllowlistedApiUser } from "@/lib/supabase/api-auth";
 
 /**
  * Authenticated diary export endpoint (`GET /api/export?format=json|csv`).
- * Enforces blind-rating redaction so hidden partner ratings are never exported.
  */
 export async function GET(request: Request) {
   const auth = await requireAllowlistedApiUser();

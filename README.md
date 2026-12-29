@@ -34,7 +34,7 @@
 - **Shared Watchlist.** See who added each title. Marking a title as watched opens a prefilled entry form and atomically links the Watchlist item inside the same database transaction when the entry is saved.
 - **Private photos.** Each entry can have up to five photos, at up to 10 MiB each. Photos and manually uploaded posters use the private `diary-media` bucket and one-hour signed URLs.
 - **Stats and yearly recap.** See watch history, runtime, rankings, top genres, and Taste Match, the percentage of entries both people rated within one point of each other. The Timeline also highlights titles watched on the same date in previous years.
-- **Export and appearance.** JSON includes diary entries, visible ratings, and the Watchlist. CSV includes diary entries and visible ratings. The app supports light, dark, and system themes and can be installed from a supported browser.
+- **Export and appearance.** JSON includes diary entries, ratings, and the Watchlist. CSV includes diary entries and ratings. The app supports light, dark, and system themes and can be installed from a supported browser.
 
 ## Project Structure
 

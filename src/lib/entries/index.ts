@@ -13,7 +13,7 @@ export type {
   TimelineEntriesResult,
   TimelineQueryParams,
 } from "./types";
-export { redactBlindPartnerRating } from "./redaction";
+export { projectDiaryEntry } from "./project";
 export { parseTimelineSearchParams } from "./filters";
 export {
   formatReferenceParts,

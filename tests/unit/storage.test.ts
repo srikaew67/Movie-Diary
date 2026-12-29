@@ -609,4 +609,48 @@ describe("getSignedMediaUrls with useServerCache", () => {
     });
     expect(createSignedUrls).toHaveBeenCalledTimes(2);
   });
+
+  it("re-signs via fallback client when a cached signed URL batch has expired", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-29T00:00:00Z"));
+      const path = "user-1/avatars/expiring.webp";
+
+      const adminCreateSignedUrls = vi.fn().mockResolvedValue({
+        data: [{ path, signedUrl: "https://supabase.test/admin-v1" }],
+        error: null,
+      });
+      mockCreateAdminClient.mockReturnValue({
+        storage: { from: () => ({ createSignedUrls: adminCreateSignedUrls }) },
+      });
+
+      const fallbackCreateSignedUrls = vi.fn().mockResolvedValue({
+        data: [{ path, signedUrl: "https://supabase.test/fallback-v2" }],
+        error: null,
+      });
+      const fallbackClient = {
+        storage: {
+          from: () => ({ createSignedUrls: fallbackCreateSignedUrls }),
+        },
+      } as unknown as SupabaseClient<Database>;
+
+      const first = await getSignedMediaUrls([path], fallbackClient, {
+        useServerCache: true,
+      });
+      expect(first).toEqual({ [path]: "https://supabase.test/admin-v1" });
+      expect(adminCreateSignedUrls).toHaveBeenCalledTimes(1);
+      expect(fallbackCreateSignedUrls).toHaveBeenCalledTimes(0);
+
+      // Advance past SIGNED_URL_EXPIRY_SECONDS so cached.expiresAt <= Date.now()
+      vi.advanceTimersByTime((SIGNED_URL_EXPIRY_SECONDS + 1) * 1000);
+
+      const second = await getSignedMediaUrls([path], fallbackClient, {
+        useServerCache: true,
+      });
+      expect(second).toEqual({ [path]: "https://supabase.test/fallback-v2" });
+      expect(fallbackCreateSignedUrls).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

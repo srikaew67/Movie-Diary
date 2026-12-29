@@ -57,7 +57,6 @@ export const COPY = {
     unknownDate: "Unknown Date",
   },
   entryCard: {
-    hidden: "Hidden",
     member1: "Member 1",
     member2: "Member 2",
     seriesBadge: "Series",
@@ -73,13 +72,11 @@ export const COPY = {
     occasion: "Occasion",
     notRatedYet: "Not rated yet",
     waitingForRating: "Waiting for rating",
-    hiddenUntilYouRate: "Hidden until you rate",
     together: "Together",
     avg: "avg",
     soFar: "so far",
     exactAgreement: "Exact agreement!",
     ptDifference: "pt difference",
-    rateToReveal: "Rate to reveal combined score.",
     waitingForSecondRating: "Waiting for second rating",
     noScoresYet: "No scores yet",
     sharedMemory: "Shared memory",
@@ -87,7 +84,6 @@ export const COPY = {
     noSharedNote: "No shared memory added for this watch yet.",
     myPersonalNote: "My personal note",
     othersNote: (name: string) => `${name}'s note`,
-    hiddenNotePrompt: "Hidden until you submit your own rating for this entry.",
     noPersonalNoteYet: "No personal note yet.",
     noPersonalNoteAddedYet: "No personal note added yet.",
     memoriesAndPhotos: "Memories & photos",
@@ -103,8 +99,6 @@ export const COPY = {
     editMyRating: "Edit my rating",
     close: "Close",
     revisePrompt: "Want to revisit your score or personal thoughts?",
-    blindPrompt:
-      "Submit your rating to unlock and reveal each other's score and note.",
     regularPrompt:
       "Your score and personal note are saved under your own profile.",
     yourScore: "Your score",
@@ -159,9 +153,6 @@ export const COPY = {
     occasionPlaceholder: "Friday film night, Birthday...",
     sharedNoteLabel: "Shared memory",
     sharedNotePlaceholder: "Write a shared memory from this night together...",
-    blindRatingLabel: "Blind rating",
-    blindRatingDesc:
-      "Hide each other's score and note until you both submit a rating.",
     step4Title: "4. Memories & photos (optional)",
     step4Desc: "Add up to 5 private photos from this watch.",
     saveEntry: "Save entry",
@@ -271,7 +262,7 @@ export const COPY = {
     system: "System",
     exportTitle: "Data Export",
     exportDesc:
-      "Download a complete copy of your diary entries and watchlist at any time. Hidden blind ratings remain redacted until you submit your own score.",
+      "Download a complete copy of your diary entries and watchlist at any time.",
     exportJson: "Export JSON",
     exportCsv: "Export CSV",
   },

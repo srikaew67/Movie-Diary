@@ -51,7 +51,6 @@ export async function createEntryAction(
     watched_where: input.watched_where ?? null,
     occasion: input.occasion ?? null,
     shared_note: input.shared_note ?? null,
-    blind_rating: input.blind_rating ?? false,
     score: input.score ?? null,
     rating_note: input.rating_note ?? null,
     photos: input.photos ?? [],
@@ -84,40 +83,30 @@ export async function createEntryAction(
     return { error: movieError ?? "Could not resolve movie." };
   }
 
-  const { data: entryId, error: createError } = await auth.supabase.rpc(
-    "create_diary_entry",
-    {
-      p_movie_id: movieId,
-      p_watched_on: parsedEntry.data.watched_on,
-      p_watched_where: normalizeOptionalText(parsedEntry.data.watched_where),
-      p_occasion: normalizeOptionalText(parsedEntry.data.occasion),
-      p_shared_note: normalizeOptionalText(parsedEntry.data.shared_note),
-      p_blind_rating: parsedEntry.data.blind_rating,
-      p_score:
-        score === null ? null : Math.round(score / RATING_STEP) * RATING_STEP,
-      p_rating_note: normalizedRatingNote,
-      p_photos: normalizeEntryPhotos(parsedEntry.data.photos),
-    },
-  );
+  const baseRpcArgs = {
+    p_movie_id: movieId,
+    p_watched_on: parsedEntry.data.watched_on,
+    p_watched_where: normalizeOptionalText(parsedEntry.data.watched_where),
+    p_occasion: normalizeOptionalText(parsedEntry.data.occasion),
+    p_shared_note: normalizeOptionalText(parsedEntry.data.shared_note),
+    p_score:
+      score === null ? null : Math.round(score / RATING_STEP) * RATING_STEP,
+    p_rating_note: normalizedRatingNote,
+    p_photos: normalizeEntryPhotos(parsedEntry.data.photos),
+  };
+
+  const { data: entryId, error: createError } = parsedEntry.data.watchlist_id
+    ? await auth.supabase.rpc("create_diary_entry_from_watchlist", {
+        ...baseRpcArgs,
+        p_watchlist_id: parsedEntry.data.watchlist_id,
+      })
+    : await auth.supabase.rpc("create_diary_entry", baseRpcArgs);
 
   if (createError || !entryId) {
     return { error: createError?.message ?? "Failed to create diary entry." };
   }
 
   if (parsedEntry.data.watchlist_id) {
-    const { error: watchlistError } = await auth.supabase
-      .from("watchlist")
-      .update({ watched_entry_id: entryId })
-      .eq("id", parsedEntry.data.watchlist_id);
-
-    if (watchlistError) {
-      revalidateEntryPaths(entryId);
-      return {
-        error: `Entry saved, but failed to link the watchlist item: ${watchlistError.message}`,
-        entryId,
-      };
-    }
-
     revalidatePath("/watchlist");
   }
 
@@ -126,8 +115,8 @@ export async function createEntryAction(
 }
 
 /**
- * Updates diary entry metadata (`watched_on`, `watched_where`, `occasion`, `shared_note`,
- * `blind_rating`) and sets `updated_at` explicitly.
+ * Updates diary entry metadata (`watched_on`, `watched_where`, `occasion`, `shared_note`)
+ * and sets `updated_at` explicitly.
  */
 export async function updateEntryAction(
   input: UpdateEntryActionInput,
@@ -142,7 +131,6 @@ export async function updateEntryAction(
     watched_where: input.watched_where ?? null,
     occasion: input.occasion ?? null,
     shared_note: input.shared_note ?? null,
-    blind_rating: input.blind_rating ?? false,
     photos: input.photos ?? [],
     removed_photo_ids: input.removed_photo_ids ?? [],
   });
@@ -170,7 +158,6 @@ export async function updateEntryAction(
       p_watched_where: normalizeOptionalText(parsedFields.data.watched_where),
       p_occasion: normalizeOptionalText(parsedFields.data.occasion),
       p_shared_note: normalizeOptionalText(parsedFields.data.shared_note),
-      p_blind_rating: parsedFields.data.blind_rating,
       p_removed_photo_ids: parsedFields.data.removed_photo_ids,
       p_photos: normalizeEntryPhotos(parsedFields.data.photos),
     },

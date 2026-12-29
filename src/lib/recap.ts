@@ -4,7 +4,7 @@ import { parseIsoDate } from "@/lib/date";
 import {
   formatReferenceParts,
   parseReferenceDate,
-  redactBlindPartnerRating,
+  projectDiaryEntry,
   selectOnThisDayEntries,
   type DiaryEntry,
   type OnThisDayEntry,
@@ -38,7 +38,6 @@ const RECAP_ENTRY_SELECT = `
   watched_where,
   occasion,
   shared_note,
-  blind_rating,
   created_by,
   created_at,
   updated_at,
@@ -160,7 +159,7 @@ export async function getOnThisDayEntries(
 
   const rawRows = (data ?? []) as unknown as RawEntryRecord[];
   const redactedEntries = rawRows.map((row) =>
-    redactBlindPartnerRating(row, user.id),
+    projectDiaryEntry(row, user.id),
   );
   const matched = selectOnThisDayEntries(
     redactedEntries,
@@ -221,7 +220,7 @@ export async function getEntriesForYear(
 
   const rawRows = (data ?? []) as unknown as RawEntryRecord[];
   const redactedForYear = rawRows
-    .map((row) => redactBlindPartnerRating(row, user.id))
+    .map((row) => projectDiaryEntry(row, user.id))
     .filter((entry) => parseIsoDate(entry.watched_on)?.year === year);
 
   return attachSignedPosterUrls(

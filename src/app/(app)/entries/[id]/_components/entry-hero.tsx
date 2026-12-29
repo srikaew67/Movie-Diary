@@ -3,7 +3,6 @@ import Link from "next/link";
 import {
   Calendar,
   Clock,
-  EyeOff,
   Film,
   MapPin,
   Pencil,
@@ -25,7 +24,6 @@ export interface EntryHeroProps {
   movieTitle: string;
   originalTitle: string | null;
   mediaType: "movie" | "tv";
-  blindRating: boolean;
   genres: string[];
   year: number | null;
   runtimeMin: number | null;
@@ -47,7 +45,6 @@ export function EntryHero({
   movieTitle,
   originalTitle,
   mediaType,
-  blindRating,
   genres,
   year,
   runtimeMin,
@@ -111,12 +108,6 @@ export function EntryHero({
               {mediaType === "tv" ? (
                 <Badge variant="default" className="text-xs">
                   {COPY.entryCard.seriesBadge}
-                </Badge>
-              ) : null}
-              {blindRating ? (
-                <Badge variant="secondary" className="gap-1">
-                  <EyeOff className="size-3" aria-hidden="true" />
-                  <span>{COPY.entryForm.blindRatingLabel}</span>
                 </Badge>
               ) : null}
               {genres.map((genre) => (

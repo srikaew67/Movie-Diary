@@ -62,7 +62,6 @@ function makeRawRow(options: {
     watched_where: "Living room",
     occasion: null,
     shared_note: null,
-    blind_rating: Boolean(options.blind_rating),
     created_by: OWNER_ID,
     created_at: `${options.watched_on}T19:00:00Z`,
     updated_at: `${options.watched_on}T19:00:00Z`,
@@ -210,20 +209,15 @@ describe("getHomeDiaryData", () => {
     expect(result.onThisDayEntries).toHaveLength(1);
     expect(result.onThisDayEntries[0]?.yearsAgo).toBe(2);
 
-    const timelineBlind = result.timeline.entries.find(
+    const timelineMemory = result.timeline.entries.find(
       (entry) => entry.id === "otd-blind-2024",
     );
-    const otdBlind = result.onThisDayEntries[0]?.entry;
+    const otdMemory = result.onThisDayEntries[0]?.entry;
 
-    expect(timelineBlind?.partnerRating?.isHidden).toBe(true);
-    expect(timelineBlind?.partnerRating?.score).toBeNull();
-    expect(timelineBlind?.partnerRating?.note).toBeNull();
+    expect(timelineMemory?.partnerRating?.score).toBe(9.5);
+    expect(otdMemory?.partnerRating?.score).toBe(9.5);
 
-    expect(otdBlind?.partnerRating?.isHidden).toBe(true);
-    expect(otdBlind?.partnerRating?.score).toBeNull();
-    expect(otdBlind?.partnerRating?.note).toBeNull();
-
-    expect(otdBlind?.posterSignedUrl).toBe(
+    expect(otdMemory?.posterSignedUrl).toBe(
       `https://signed.example.com/${OWNER_ID}/posters/secret.jpg`,
     );
     expect(createSignedUrls).toHaveBeenCalledTimes(1);

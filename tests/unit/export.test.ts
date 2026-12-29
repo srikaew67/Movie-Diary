@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockCreateClient = vi.fn();
 const mockRevalidatePath = vi.fn();
-const mockRevalidateTag = vi.fn();
+const mockUpdateTag = vi.fn();
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: () => mockCreateClient(),
@@ -12,8 +12,7 @@ vi.mock("@/lib/supabase/server", () => ({
 
 vi.mock("next/cache", () => ({
   revalidatePath: (path: string) => mockRevalidatePath(path),
-  revalidateTag: (tag: string, profile?: string) =>
-    mockRevalidateTag(tag, profile),
+  updateTag: (tag: string) => mockUpdateTag(tag),
 }));
 
 import { GET } from "@/app/api/export/route";
@@ -44,7 +43,6 @@ function makeRawEntries(): RawEntryRecord[] {
       watched_where: "Alamo Drafthouse, Austin",
       occasion: 'Date night "special"',
       shared_note: "First line\nSecond line\r\nThird line",
-      blind_rating: true,
       created_by: PARTNER_ID,
       created_at: "2026-11-20T22:00:00.000Z",
       updated_at: "2026-11-20T22:00:00.000Z",
@@ -94,7 +92,6 @@ function makeRawEntries(): RawEntryRecord[] {
       watched_where: "Home",
       occasion: null,
       shared_note: null,
-      blind_rating: false,
       created_by: OWNER_ID,
       created_at: "2026-11-10T21:00:00.000Z",
       updated_at: "2026-11-10T21:00:00.000Z",
@@ -324,9 +321,8 @@ describe("CSV escaping and entriesToCsv", () => {
     expect(csv).toContain('"Loved ""the tension"""');
     // Numeric 0 score must appear as 0, not empty string
     expect(csv).toContain(",0,Not for me,");
-    // Blind partner score/note must NOT leak into CSV
-    expect(csv).not.toContain("9.5");
-    expect(csv).not.toContain("Secret partner note");
+    expect(csv).toContain("9.5");
+    expect(csv).toContain("Secret partner note that must be hidden");
   });
 
   it("returns header row when entriesToCsv receives an empty array and exposes partner score once current user rates", async () => {
@@ -383,7 +379,7 @@ describe("JSON export shape and blind-rating redaction", () => {
     expect(result).toBeNull();
   });
 
-  it("getExportData redacts hidden partner ratings before returning JSON payload", async () => {
+  it("getExportData returns entries and watchlist with partner ratings included", async () => {
     const supabase = createExportMockSupabase();
     const payload = await getExportData(supabase as never);
 
@@ -392,19 +388,10 @@ describe("JSON export shape and blind-rating redaction", () => {
     expect(payload!.entries).toHaveLength(2);
     expect(payload!.watchlist).toHaveLength(1);
 
-    const blindEntry = payload!.entries.find((e) => e.id === ENTRY_ID_1);
-    expect(blindEntry).toBeDefined();
-    expect(blindEntry!.partnerRating?.isHidden).toBe(true);
-    expect(blindEntry!.partnerRating?.score).toBeNull();
-    expect(blindEntry!.partnerRating?.note).toBeNull();
-    expect(blindEntry!.averageScore).toBeNull();
-
-    const serializedData = JSON.stringify({
-      entries: payload!.entries,
-      watchlist: payload!.watchlist,
-    });
-    expect(serializedData).not.toContain("Secret partner note");
-    expect(serializedData).not.toContain("9.5");
+    const firstEntry = payload!.entries.find((e) => e.id === ENTRY_ID_1);
+    expect(firstEntry).toBeDefined();
+    expect(firstEntry!.partnerRating?.score).toBe(9.5);
+    expect(firstEntry!.averageScore).toBe(9.5);
   });
 });
 
@@ -488,11 +475,11 @@ describe("GET /api/export", () => {
       entries: parsed.entries,
       watchlist: parsed.watchlist,
     });
-    expect(serializedData).not.toContain("Secret partner note");
-    expect(serializedData).not.toContain("9.5");
+    expect(serializedData).toContain("Secret partner note");
+    expect(serializedData).toContain("9.5");
   });
 
-  it("returns 200 CSV export with attachment headers and redacted blind ratings", async () => {
+  it("returns 200 CSV export with attachment headers", async () => {
     const supabase = createExportMockSupabase();
     mockCreateClient.mockResolvedValue(supabase);
 
@@ -510,8 +497,8 @@ describe("GET /api/export", () => {
 
     const csvText = await response.text();
     expect(csvText).toContain('"Interstellar, Part I"');
-    expect(csvText).not.toContain("Secret partner note");
-    expect(csvText).not.toContain("9.5");
+    expect(csvText).toContain("Secret partner note");
+    expect(csvText).toContain("9.5");
   });
 
   it("exports all rows across the API cap with stable ordering and later-page redaction", async () => {
@@ -557,13 +544,9 @@ describe("GET /api/export", () => {
     );
     expect(payload.watchlist.at(-1).watched_entry_id).toBe(ids[0]);
     expect(payload.entries.at(-1).partnerRating).toMatchObject({
-      isHidden: true,
-      score: null,
-      note: null,
+      score: 9.5,
+      note: "Secret partner note that must be hidden",
     });
-    expect(JSON.stringify(payload.entries.at(-1))).not.toContain(
-      "Secret partner note",
-    );
 
     mockCreateClient.mockResolvedValue(
       createExportMockSupabase({ rawEntries, rawWatchlist, rowCap: 137 }),
@@ -576,7 +559,7 @@ describe("GET /api/export", () => {
     const [header, ...lines] = body.split("\r\n");
     expect(header).toBe(entriesToCsv([]));
     expect(lines.map((line) => line.split(",")[0])).toEqual(expectedOrder);
-    expect(body).not.toContain("Secret partner note");
+    expect(body).toContain("Secret partner note");
   });
 
   it("rejects an export when a later entry page fails", async () => {

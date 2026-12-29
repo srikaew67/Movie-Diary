@@ -12,7 +12,6 @@ function makeEntry(overrides: Partial<DiaryEntry> = {}): DiaryEntry {
     watched_where: "Living Room",
     occasion: "Friday Movie Night",
     shared_note: "Warm tea and rainy weather.",
-    blind_rating: false,
     created_by: "user-owner",
     created_at: "2026-12-04T20:00:00.000Z",
     updated_at: "2026-12-04T20:00:00.000Z",
@@ -42,7 +41,6 @@ function makeEntry(overrides: Partial<DiaryEntry> = {}): DiaryEntry {
         avatar_url: null,
         accent_color: "#C26B4A",
       },
-      isHidden: false,
     },
     partnerRating: {
       id: "rating-partner",
@@ -57,7 +55,6 @@ function makeEntry(overrides: Partial<DiaryEntry> = {}): DiaryEntry {
         avatar_url: null,
         accent_color: "#4A7C7C",
       },
-      isHidden: false,
     },
     ratings: [],
     averageScore: 4.25,
@@ -125,7 +122,6 @@ describe("EntryCard", () => {
           avatar_url: null,
           accent_color: "#C26B4A",
         },
-        isHidden: false,
       },
       partnerRating: null,
     });
@@ -137,17 +133,15 @@ describe("EntryCard", () => {
     expect(screen.queryByText(/\b(owner|partner)\b/i)).not.toBeInTheDocument();
   });
 
-  it("renders blind-rating hidden indicator and never leaks hidden partner score", () => {
+  it("displays partner rating score directly even if only one person has rated", () => {
     const entry = makeEntry({
-      blind_rating: true,
       myRating: null,
       partnerRating: {
         id: "rating-partner",
         entry_id: "entry-123",
         user_id: "user-partner",
-        // Even if a caller accidentally left a score on a hidden rating, EntryCard must not reveal it
         score: 4.5,
-        note: "Secret note",
+        note: "Great cinematography",
         updated_at: "2026-12-04T21:05:00.000Z",
         profile: {
           id: "user-partner",
@@ -155,15 +149,13 @@ describe("EntryCard", () => {
           avatar_url: null,
           accent_color: "#4A7C7C",
         },
-        isHidden: true,
       },
     });
 
     render(<EntryCard entry={entry} />);
 
-    expect(screen.getByText(/hidden/i)).toBeInTheDocument();
-    expect(screen.queryByText("4.5")).not.toBeInTheDocument();
-    expect(screen.queryByText(/secret note/i)).not.toBeInTheDocument();
+    expect(screen.getByText("4.5")).toBeInTheDocument();
+    expect(screen.queryByText(/hidden/i)).not.toBeInTheDocument();
   });
 
   it("renders warm ticket-stub fallback when poster_path is missing", () => {
@@ -218,7 +210,6 @@ describe("EntryCard", () => {
           avatar_url: null,
           accent_color: "#4A7C7C",
         },
-        isHidden: false,
       },
       partnerRating: {
         id: "rating-owner",
@@ -233,7 +224,6 @@ describe("EntryCard", () => {
           avatar_url: null,
           accent_color: "#C26B4A",
         },
-        isHidden: false,
       },
     });
     entry.ratings = [entry.myRating!, entry.partnerRating!];

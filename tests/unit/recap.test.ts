@@ -54,7 +54,6 @@ function makeRating(
       avatar_url: null,
       accent_color: userId === OWNER_ID ? "#a84b2f" : "#4A7C7C",
     },
-    isHidden,
   };
 }
 
@@ -83,7 +82,7 @@ function makeDiaryEntry(options: MakeEntryOptions = {}): DiaryEntry {
   }
 
   const visibleScores = ratings
-    .filter((rating) => !rating.isHidden && rating.score !== null)
+    .filter((rating) => rating.score !== null)
     .map((rating) => rating.score as number);
 
   const averageScore =
@@ -102,7 +101,6 @@ function makeDiaryEntry(options: MakeEntryOptions = {}): DiaryEntry {
     watched_where: "Living room",
     occasion: null,
     shared_note: null,
-    blind_rating: Boolean(options.partnerHidden || options.ownerHidden),
     created_by: OWNER_ID,
     created_at: options.created_at ?? "2026-12-04T19:00:00Z",
     updated_at: "2026-12-04T19:00:00Z",
@@ -356,9 +354,7 @@ describe("getOnThisDayEntries", () => {
 
     expect(result).toHaveLength(1);
     expect(result[0]?.yearsAgo).toBe(2);
-    expect(result[0]?.entry.partnerRating?.isHidden).toBe(true);
-    expect(result[0]?.entry.partnerRating?.score).toBeNull();
-    expect(result[0]?.entry.partnerRating?.note).toBeNull();
+    expect(result[0]?.entry.partnerRating?.score).toBe(9.5);
     expect(result[0]?.entry.posterSignedUrl).toBe(
       "https://signed.example.com/posters/secret-memory.jpg",
     );
@@ -746,7 +742,7 @@ describe("OnThisDayBanner", () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it("renders yearsAgo, watched date, movie link, and respects blind-rating isHidden", () => {
+  it("renders yearsAgo, watched date, movie link, and visible scores directly", () => {
     const items: OnThisDayEntry[] = [
       {
         entry: makeDiaryEntry({
@@ -767,7 +763,6 @@ describe("OnThisDayBanner", () => {
           watched_on: "2024-12-04",
           ownerScore: undefined,
           partnerScore: 9.5,
-          partnerHidden: true,
         }),
         yearsAgo: 2,
       },
@@ -789,10 +784,9 @@ describe("OnThisDayBanner", () => {
       "/entries/memory-2",
     ]);
 
-    // Visible scores render, hidden partner score (9.5) must NOT leak!
     expect(screen.getByText("9.0")).toBeInTheDocument();
     expect(screen.getByText("8.5")).toBeInTheDocument();
-    expect(screen.queryByText("9.5")).not.toBeInTheDocument();
-    expect(screen.getByText(/hidden/i)).toBeInTheDocument();
+    expect(screen.getByText("9.5")).toBeInTheDocument();
+    expect(screen.queryByText(/hidden/i)).not.toBeInTheDocument();
   });
 });

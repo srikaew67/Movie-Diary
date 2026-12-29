@@ -19,7 +19,7 @@ import {
   isTestRuntime,
   resolveRoleUserIds,
 } from "./profiles";
-import { redactBlindPartnerRating } from "./redaction";
+import { projectDiaryEntry } from "./project";
 import type {
   DiaryEntry,
   DiaryRatingView,
@@ -42,7 +42,6 @@ const BASE_ENTRY_SELECT = `
   watched_where,
   occasion,
   shared_note,
-  blind_rating,
   created_by,
   created_at,
   updated_at,
@@ -154,7 +153,6 @@ function normalizeRpcRating(raw: unknown): DiaryRatingView | null {
   if (!isPlainRecord(raw)) {
     return null;
   }
-  const isHidden = Boolean(raw.isHidden);
   const profileRaw = isPlainRecord(raw.profile) ? raw.profile : null;
   const profile: EntryProfile | null = profileRaw
     ? {
@@ -179,13 +177,10 @@ function normalizeRpcRating(raw: unknown): DiaryRatingView | null {
     entry_id: String(raw.entry_id ?? ""),
     user_id: String(raw.user_id ?? ""),
     score:
-      isHidden || raw.score === null || raw.score === undefined
-        ? null
-        : Number(raw.score),
-    note: isHidden ? null : typeof raw.note === "string" ? raw.note : null,
+      raw.score === null || raw.score === undefined ? null : Number(raw.score),
+    note: typeof raw.note === "string" ? raw.note : null,
     updated_at: String(raw.updated_at ?? ""),
     profile,
-    isHidden,
   };
 }
 
@@ -207,7 +202,6 @@ function normalizeRpcEntry(raw: unknown): DiaryEntry | null {
       typeof raw.watched_where === "string" ? raw.watched_where : null,
     occasion: typeof raw.occasion === "string" ? raw.occasion : null,
     shared_note: typeof raw.shared_note === "string" ? raw.shared_note : null,
-    blind_rating: Boolean(raw.blind_rating),
     created_by: String(raw.created_by ?? ""),
     created_at: String(raw.created_at ?? ""),
     updated_at: String(raw.updated_at ?? ""),
@@ -420,7 +414,7 @@ export async function getEntryById(
     return null;
   }
 
-  const projected = redactBlindPartnerRating(
+  const projected = projectDiaryEntry(
     data as unknown as RawEntryRecord,
     user.id,
   );
@@ -544,7 +538,7 @@ async function loadHomeOrTimelineData(
     // evaluating minScore, maxScore filters, or On This Day memories.
     const redactedEntries = rows.map((row) =>
       attachParticipantContext(
-        redactBlindPartnerRating(row, user.id),
+        projectDiaryEntry(row, user.id),
         participants,
       ),
     );

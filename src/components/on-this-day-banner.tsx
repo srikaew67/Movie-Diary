@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { EntryLink } from "@/components/entry-navigation";
-import { Calendar, Film, Lock, Sparkles } from "lucide-react";
+import { Calendar, Film, Sparkles } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { COPY } from "@/lib/copy";
@@ -24,24 +24,12 @@ function MemoryRatingPill({
   label,
   rating,
   fallbackColor,
-  hiddenLabel,
 }: {
   label: string;
   rating: DiaryRatingView | null;
   fallbackColor: string;
-  hiddenLabel: string;
 }) {
-  if (!rating) {
-    return null;
-  }
-
-  const isHidden = Boolean(rating.isHidden);
-  const visibleScore =
-    !isHidden && rating.score !== null && rating.score !== undefined
-      ? rating.score
-      : null;
-
-  if (!isHidden && visibleScore === null) {
+  if (!rating || rating.score === null || rating.score === undefined) {
     return null;
   }
 
@@ -58,16 +46,9 @@ function MemoryRatingPill({
         style={{ backgroundColor: dotColor }}
       />
       <span className="text-muted-foreground">{label}:</span>
-      {isHidden ? (
-        <span className="inline-flex items-center gap-1 font-medium text-muted-foreground">
-          <Lock className="size-3" aria-hidden="true" />
-          <span>{hiddenLabel}</span>
-        </span>
-      ) : (
-        <strong className="font-heading font-semibold text-foreground tabular-nums">
-          {visibleScore!.toFixed(1)}
-        </strong>
-      )}
+      <strong className="font-heading font-semibold text-foreground tabular-nums">
+        {rating.score.toFixed(1)}
+      </strong>
     </span>
   );
 }
@@ -164,13 +145,11 @@ export function OnThisDayBanner({ entries }: OnThisDayBannerProps) {
                     label={myLabel}
                     rating={entry.myRating}
                     fallbackColor="#a84b2f"
-                    hiddenLabel={COPY.entryCard.hidden}
                   />
                   <MemoryRatingPill
                     label={partnerLabel}
                     rating={entry.partnerRating}
                     fallbackColor="#4A7C7C"
-                    hiddenLabel={COPY.entryCard.hidden}
                   />
                 </div>
               </div>

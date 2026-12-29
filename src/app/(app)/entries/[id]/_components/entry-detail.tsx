@@ -112,9 +112,8 @@ export async function EntryDetail({ id }: { id: string }) {
   const tmdbPosterUrl = getTmdbPosterUrl(entry.movie.poster_path, "w500");
   const posterUrl = tmdbPosterUrl ?? entry.posterSignedUrl ?? null;
   const entryPhotos = entry.photos ?? [];
-  const isPartnerHidden = Boolean(entry.partnerRating?.isHidden);
   const hasBothVisibleRatings =
-    entry.myRating !== null && entry.partnerRating !== null && !isPartnerHidden;
+    entry.myRating !== null && entry.partnerRating !== null;
 
   return (
     <div className="space-y-8">
@@ -124,7 +123,6 @@ export async function EntryDetail({ id }: { id: string }) {
         movieTitle={movieTitle}
         originalTitle={entry.movie.original_title}
         mediaType={mediaType}
-        blindRating={entry.blind_rating}
         genres={movieGenres}
         year={entry.movie.year}
         runtimeMin={movieRuntimeMin}
@@ -139,7 +137,6 @@ export async function EntryDetail({ id }: { id: string }) {
 
       <EntryRatingsSection
         entryId={entry.id}
-        blindRating={entry.blind_rating}
         sharedNote={entry.shared_note}
         averageScore={entry.averageScore}
         scoreDifference={entry.scoreDifference}
@@ -149,7 +146,6 @@ export async function EntryDetail({ id }: { id: string }) {
         partnerProfile={partnerProfile}
         myRating={entry.myRating}
         partnerRating={entry.partnerRating}
-        isPartnerHidden={isPartnerHidden}
         hasBothVisibleRatings={hasBothVisibleRatings}
       />
 

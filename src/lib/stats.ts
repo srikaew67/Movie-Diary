@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseIsoDate } from "@/lib/date";
 import {
   getDiaryProfiles,
-  redactBlindPartnerRating,
+  projectDiaryEntry,
   type DiaryEntry,
   type EntryProfile,
   type RawEntryRecord,
@@ -38,7 +38,6 @@ const STATS_ENTRY_SELECT = `
   watched_where,
   occasion,
   shared_note,
-  blind_rating,
   created_by,
   created_at,
   updated_at,
@@ -150,7 +149,6 @@ function getVisibleUserScore(entry: DiaryEntry, userId: string): number | null {
   for (const rating of entry.ratings) {
     if (
       rating.user_id === userId &&
-      !rating.isHidden &&
       rating.score !== null &&
       rating.score !== undefined &&
       Number.isFinite(rating.score)
@@ -165,7 +163,6 @@ function getVisibleEntryAverage(entry: DiaryEntry): number | null {
   const visibleScores = entry.ratings
     .filter(
       (rating) =>
-        !rating.isHidden &&
         rating.score !== null &&
         rating.score !== undefined &&
         Number.isFinite(rating.score),
@@ -635,10 +632,10 @@ async function fetchRedactedEntries(
   }
 
   const rawRows = (data ?? []) as unknown as RawEntryRecord[];
-  const redacted = rawRows.map((row) => redactBlindPartnerRating(row, userId));
+  const projected = rawRows.map((row) => projectDiaryEntry(row, userId));
   return year !== null
-    ? redacted.filter((entry) => parseIsoDate(entry.watched_on)?.year === year)
-    : redacted;
+    ? projected.filter((entry) => parseIsoDate(entry.watched_on)?.year === year)
+    : projected;
 }
 
 async function computeFallbackStatsAndEntries(

@@ -68,7 +68,6 @@ function makeRawEntry(
     watched_where: "Living room",
     occasion: null,
     shared_note: null,
-    blind_rating: options.blindRating ?? false,
     created_by: OWNER_ID,
     created_at: `${options.watchedOn}T20:00:00.000Z`,
     updated_at: `${options.watchedOn}T20:00:00.000Z`,
@@ -186,17 +185,17 @@ describe("getTimelineEntries filtering and blind-rating protection", () => {
     expect(res.entries.map((e) => e.id)).toEqual(["e-dune"]);
   });
 
-  it("filters by minScore and maxScore against visible averageScore without leaking hidden blind ratings", async () => {
+  it("filters by minScore and maxScore against averageScore", async () => {
     const client = makeMockSupabase(SAMPLE_ROWS);
 
-    // Blind Secret Film has partnerScore 4.5 (hidden to owner), so visible averageScore is null.
-    // Filtering minScore: 4.0 must return ONLY In the Mood for Love (4.0), NEVER Blind Secret Film!
     const highScores = await getTimelineEntries({ minScore: 4.0 }, client);
-    expect(highScores.entries.map((e) => e.id)).toEqual(["e-mood"]);
+    expect(highScores.entries.map((e) => e.id)).toEqual([
+      "e-mood",
+      "e-blind-unrated",
+    ]);
 
-    // Filtering maxScore: 2.0 must NOT return Blind Partner High (partnerScore 1.0 is hidden)
     const lowScores = await getTimelineEntries({ maxScore: 2.0 }, client);
-    expect(lowScores.entries).toEqual([]);
+    expect(lowScores.entries.map((e) => e.id)).toEqual(["e-blind-self-only"]);
 
     const bandScores = await getTimelineEntries(
       { minScore: 3.5, maxScore: 3.5 },

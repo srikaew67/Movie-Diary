@@ -89,7 +89,6 @@ export const entryFormSchema = z.object({
   watched_where: z.string().trim().max(200).nullable().optional(),
   occasion: z.string().trim().max(200).nullable().optional(),
   shared_note: z.string().trim().max(5000).nullable().optional(),
-  blind_rating: z.boolean().default(false),
   score: ratingScoreSchema.nullable().optional(),
   rating_note: z.string().trim().max(2000).nullable().optional(),
   photos: z.array(entryPhotoInputSchema).max(MAX_ENTRY_PHOTOS).default([]),

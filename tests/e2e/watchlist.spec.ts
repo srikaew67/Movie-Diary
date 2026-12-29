@@ -86,4 +86,81 @@ test.describe("Watchlist & One-Tap Mark as Watched E2E Flow", () => {
       page.getByRole("link", { name: new RegExp(movieTitle, "i") }),
     ).toBeVisible();
   });
+
+  test("rejects mismatched movieId and watchlistId URL without creating an orphaned entry", async ({
+    page,
+  }) => {
+    const uniqueSuffix = Date.now();
+    const movieATitle = `Watchlist Target ${uniqueSuffix}`;
+    const movieBTitle = `Different Movie ${uniqueSuffix}`;
+
+    await signInAs(page, TEST_USERS.owner.email);
+
+    await page.route("**/api/tmdb/search*", async (route) => {
+      await route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({
+          error: "TMDB unavailable",
+          fallbackToManual: true,
+        }),
+      });
+    });
+
+    // Create Movie B via normal entry so we have a valid second movieId
+    await page.goto("/entries/new");
+    await page.getByRole("button", { name: /enter manually/i }).click();
+    await page.getByLabel(/movie title/i).fill(movieBTitle);
+    await page.getByLabel(/release year/i).fill("2024");
+    await page.getByLabel(/watched on/i).fill("2026-12-01");
+    await page.getByRole("button", { name: /save entry/i }).click();
+    await expect(page).toHaveURL(/\/entries\/[0-9a-f-]+$/);
+    const rewatchHref = await page
+      .getByRole("link", { name: /save a rewatch/i })
+      .getAttribute("href");
+    const movieBId = new URL(
+      rewatchHref ?? "/entries/new",
+      "http://localhost",
+    ).searchParams.get("movieId");
+    expect(movieBId).toBeTruthy();
+
+    // Add Movie A to watchlist manually
+    await page.goto("/watchlist");
+    await page.getByRole("button", { name: /enter manually/i }).click();
+    await page.getByLabel(/movie title/i).fill(movieATitle);
+    await page.getByRole("button", { name: /add to watchlist/i }).click();
+
+    const card = page
+      .locator("[data-testid='watchlist-card']")
+      .filter({ hasText: movieATitle });
+    await expect(card).toBeVisible();
+    await card.click({ position: { x: 40, y: 40 } });
+    const details = page.getByRole("dialog", { name: movieATitle });
+    const markHref = await details
+      .getByRole("link", { name: /mark as watched/i })
+      .getAttribute("href");
+    const watchlistId = new URL(
+      markHref ?? "/entries/new",
+      "http://localhost",
+    ).searchParams.get("watchlistId");
+    expect(watchlistId).toBeTruthy();
+
+    // Visit mismatched movieBId + watchlistId (belongs to Movie A)
+    await page.goto(
+      `/entries/new?movieId=${movieBId}&watchlistId=${watchlistId}`,
+    );
+    await page.getByLabel(/watched on/i).fill("2026-12-05");
+    await page.getByRole("button", { name: /save entry/i }).click();
+
+    await expect(page.getByRole("alert")).toContainText(/watchlist/i);
+    await expect(page).toHaveURL(/\/entries\/new\?/);
+
+    // Watchlist item for Movie A must still be active
+    await page.goto("/watchlist");
+    await expect(
+      page
+        .locator("[data-testid='watchlist-card']")
+        .filter({ hasText: movieATitle }),
+    ).toBeVisible();
+  });
 });

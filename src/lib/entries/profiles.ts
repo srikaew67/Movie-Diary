@@ -86,9 +86,8 @@ export async function resolveRoleUserIds(): Promise<{
   }
 }
 
-async function loadDiaryProfiles(
+async function fetchRawDiaryProfiles(
   supabase: SupabaseClient<Database>,
-  useServerCache: boolean,
 ): Promise<EntryProfile[]> {
   try {
     const { data, error } = await supabase
@@ -100,16 +99,27 @@ async function loadDiaryProfiles(
       return [];
     }
 
-    const profiles = (data ?? []) as EntryProfile[];
-    const avatarPaths = profiles
-      .map((profile) => profile.avatar_url)
-      .filter((path): path is string => Boolean(path));
+    return (data ?? []) as EntryProfile[];
+  } catch {
+    return [];
+  }
+}
 
-    if (avatarPaths.length === 0) {
-      return profiles;
-    }
+async function attachSignedProfileAvatars(
+  profiles: EntryProfile[],
+  client: SupabaseClient<Database> | undefined,
+  useServerCache: boolean,
+): Promise<EntryProfile[]> {
+  const avatarPaths = profiles
+    .map((profile) => profile.avatar_url)
+    .filter((path): path is string => Boolean(path));
 
-    const signedAvatars = await getSignedMediaUrls(avatarPaths, supabase, {
+  if (avatarPaths.length === 0) {
+    return profiles;
+  }
+
+  try {
+    const signedAvatars = await getSignedMediaUrls(avatarPaths, client, {
       useServerCache,
     });
     return profiles.map((profile) => ({
@@ -119,49 +129,81 @@ async function loadDiaryProfiles(
         : null,
     }));
   } catch {
-    return [];
+    return profiles;
   }
 }
 
-const getCrossRequestDiaryProfiles = isTestRuntime
-  ? null
-  : unstable_cache(
-      async (): Promise<EntryProfile[] | null> => {
-        const admin = createAdminClient();
-        if (!admin) {
-          return null;
-        }
-        return loadDiaryProfiles(admin, true);
-      },
-      ["diary-profiles-list"],
-      { tags: ["diary-profiles"], revalidate: 1800 },
-    );
+let cachedRawDiaryProfiles:
+  | (() => Promise<EntryProfile[] | null>)
+  | undefined;
 
-const getCachedDiaryProfiles = cache(async (): Promise<EntryProfile[]> => {
-  if (getCrossRequestDiaryProfiles) {
+function getCrossRequestRawDiaryProfiles() {
+  cachedRawDiaryProfiles ??= unstable_cache(
+    async (): Promise<EntryProfile[] | null> => {
+      const admin = createAdminClient();
+      if (!admin) {
+        return null;
+      }
+      return fetchRawDiaryProfiles(admin);
+    },
+    ["diary-profiles-list"],
+    { tags: ["diary-profiles"], revalidate: 3600 },
+  );
+  return cachedRawDiaryProfiles;
+}
+
+async function loadDiaryProfiles(
+  client: SupabaseClient<Database> | undefined,
+  useServerCache: boolean,
+): Promise<EntryProfile[]> {
+  let profiles: EntryProfile[] | null = null;
+
+  if (useServerCache && client === undefined) {
     try {
-      const cached = await getCrossRequestDiaryProfiles();
+      const cached = await getCrossRequestRawDiaryProfiles()();
       if (cached && cached.length > 0) {
-        return cached;
+        profiles = cached;
       }
     } catch {
       // Fall back to request-scoped authenticated client below.
     }
   }
-  return loadDiaryProfiles(await getRequestSupabaseClient(), !isTestRuntime);
+
+  if (!profiles) {
+    const supabase = client ?? (await getRequestSupabaseClient());
+    profiles = await fetchRawDiaryProfiles(supabase);
+  }
+
+  if (profiles.length === 0) {
+    return [];
+  }
+
+  return attachSignedProfileAvatars(profiles, client, useServerCache);
+}
+
+const getCachedDiaryProfiles = cache(async (): Promise<EntryProfile[]> => {
+  return loadDiaryProfiles(undefined, !isTestRuntime);
 });
+
+export interface GetDiaryProfilesOptions {
+  useServerCache?: boolean;
+}
 
 /**
  * Fetches all diary member profiles so UI views can display partner identity
- * before both users have submitted ratings. Default-client calls reuse a
- * cross-request cache (`"diary-profiles"` tag) outside test runtimes and are
- * deduplicated per request via `React.cache()`.
+ * before both users have submitted ratings. Raw profile rows are cached across
+ * requests (`"diary-profiles"` tag) outside test runtimes while signed avatar
+ * URLs are always resolved separately through `getSignedMediaUrls` so expiry
+ * checks remain accurate.
  */
 export async function getDiaryProfiles(
   client?: SupabaseClient<Database>,
+  options?: GetDiaryProfilesOptions,
 ): Promise<EntryProfile[]> {
-  if (client === undefined) {
+  if (client === undefined && options === undefined) {
     return getCachedDiaryProfiles();
   }
-  return loadDiaryProfiles(client, false);
+  const useServerCache =
+    options?.useServerCache ?? (client === undefined && !isTestRuntime);
+  return loadDiaryProfiles(client, useServerCache);
 }

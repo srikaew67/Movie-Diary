@@ -13,6 +13,7 @@ const PROJECT_ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const MIGRATION_PATH = `${PROJECT_ROOT}supabase/migrations/0001_initial_schema.sql`;
 const RATING_SCALE_MIGRATION_PATH = `${PROJECT_ROOT}supabase/migrations/0003_rating_scale_0_to_5.sql`;
 const RPC_MIGRATION_PATH = `${PROJECT_ROOT}supabase/migrations/0006_timeline_and_stats_rpcs.sql`;
+const WATCHLIST_RPC_MIGRATION_PATH = `${PROJECT_ROOT}supabase/migrations/0009_atomic_watchlist_link.sql`;
 const SEED_PATH = `${PROJECT_ROOT}supabase/seed.sql`;
 
 const PUBLIC_TABLES = [
@@ -148,6 +149,30 @@ describe("Supabase SQL contract (static)", () => {
     expect(rpcMigration).toMatch(/blind_rating/i);
     expect(rpcMigration).toMatch(/grant execute on function[\s\S]*to authenticated/i);
     expect(rpcMigration).not.toMatch(/security definer/i);
+  });
+
+  it("defines atomic SECURITY INVOKER watchlist linking RPC with movie_id and null watched_entry_id guards", () => {
+    const watchlistRpcMigration = readFileSync(
+      WATCHLIST_RPC_MIGRATION_PATH,
+      "utf8",
+    );
+
+    expect(watchlistRpcMigration).toMatch(
+      /create\s+or\s+replace\s+function\s+public\.create_diary_entry_from_watchlist\s*\(/i,
+    );
+    expect(watchlistRpcMigration).toMatch(/security invoker/i);
+    expect(watchlistRpcMigration).toMatch(/set\s+search_path\s*=\s*''/i);
+    expect(watchlistRpcMigration).toMatch(/public\.create_diary_entry\s*\(/i);
+    expect(watchlistRpcMigration).toMatch(/movie_id\s*=\s*p_movie_id/i);
+    expect(watchlistRpcMigration).toMatch(/watched_entry_id\s+is\s+null/i);
+    expect(watchlistRpcMigration).toMatch(/raise\s+exception/i);
+    expect(watchlistRpcMigration).toMatch(
+      /revoke\s+all\s+on\s+function\s+public\.create_diary_entry_from_watchlist[\s\S]*from\s+public,\s*anon,\s*authenticated,\s*service_role/i,
+    );
+    expect(watchlistRpcMigration).toMatch(
+      /grant\s+execute\s+on\s+function\s+public\.create_diary_entry_from_watchlist[\s\S]*to\s+authenticated/i,
+    );
+    expect(watchlistRpcMigration).not.toMatch(/security definer/i);
   });
 });
 
@@ -576,6 +601,111 @@ describe.skipIf(!LIVE_SUITE_ENABLED)(
         expect(result.error).toBeNull();
         expect(result.data).toEqual([]);
       }
+    });
+
+    it("atomically links matching watchlist items and rolls back on mismatch, missing, or concurrent duplicate", async () => {
+      const { data: otherMovie, error: otherMovieError } = await owner
+        .from("movies")
+        .insert({
+          title: `Other movie ${randomUUID().slice(0, 8)}`,
+          year: 2025,
+          genres: ["Drama"],
+        })
+        .select("id")
+        .single();
+      expect(otherMovieError).toBeNull();
+      createdMovieIds.push(otherMovie!.id);
+
+      const { data: wlItem, error: wlError } = await owner
+        .from("watchlist")
+        .insert({
+          movie_id: fixtures.movieId,
+          added_by: fixtures.ownerId,
+          note: "atomic watchlist fixture",
+        })
+        .select("id")
+        .single();
+      expect(wlError).toBeNull();
+
+      const wrongMovieNote = `wrong-movie-${randomUUID().slice(0, 8)}`;
+      const wrongMoviePhoto = `fixtures/wrong-movie-${randomUUID().slice(0, 8)}.jpg`;
+      const mismatchRes = await owner.rpc("create_diary_entry_from_watchlist", {
+        ...createArgs(),
+        p_movie_id: otherMovie!.id,
+        p_rating_note: wrongMovieNote,
+        p_photos: [{ storage_path: wrongMoviePhoto }],
+        p_watchlist_id: wlItem!.id,
+      });
+      expect(mismatchRes.error?.code).toBe("P0002");
+
+      const missingRes = await owner.rpc("create_diary_entry_from_watchlist", {
+        ...createArgs(),
+        p_rating_note: wrongMovieNote,
+        p_photos: [{ storage_path: wrongMoviePhoto }],
+        p_watchlist_id: randomUUID(),
+      });
+      expect(missingRes.error?.code).toBe("P0002");
+
+      for (const client of [anon, stranger]) {
+        const denied = await client.rpc("create_diary_entry_from_watchlist", {
+          ...createArgs(),
+          p_watchlist_id: wlItem!.id,
+        });
+        expect(denied.error?.code).toBe("42501");
+      }
+
+      const concurrent = await Promise.all([
+        owner.rpc("create_diary_entry_from_watchlist", {
+          ...createArgs(),
+          p_rating_note: `concurrent-owner-${wlItem!.id}`,
+          p_photos: [{ storage_path: `fixtures/co-${wlItem!.id}.jpg` }],
+          p_watchlist_id: wlItem!.id,
+        }),
+        partner.rpc("create_diary_entry_from_watchlist", {
+          ...createArgs(),
+          p_rating_note: `concurrent-partner-${wlItem!.id}`,
+          p_photos: [{ storage_path: `fixtures/cp-${wlItem!.id}.jpg` }],
+          p_watchlist_id: wlItem!.id,
+        }),
+      ]);
+
+      const successes = concurrent.filter((res) => res.error === null);
+      const failures = concurrent.filter((res) => res.error !== null);
+      expect(successes).toHaveLength(1);
+      expect(failures).toHaveLength(1);
+      expect(failures[0]?.error?.code).toBe("P0002");
+
+      const winningEntryId = successes[0]!.data!;
+      createdEntryIds.push(winningEntryId);
+
+      const alreadyLinked = await owner.rpc(
+        "create_diary_entry_from_watchlist",
+        {
+          ...createArgs(),
+          p_rating_note: wrongMovieNote,
+          p_watchlist_id: wlItem!.id,
+        },
+      );
+      expect(alreadyLinked.error?.code).toBe("P0002");
+
+      const { data: linkedRow } = await owner
+        .from("watchlist")
+        .select("watched_entry_id")
+        .eq("id", wlItem!.id)
+        .single();
+      expect(linkedRow?.watched_entry_id).toBe(winningEntryId);
+
+      const leakedRatings = await owner
+        .from("ratings")
+        .select("id")
+        .eq("note", wrongMovieNote);
+      expect(leakedRatings.data).toEqual([]);
+
+      const leakedPhotos = await owner
+        .from("entry_photos")
+        .select("id")
+        .eq("storage_path", wrongMoviePhoto);
+      expect(leakedPhotos.data).toEqual([]);
     });
 
     it("creates an entry, own zero score, and photos together and permits a rewatch", async () => {

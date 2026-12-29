@@ -147,15 +147,10 @@ describe("entry server actions", () => {
     expect(mockRevalidatePath).toHaveBeenCalledWith("/recap", "layout");
   });
 
-  it("createEntryAction links watchlist item when movie_id and watchlist_id are provided", async () => {
+  it("createEntryAction uses the atomic watchlist RPC when watchlist_id is provided", async () => {
     const rpc = vi.fn().mockResolvedValue({ data: ENTRY_ID, error: null });
-
-    const watchlistEq = vi.fn().mockResolvedValue({ error: null });
-    const watchlistUpdate = vi.fn(() => ({ eq: watchlistEq }));
-
-    const from = vi.fn((table: string) => {
-      if (table === "watchlist") return { update: watchlistUpdate };
-      throw new Error(`Unexpected table: ${table}`);
+    const from = vi.fn(() => {
+      throw new Error("Should not issue a separate watchlist update");
     });
 
     mockCreateClient.mockResolvedValue({
@@ -177,58 +172,67 @@ describe("entry server actions", () => {
       }),
     ).rejects.toThrow(`NEXT_REDIRECT:/entries/${ENTRY_ID}`);
 
-    expect(rpc).toHaveBeenCalledTimes(1);
-    expect(rpc.mock.invocationCallOrder[0]).toBeLessThan(
-      watchlistUpdate.mock.invocationCallOrder[0],
+    expect(rpc).toHaveBeenCalledExactlyOnceWith(
+      "create_diary_entry_from_watchlist",
+      {
+        p_movie_id: MOVIE_ID,
+        p_watched_on: "2026-12-04",
+        p_watched_where: null,
+        p_occasion: null,
+        p_shared_note: null,
+        p_blind_rating: false,
+        p_score: null,
+        p_rating_note: null,
+        p_photos: [],
+        p_watchlist_id: WATCHLIST_ID,
+      },
     );
-    expect(watchlistUpdate).toHaveBeenCalledWith({
-      watched_entry_id: ENTRY_ID,
-    });
-    expect(watchlistEq).toHaveBeenCalledWith("id", WATCHLIST_ID);
+    expect(from).not.toHaveBeenCalled();
     expect(mockRevalidatePath).toHaveBeenCalledWith("/watchlist");
   });
 
-  it("createEntryAction surfaces error cleanly when watchlist linking fails", async () => {
-    const rpc = vi.fn().mockResolvedValue({ data: ENTRY_ID, error: null });
+  it.each([
+    [
+      "wrong movie",
+      "Watchlist item is missing, does not match this movie, or is already linked.",
+    ],
+    [
+      "deleted watchlist item",
+      "Watchlist item is missing, does not match this movie, or is already linked.",
+    ],
+    [
+      "already linked watchlist item",
+      "Watchlist item is missing, does not match this movie, or is already linked.",
+    ],
+  ])(
+    "createEntryAction returns an error without partial entryId when atomic watchlist RPC fails (%s)",
+    async (_label, message) => {
+      const rpc = vi.fn().mockResolvedValue({
+        data: null,
+        error: { message, code: "P0002" },
+      });
 
-    const watchlistEq = vi.fn().mockResolvedValue({
-      error: { message: "watchlist update failed" },
-    });
-    const watchlistUpdate = vi.fn(() => ({ eq: watchlistEq }));
+      mockCreateClient.mockResolvedValue({
+        auth: {
+          getUser: vi.fn().mockResolvedValue({
+            data: { user: { id: USER_ID } },
+            error: null,
+          }),
+        },
+        rpc,
+      });
 
-    const from = vi.fn((table: string) => {
-      if (table === "watchlist") return { update: watchlistUpdate };
-      throw new Error(`Unexpected table: ${table}`);
-    });
+      const result = await createEntryAction({
+        movie_id: MOVIE_ID,
+        watchlist_id: WATCHLIST_ID,
+        watched_on: "2026-12-04",
+      });
 
-    mockCreateClient.mockResolvedValue({
-      auth: {
-        getUser: vi.fn().mockResolvedValue({
-          data: { user: { id: USER_ID } },
-          error: null,
-        }),
-      },
-      rpc,
-      from,
-    });
-
-    const result = await createEntryAction({
-      movie_id: MOVIE_ID,
-      watchlist_id: WATCHLIST_ID,
-      watched_on: "2026-12-04",
-    });
-
-    expect(result).toEqual({
-      error:
-        "Entry saved, but failed to link the watchlist item: watchlist update failed",
-      entryId: ENTRY_ID,
-    });
-    expect(mockRevalidatePath).toHaveBeenCalledWith("/");
-    expect(mockRevalidatePath).toHaveBeenCalledWith(`/entries/${ENTRY_ID}`);
-    expect(mockRevalidatePath).toHaveBeenCalledWith("/stats");
-    expect(mockRevalidatePath).toHaveBeenCalledWith("/recap", "layout");
-    expect(mockRedirect).not.toHaveBeenCalled();
-  });
+      expect(result).toEqual({ error: message });
+      expect(mockRedirect).not.toHaveBeenCalled();
+      expect(mockRevalidatePath).not.toHaveBeenCalled();
+    },
+  );
 
   it.each([
     "Failed to save your rating: rating insert failed",

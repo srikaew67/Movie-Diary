@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockCreateClient = vi.fn();
 const mockRevalidatePath = vi.fn();
-const mockRevalidateTag = vi.fn();
+const mockUpdateTag = vi.fn();
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: () => mockCreateClient(),
@@ -12,8 +12,7 @@ vi.mock("@/lib/supabase/server", () => ({
 
 vi.mock("next/cache", () => ({
   revalidatePath: (path: string) => mockRevalidatePath(path),
-  revalidateTag: (tag: string, profile?: string) =>
-    mockRevalidateTag(tag, profile),
+  updateTag: (tag: string) => mockUpdateTag(tag),
 }));
 
 import { GET } from "@/app/api/export/route";

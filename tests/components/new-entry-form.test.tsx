@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -21,24 +21,21 @@ async function fillEntry() {
   return { user, submit: screen.getByRole("button", { name: "Save entry" }) };
 }
 
-it("shows the saved entry and prevents a second submit after a watchlist link failure", async () => {
+it("shows the atomic watchlist error without a partial-success link and allows retry", async () => {
   saveEntry.mockResolvedValue({
-    error: "Entry saved, but failed to link the watchlist item",
-    entryId: "saved-entry",
+    error:
+      "Watchlist item is missing, does not match this movie, or is already linked.",
   });
   const { user, submit } = await fillEntry();
   await user.click(submit);
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Entry saved, but failed to link the watchlist item",
+    "Watchlist item is missing, does not match this movie, or is already linked.",
   );
   expect(
-    screen.getByRole("link", { name: "View saved entry" }),
-  ).toHaveAttribute("href", "/entries/saved-entry");
-  expect(submit).toBeDisabled();
-
-  fireEvent.submit(submit.closest("form")!);
-  expect(saveEntry).toHaveBeenCalledTimes(1);
+    screen.queryByRole("link", { name: "View saved entry" }),
+  ).not.toBeInTheDocument();
+  await waitFor(() => expect(submit).toBeEnabled());
 });
 
 it("allows another submit when the entry was not saved", async () => {

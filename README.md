@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>A private, mobile-first movie &amp; series diary for two.</b><br>
-  Log watch dates, blind ratings, shared memories, photos, and yearly recaps.
+  Log watch dates, ratings, shared memories, photos, and yearly recaps.
 </p>
 
 <p align="center">
@@ -30,7 +30,7 @@
 - **Private access.** Sign in with a username or email and password. Supabase Auth manages sessions, and the `allowed_users` table controls access to the shared diary.
 - **Explore and TMDB search.** Browse movies and TV series, see which titles you have watched or added to your Watchlist, and load more search results as needed. Explore, the diary entry form, and the Watchlist form search automatically about 350 ms after you stop typing. Enter and the Search button submit immediately. In Explore, genre and sort controls apply to the loaded results while keeping the search term. You can also enter titles manually.
 - **Timeline and rewatches.** Browse the diary in a responsive grid, grouped by month. The timeline shows 20 entries per page and supports shareable title, year, genre, and score filters. Each rewatch can have its own date, venue, notes, ratings, and photos.
-- **Ratings and Blind Rating.** Rate entries on a 0–5 star scale in 0.5-star steps. In Blind Rating mode, the app hides the other person's score and note until you submit your own rating. The database allows both allowlisted accounts to read rating rows and limits rating writes to their own rows.
+- **Ratings and personal notes.** Rate entries on a 0–5 star scale in 0.5-star steps and leave personal thoughts under your own profile. The database allows both allowlisted accounts to read rating rows and limits rating writes to their own rows.
 - **Shared Watchlist.** See who added each title. Marking a title as watched opens a prefilled entry form and atomically links the Watchlist item inside the same database transaction when the entry is saved.
 - **Private photos.** Each entry can have up to five photos, at up to 10 MiB each. Photos and manually uploaded posters use the private `diary-media` bucket and one-hour signed URLs.
 - **Stats and yearly recap.** See watch history, runtime, rankings, top genres, and Taste Match, the percentage of entries both people rated within one point of each other. The Timeline also highlights titles watched on the same date in previous years.
@@ -106,11 +106,11 @@ Export the local `SUPABASE_TEST_*` variables in your shell before running live R
 
 ## Deploy on Vercel and Supabase Cloud
 
-1. Create or link your Supabase Cloud project, then run `supabase db push` to apply the migrations in [`supabase/migrations/`](supabase/migrations), currently `0001` through `0009`.
+1. Create or link your Supabase Cloud project, then run `supabase db push` to apply the migrations in [`supabase/migrations/`](supabase/migrations), currently `0001` through `0010`.
 2. Disable public sign-up in Supabase Auth. Create and confirm the two accounts, add their emails and roles to `public.allowed_users`, and make sure each account has a matching `public.profiles` row with its Auth user ID. Set an optional `username` in `allowed_users` for username sign-in.
 3. Connect the repository to Vercel (`vercel.json` pins Serverless Functions to Tokyo `hnd1` to co-locate with Supabase Cloud `ap-northeast-1`). Set the Supabase URL, public key, service-role key, and TMDB key from the environment table for the production project. Use the production app URL for `NEXT_PUBLIC_SITE_URL` if you want a fixed origin for recovery links.
 4. Set the Supabase Auth Site URL and allow the app's recovery callback URL for your deployment. The app requests `/auth/callback?next=/reset-password`.
-5. Verify both accounts can sign in, then check password recovery, search, photo uploads, Blind Rating, and export on the deployment.
+5. Verify both accounts can sign in, then check password recovery, search, photo uploads, ratings, and export on the deployment.
 
 ## TMDB Attribution
 

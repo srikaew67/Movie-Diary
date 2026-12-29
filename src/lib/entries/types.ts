@@ -16,7 +16,6 @@ export interface DiaryRatingView {
   note: string | null;
   updated_at: string;
   profile: EntryProfile | null;
-  isHidden: boolean;
 }
 
 export interface RawRatingRecord {
@@ -54,7 +53,6 @@ export interface RawEntryRecord {
   watched_where: string | null;
   occasion: string | null;
   shared_note: string | null;
-  blind_rating: boolean;
   created_by: string;
   created_at: string;
   updated_at: string;
@@ -71,7 +69,6 @@ export interface DiaryEntry {
   watched_where: string | null;
   occasion: string | null;
   shared_note: string | null;
-  blind_rating: boolean;
   created_by: string;
   created_at: string;
   updated_at: string;

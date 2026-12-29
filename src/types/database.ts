@@ -117,7 +117,6 @@ export type Database = {
       };
       entries: {
         Row: {
-          blind_rating: boolean;
           created_at: string;
           created_by: string;
           id: string;
@@ -129,7 +128,6 @@ export type Database = {
           watched_where: string | null;
         };
         Insert: {
-          blind_rating?: boolean;
           created_at?: string;
           created_by: string;
           id?: string;
@@ -141,7 +139,6 @@ export type Database = {
           watched_where?: string | null;
         };
         Update: {
-          blind_rating?: boolean;
           created_at?: string;
           created_by?: string;
           id?: string;
@@ -306,7 +303,6 @@ export type Database = {
           p_watched_where: string | null;
           p_occasion: string | null;
           p_shared_note: string | null;
-          p_blind_rating: boolean;
           p_score: number | null;
           p_rating_note: string | null;
           p_photos: Json;
@@ -320,7 +316,6 @@ export type Database = {
           p_watched_where: string | null;
           p_occasion: string | null;
           p_shared_note: string | null;
-          p_blind_rating: boolean;
           p_score: number | null;
           p_rating_note: string | null;
           p_photos: Json;
@@ -335,7 +330,6 @@ export type Database = {
           p_watched_where: string | null;
           p_occasion: string | null;
           p_shared_note: string | null;
-          p_blind_rating: boolean;
           p_removed_photo_ids: string[];
           p_photos: Json;
         };

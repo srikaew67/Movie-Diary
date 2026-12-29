@@ -160,11 +160,11 @@ test.describe("Core Diary E2E Flow", () => {
     ).toBeVisible();
   });
 
-  test("hides partner rating on blind-rated entry until current user submits their own rating", async ({
+  test("shows partner rating immediately on shared entry before current user submits their own rating", async ({
     browser,
   }) => {
-    const blindTitle = `Blind Screening ${Date.now()}`;
-    const partnerNote = `Secret partner thoughts ${Date.now()}`;
+    const sharedTitle = `Shared Watch ${Date.now()}`;
+    const partnerNote = `Partner thoughts ${Date.now()}`;
 
     const partnerContext = await browser.newContext();
     const ownerContext = await browser.newContext();
@@ -188,9 +188,9 @@ test.describe("Core Diary E2E Flow", () => {
       await partnerPage
         .getByRole("button", { name: /enter manually/i })
         .click();
-      await partnerPage.getByLabel(/movie title/i).fill(blindTitle);
+      await partnerPage.getByLabel(/movie title/i).fill(sharedTitle);
       await partnerPage.getByLabel(/watched on/i).fill("2026-12-03");
-      await partnerPage.getByLabel(/blind rating/i).check();
+      await expect(partnerPage.getByLabel(/blind rating/i)).toHaveCount(0);
       await partnerPage.getByLabel(/your score numeric input/i).fill("4.5");
       await partnerPage.getByLabel(/your personal note/i).fill(partnerNote);
       await partnerPage.getByRole("button", { name: /save entry/i }).click();
@@ -198,35 +198,31 @@ test.describe("Core Diary E2E Flow", () => {
       await expect(partnerPage).toHaveURL(/\/entries\/[0-9a-f-]+$/);
       const entryId = partnerPage.url().split("/entries/")[1] ?? "";
 
-      // Owner logs in and views timeline & detail before rating
+      // Owner logs in and sees partner's rating immediately on timeline & detail
       const ownerPage = await ownerContext.newPage();
       await signInAs(ownerPage, TEST_USERS.owner.email);
 
       const timelineCard = ownerPage.getByRole("link", {
-        name: new RegExp(blindTitle, "i"),
+        name: new RegExp(sharedTitle, "i"),
       });
       await expect(timelineCard).toBeVisible();
-      await expect(timelineCard).toContainText(/hidden/i);
-      await expect(timelineCard).not.toContainText("4.5");
+      await expect(timelineCard).toContainText("4.5");
 
       await timelineCard.click();
       await expect(ownerPage).toHaveURL(new RegExp(`/entries/${entryId}$`));
 
-      await expect(
-        ownerPage.getByText(/hidden until you submit your own rating/i),
-      ).toBeVisible();
-      await expect(ownerPage.getByText(partnerNote)).toHaveCount(0);
-      await expect(ownerPage.getByText("4.5")).toHaveCount(0);
+      await expect(ownerPage.getByText("4.5 / 5")).toBeVisible();
+      await expect(ownerPage.getByText(partnerNote)).toBeVisible();
 
-      // Owner submits rating -> partner's rating and note are revealed
+      // Owner submits their own rating
       await ownerPage.getByLabel(/your score numeric input/i).fill("4.0");
       await ownerPage
         .getByLabel(/your personal note/i)
-        .fill("Owner reveal note.");
+        .fill("Owner rating note.");
       await ownerPage.getByRole("button", { name: /save my rating/i }).click();
 
-      await expect(ownerPage.getByText("4.5 / 5")).toBeVisible();
-      await expect(ownerPage.getByText(partnerNote)).toBeVisible();
+      await expect(ownerPage.getByText("4.0 / 5")).toBeVisible();
+      await expect(ownerPage.getByText("Owner rating note.")).toBeVisible();
     } finally {
       await partnerContext.close();
       await ownerContext.close();

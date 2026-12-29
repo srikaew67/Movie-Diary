@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { EntryLink } from "@/components/entry-navigation";
-import { Calendar, Film, Lock, MapPin, Sparkles } from "lucide-react";
+import { Calendar, Film, MapPin, Sparkles } from "lucide-react";
 
 import { TmdbRatingBadge } from "@/components/imdb-badge";
 import { ProfileAvatar } from "@/components/profile-avatar";
@@ -26,7 +26,6 @@ interface RatingBadgeProps {
   fallbackColor: string;
   variantClassName: string;
   scoreClassName: string;
-  hiddenLabel: string;
 }
 
 function RatingBadge({
@@ -37,14 +36,9 @@ function RatingBadge({
   fallbackColor,
   variantClassName,
   scoreClassName,
-  hiddenLabel,
 }: RatingBadgeProps) {
-  const isHidden = Boolean(rating?.isHidden);
   const visibleScore =
-    !isHidden &&
-    rating !== null &&
-    rating.score !== null &&
-    rating.score !== undefined
+    rating !== null && rating.score !== null && rating.score !== undefined
       ? rating.score
       : null;
   const resolvedProfile = rating?.profile ?? fallbackProfile;
@@ -74,12 +68,7 @@ function RatingBadge({
 
       <span className="flex shrink-0 items-center gap-1.5">
         <StarRatingDisplay score={visibleScore} size="xs" />
-        {isHidden ? (
-          <span className="inline-flex items-center gap-1 font-medium text-muted-foreground">
-            <Lock className="size-3" aria-hidden="true" />
-            <span>{hiddenLabel}</span>
-          </span>
-        ) : visibleScore !== null ? (
+        {visibleScore !== null ? (
           <span
             className={cn(
               "font-heading text-xs font-semibold tabular-nums",
@@ -253,7 +242,6 @@ export function EntryCard({ entry }: EntryCardProps) {
             fallbackColor="#a84b2f"
             variantClassName="border-primary/25 bg-primary/5"
             scoreClassName="text-primary"
-            hiddenLabel={COPY.entryCard.hidden}
           />
           <RatingBadge
             testId="partner-rating-row"
@@ -263,7 +251,6 @@ export function EntryCard({ entry }: EntryCardProps) {
             fallbackColor="#4A7C7C"
             variantClassName="border-teal-700/20 bg-teal-700/5 dark:border-teal-400/20 dark:bg-teal-400/5"
             scoreClassName="text-teal-800 dark:text-teal-300"
-            hiddenLabel={COPY.entryCard.hidden}
           />
         </div>
       </div>

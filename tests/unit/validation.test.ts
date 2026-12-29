@@ -84,7 +84,7 @@ describe("manualMovieSchema", () => {
 });
 
 describe("entryFormSchema", () => {
-  it("accepts a valid diary entry and defaults blind_rating to false", () => {
+  it("accepts a valid diary entry", () => {
     const result = entryFormSchema.safeParse({
       watched_on: "2026-12-04",
       watched_where: "Living room",
@@ -95,7 +95,6 @@ describe("entryFormSchema", () => {
 
     expect(result.success).toBe(true);
     if (result.success) {
-      expect(result.data.blind_rating).toBe(false);
       expect(result.data.score).toBe(4.5);
     }
   });

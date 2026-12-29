@@ -28,7 +28,6 @@ export interface CreateEntryActionInput {
   watched_where?: string | null;
   occasion?: string | null;
   shared_note?: string | null;
-  blind_rating?: boolean;
   score?: number | null;
   rating_note?: string | null;
   photos?: EntryPhotoInput[];
@@ -40,7 +39,6 @@ export interface UpdateEntryActionInput {
   watched_where?: string | null;
   occasion?: string | null;
   shared_note?: string | null;
-  blind_rating?: boolean;
   photos?: EntryPhotoInput[];
   removed_photo_ids?: string[];
 }
@@ -61,7 +59,6 @@ export const entryUpdateSchema = entryFormSchema
     watched_where: true,
     occasion: true,
     shared_note: true,
-    blind_rating: true,
     photos: true,
   })
   .extend({

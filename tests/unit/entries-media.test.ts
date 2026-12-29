@@ -19,7 +19,6 @@ describe("entries signed media URL resolution", () => {
       watched_where: "Living room",
       occasion: null,
       shared_note: null,
-      blind_rating: false,
       created_by: OWNER_ID,
       created_at: "2026-12-04T20:00:00.000Z",
       updated_at: "2026-12-04T20:00:00.000Z",

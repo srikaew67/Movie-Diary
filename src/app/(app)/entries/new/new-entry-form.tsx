@@ -122,7 +122,6 @@ export function NewEntryForm({
   const [watchedWhere, setWatchedWhere] = React.useState("");
   const [occasion, setOccasion] = React.useState("");
   const [sharedNote, setSharedNote] = React.useState("");
-  const [blindRating, setBlindRating] = React.useState(false);
 
   // Entry memory photos state
   const [entryPhotos, setEntryPhotos] = React.useState<UploadedPhotoItem[]>([]);
@@ -233,7 +232,6 @@ export function NewEntryForm({
         watched_where: watchedWhere,
         occasion,
         shared_note: sharedNote,
-        blind_rating: blindRating,
         score,
         rating_note: ratingNote,
         photos: entryPhotos.map((photo) => ({
@@ -666,8 +664,6 @@ export function NewEntryForm({
           onOccasionChange={setOccasion}
           sharedNote={sharedNote}
           onSharedNoteChange={setSharedNote}
-          blindRating={blindRating}
-          onBlindRatingChange={setBlindRating}
           photosTitle={COPY.entryForm.step4Title}
           photos={entryPhotos}
           onPhotosChange={setEntryPhotos}

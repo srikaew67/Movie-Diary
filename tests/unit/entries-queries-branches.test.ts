@@ -114,7 +114,6 @@ describe("entries queries & stats RPC error / edge branches", () => {
                 watched_where: "Home",
                 occasion: null,
                 shared_note: null,
-                blind_rating: true,
                 created_by: USER_ID,
                 created_at: "2026-12-04T00:00:00Z",
                 updated_at: "2026-12-04T00:00:00Z",
@@ -142,7 +141,6 @@ describe("entries queries & stats RPC error / edge branches", () => {
                     score: 4.5,
                     note: "Great",
                     updated_at: "2026-12-04T00:00:00Z",
-                    isHidden: false,
                     profile: {
                       id: USER_ID,
                       display_name: "Owner",
@@ -154,10 +152,9 @@ describe("entries queries & stats RPC error / edge branches", () => {
                     id: "r2",
                     entry_id: ENTRY_ID,
                     user_id: partnerId,
-                    score: null,
-                    note: null,
+                    score: 4,
+                    note: "Nice",
                     updated_at: "2026-12-04T00:00:00Z",
-                    isHidden: true,
                     profile: null,
                   },
                 ],
@@ -250,7 +247,7 @@ describe("entries queries & stats RPC error / edge branches", () => {
       okClient,
     );
     expect(home.timeline.totalCount).toBe(1);
-    expect(home.timeline.entries[0]?.ratings[1]?.isHidden).toBe(true);
+    expect(home.timeline.entries[0]?.ratings[1]?.score).toBe(4);
 
     const stats = await getDiaryStatsData(2026, okClient);
     expect(stats?.stats.totalMovies).toBe(2);

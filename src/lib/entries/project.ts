@@ -13,11 +13,9 @@ function unwrapSingle<T>(value: T | T[] | null | undefined): T | null {
 }
 
 /**
- * Projects a raw entry row for `currentUserId` and enforces blind-rating protection:
- * when `entry.blind_rating === true` and `currentUserId` has not submitted a rating row,
- * partner `score` and `note` are redacted to `null` with `isHidden: true`.
+ * Projects a raw entry row for `currentUserId` into the application `DiaryEntry` shape.
  */
-export function redactBlindPartnerRating(
+export function projectDiaryEntry(
   entry: RawEntryRecord,
   currentUserId: string,
 ): DiaryEntry {
@@ -27,15 +25,8 @@ export function redactBlindPartnerRating(
   }
 
   const rawRatings = Array.isArray(entry.ratings) ? entry.ratings : [];
-  const hasCurrentUserRated = rawRatings.some(
-    (rating) => rating.user_id === currentUserId,
-  );
-  const shouldRedactPartner =
-    entry.blind_rating === true && !hasCurrentUserRated;
 
   const projectedRatings: DiaryRatingView[] = rawRatings.map((rating) => {
-    const isMine = rating.user_id === currentUserId;
-    const isHidden = !isMine && shouldRedactPartner;
     const profile =
       unwrapSingle(rating.profile) ?? unwrapSingle(rating.profiles);
 
@@ -43,11 +34,10 @@ export function redactBlindPartnerRating(
       id: rating.id,
       entry_id: rating.entry_id,
       user_id: rating.user_id,
-      score: isHidden ? null : Number(rating.score),
-      note: isHidden ? null : rating.note,
+      score: Number(rating.score),
+      note: rating.note,
       updated_at: rating.updated_at,
       profile,
-      isHidden,
     };
   });
 
@@ -57,7 +47,7 @@ export function redactBlindPartnerRating(
     projectedRatings.find((rating) => rating.user_id !== currentUserId) ?? null;
 
   const visibleScores = projectedRatings
-    .filter((rating) => !rating.isHidden && rating.score !== null)
+    .filter((rating) => rating.score !== null)
     .map((rating) => rating.score as number);
 
   const averageScore =
@@ -73,7 +63,6 @@ export function redactBlindPartnerRating(
     myRating?.score !== null &&
     myRating?.score !== undefined &&
     partnerRating &&
-    !partnerRating.isHidden &&
     partnerRating.score !== null
       ? Math.round(Math.abs(myRating.score - partnerRating.score) * 10) / 10
       : null;
@@ -97,7 +86,6 @@ export function redactBlindPartnerRating(
     watched_where: entry.watched_where,
     occasion: entry.occasion,
     shared_note: entry.shared_note,
-    blind_rating: entry.blind_rating,
     created_by: entry.created_by,
     created_at: entry.created_at,
     updated_at: entry.updated_at,

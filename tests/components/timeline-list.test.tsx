@@ -19,7 +19,6 @@ function makeEntry(id: string, title: string, watchedOn: string): DiaryEntry {
     watched_where: null,
     occasion: null,
     shared_note: null,
-    blind_rating: false,
     created_by: "user-owner",
     created_at: `${watchedOn}T20:00:00.000Z`,
     updated_at: `${watchedOn}T20:00:00.000Z`,

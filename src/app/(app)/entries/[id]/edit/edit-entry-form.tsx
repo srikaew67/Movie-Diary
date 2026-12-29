@@ -26,13 +26,12 @@ export interface EditEntryFormProps {
   initialWatchedWhere: string | null;
   initialOccasion: string | null;
   initialSharedNote: string | null;
-  initialBlindRating: boolean;
   initialPhotos?: DiaryEntryPhoto[];
 }
 
 /**
  * Form for editing diary entry metadata (`watched_on`, `watched_where`,
- * `occasion`, `shared_note`, `blind_rating`) and managing attached photos.
+ * `occasion`, `shared_note`) and managing attached photos.
  */
 export function EditEntryForm({
   entryId,
@@ -42,7 +41,6 @@ export function EditEntryForm({
   initialWatchedWhere,
   initialOccasion,
   initialSharedNote,
-  initialBlindRating,
   initialPhotos = [],
 }: EditEntryFormProps) {
   const [watchedOn, setWatchedOn] = React.useState(initialWatchedOn);
@@ -51,7 +49,6 @@ export function EditEntryForm({
   );
   const [occasion, setOccasion] = React.useState(initialOccasion ?? "");
   const [sharedNote, setSharedNote] = React.useState(initialSharedNote ?? "");
-  const [blindRating, setBlindRating] = React.useState(initialBlindRating);
   const [removedPhotoIds, setRemovedPhotoIds] = React.useState<string[]>([]);
   const [newPhotos, setNewPhotos] = React.useState<UploadedPhotoItem[]>([]);
   const [isUploadingPhotos, setIsUploadingPhotos] = React.useState(false);
@@ -85,7 +82,6 @@ export function EditEntryForm({
         watched_where: watchedWhere,
         occasion,
         shared_note: sharedNote,
-        blind_rating: blindRating,
         photos: newPhotos.map((photo) => ({
           storage_path: photo.storage_path,
           caption: photo.caption.trim() || null,
@@ -131,8 +127,6 @@ export function EditEntryForm({
           sharedNote={sharedNote}
           onSharedNoteChange={setSharedNote}
           sharedNoteRows={4}
-          blindRating={blindRating}
-          onBlindRatingChange={setBlindRating}
           photosTitle={COPY.entryDetail.memoriesAndPhotos}
           photos={newPhotos}
           onPhotosChange={setNewPhotos}

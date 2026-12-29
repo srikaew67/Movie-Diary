@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Lock, MessageSquareQuote } from "lucide-react";
+import { MessageSquareQuote } from "lucide-react";
 
 import { MyRatingForm } from "@/app/(app)/entries/[id]/my-rating-form";
 import { ProfileAvatar } from "@/components/profile-avatar";
@@ -11,7 +11,6 @@ import type { DiaryRatingView, EntryProfile } from "@/lib/entries";
 
 export interface EntryRatingsSectionProps {
   entryId: string;
-  blindRating: boolean;
   sharedNote: string | null;
   averageScore: number | null;
   scoreDifference: number | null;
@@ -21,7 +20,6 @@ export interface EntryRatingsSectionProps {
   partnerProfile: EntryProfile | null;
   myRating: DiaryRatingView | null;
   partnerRating: DiaryRatingView | null;
-  isPartnerHidden: boolean;
   hasBothVisibleRatings: boolean;
 }
 
@@ -54,7 +52,6 @@ interface VoiceRatingCardProps {
   name: string;
   profile: EntryProfile | null;
   rating: DiaryRatingView | null;
-  isHidden: boolean;
   emptyText: string;
 }
 
@@ -63,11 +60,10 @@ function VoiceRatingCard({
   name,
   profile,
   rating,
-  isHidden,
   emptyText,
 }: VoiceRatingCardProps) {
   const styles = VOICE_CARD_STYLES[variant];
-  const score = !isHidden ? rating?.score : null;
+  const score = rating?.score;
 
   return (
     <Card className={styles.ratingCard}>
@@ -90,12 +86,7 @@ function VoiceRatingCard({
         </CardTitle>
       </CardHeader>
       <CardContent>
-        {isHidden ? (
-          <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-            <Lock className="size-4 shrink-0" aria-hidden="true" />
-            <span>{COPY.entryDetail.hiddenUntilYouRate}</span>
-          </div>
-        ) : score !== null && score !== undefined ? (
+        {score !== null && score !== undefined ? (
           <div className="space-y-1.5">
             <p
               className={`font-heading text-3xl font-semibold tracking-tight tabular-nums ${styles.scoreText}`}
@@ -120,7 +111,6 @@ interface VoiceNoteCardProps {
   name: string;
   profile: EntryProfile | null;
   note: string | null | undefined;
-  isHidden: boolean;
   emptyText: string;
 }
 
@@ -129,7 +119,6 @@ function VoiceNoteCard({
   name,
   profile,
   note,
-  isHidden,
   emptyText,
 }: VoiceNoteCardProps) {
   const styles = VOICE_CARD_STYLES[variant];
@@ -149,12 +138,7 @@ function VoiceNoteCard({
         </CardTitle>
       </CardHeader>
       <CardContent>
-        {isHidden ? (
-          <p className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-            <Lock className="size-4 shrink-0" aria-hidden="true" />
-            <span>{COPY.entryDetail.hiddenNotePrompt}</span>
-          </p>
-        ) : note ? (
+        {note ? (
           <p className="text-sm leading-relaxed whitespace-pre-line text-foreground">
             {note}
           </p>
@@ -171,7 +155,6 @@ function VoiceNoteCard({
  */
 export function EntryRatingsSection({
   entryId,
-  blindRating,
   sharedNote,
   averageScore,
   scoreDifference,
@@ -181,7 +164,6 @@ export function EntryRatingsSection({
   partnerProfile,
   myRating,
   partnerRating,
-  isPartnerHidden,
   hasBothVisibleRatings,
 }: EntryRatingsSectionProps) {
   return (
@@ -193,7 +175,6 @@ export function EntryRatingsSection({
             name={myName}
             profile={myProfile}
             rating={myRating}
-            isHidden={false}
             emptyText={COPY.entryDetail.notRatedYet}
           />
 
@@ -202,7 +183,6 @@ export function EntryRatingsSection({
             name={partnerName}
             profile={partnerProfile}
             rating={partnerRating}
-            isHidden={isPartnerHidden}
             emptyText={COPY.entryDetail.waitingForRating}
           />
 
@@ -227,10 +207,6 @@ export function EntryRatingsSection({
                       : `${scoreDifference?.toFixed(1)} ${COPY.entryDetail.ptDifference}`}
                   </p>
                 </div>
-              ) : isPartnerHidden ? (
-                <p className="text-sm text-muted-foreground">
-                  {COPY.entryDetail.rateToReveal}
-                </p>
               ) : averageScore !== null ? (
                 <div className="space-y-1">
                   <p className="font-heading text-3xl font-semibold tracking-tight text-foreground tabular-nums">
@@ -258,7 +234,6 @@ export function EntryRatingsSection({
           initialScore={myRating?.score ?? null}
           initialNote={myRating?.note ?? null}
           hasExistingRating={myRating !== null}
-          blindRatingActive={blindRating}
         />
       </section>
 
@@ -271,7 +246,6 @@ export function EntryRatingsSection({
           name={myName}
           profile={myProfile}
           note={myRating?.note}
-          isHidden={false}
           emptyText={COPY.entryDetail.noPersonalNoteAddedYet}
         />
 
@@ -280,7 +254,6 @@ export function EntryRatingsSection({
           name={partnerName}
           profile={partnerProfile}
           note={partnerRating?.note}
-          isHidden={isPartnerHidden}
           emptyText={COPY.entryDetail.noPersonalNoteYet}
         />
       </section>

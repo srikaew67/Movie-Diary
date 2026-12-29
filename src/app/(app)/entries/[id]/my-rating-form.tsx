@@ -22,7 +22,6 @@ export interface MyRatingFormProps {
   initialScore: number | null;
   initialNote: string | null;
   hasExistingRating: boolean;
-  blindRatingActive?: boolean;
 }
 
 /**
@@ -34,7 +33,6 @@ export function MyRatingForm({
   initialScore,
   initialNote,
   hasExistingRating,
-  blindRatingActive = false,
 }: MyRatingFormProps) {
   const [isOpen, setIsOpen] = React.useState(!hasExistingRating);
   const [score, setScore] = React.useState<number | null>(initialScore ?? 3.5);
@@ -109,11 +107,7 @@ export function MyRatingForm({
                   : COPY.ratingForm.rateNow}
               </span>
             </CardTitle>
-            <CardDescription>
-              {blindRatingActive && !hasExistingRating
-                ? COPY.ratingForm.blindPrompt
-                : COPY.ratingForm.regularPrompt}
-            </CardDescription>
+            <CardDescription>{COPY.ratingForm.regularPrompt}</CardDescription>
           </div>
           {hasExistingRating ? (
             <Button

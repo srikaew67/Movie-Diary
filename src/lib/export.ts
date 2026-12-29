@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
-  redactBlindPartnerRating,
+  projectDiaryEntry,
   type DiaryEntry,
   type EntryProfile,
   type RawEntryRecord,
@@ -16,7 +16,6 @@ const EXPORT_ENTRY_SELECT = `
   watched_where,
   occasion,
   shared_note,
-  blind_rating,
   created_by,
   created_at,
   updated_at,
@@ -95,7 +94,6 @@ const CSV_HEADERS = [
   "watched_where",
   "occasion",
   "shared_note",
-  "blind_rating",
   "average_score",
   "my_score",
   "my_note",
@@ -202,12 +200,8 @@ export function entriesToCsv(rows: DiaryEntry[]): string {
   }
 
   const dataLines = rows.map((entry) => {
-    const visibleMyRating =
-      entry.myRating && !entry.myRating.isHidden ? entry.myRating : null;
-    const visiblePartnerRating =
-      entry.partnerRating && !entry.partnerRating.isHidden
-        ? entry.partnerRating
-        : null;
+    const visibleMyRating = entry.myRating ?? null;
+    const visiblePartnerRating = entry.partnerRating ?? null;
 
     const cells: unknown[] = [
       entry.id,
@@ -220,7 +214,6 @@ export function entriesToCsv(rows: DiaryEntry[]): string {
       entry.watched_where,
       entry.occasion,
       entry.shared_note,
-      entry.blind_rating,
       entry.averageScore,
       visibleMyRating?.score ?? null,
       visibleMyRating?.note ?? null,
@@ -334,7 +327,7 @@ export async function getExportData(
 
   // Critical privacy invariant: redact hidden partner ratings before returning JSON or CSV.
   const redactedEntries = rawEntries.map((row) =>
-    redactBlindPartnerRating(row, userId),
+    projectDiaryEntry(row, userId),
   );
   const watchlist = rawWatchlist.map(projectWatchlistRow);
 

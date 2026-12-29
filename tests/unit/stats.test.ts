@@ -43,7 +43,6 @@ function makeRating(
       avatar_url: null,
       accent_color: userId === OWNER_ID ? "#a84b2f" : "#4A7C7C",
     },
-    isHidden,
   };
 }
 
@@ -54,11 +53,7 @@ function makeDiaryEntry(options: MakeEntryOptions = {}): DiaryEntry {
   if (options.ownerScore !== undefined && options.ownerScore !== null) {
     ratings.push(makeRating(id, OWNER_ID, options.ownerScore, options.ownerHidden));
   } else if (options.ownerHidden) {
-    ratings.push({
-      ...makeRating(id, OWNER_ID, 8, true),
-      score: 8, // deliberately test that isHidden=true blocks leakage even if score wasn't nulled
-      isHidden: true,
-    });
+    ratings.push(makeRating(id, OWNER_ID, null, true));
   }
 
   if (options.partnerScore !== undefined && options.partnerScore !== null) {
@@ -66,15 +61,11 @@ function makeDiaryEntry(options: MakeEntryOptions = {}): DiaryEntry {
       makeRating(id, PARTNER_ID, options.partnerScore, options.partnerHidden),
     );
   } else if (options.partnerHidden) {
-    ratings.push({
-      ...makeRating(id, PARTNER_ID, 9, true),
-      score: 9, // deliberately test that isHidden=true blocks leakage even if score wasn't nulled
-      isHidden: true,
-    });
+    ratings.push(makeRating(id, PARTNER_ID, null, true));
   }
 
   const visibleScores = ratings
-    .filter((r) => !r.isHidden && r.score !== null)
+    .filter((r) => r.score !== null)
     .map((r) => r.score as number);
 
   const averageScore =
@@ -86,10 +77,10 @@ function makeDiaryEntry(options: MakeEntryOptions = {}): DiaryEntry {
       : null;
 
   const ownerVisible = ratings.find(
-    (r) => r.user_id === OWNER_ID && !r.isHidden && r.score !== null,
+    (r) => r.user_id === OWNER_ID && r.score !== null,
   );
   const partnerVisible = ratings.find(
-    (r) => r.user_id === PARTNER_ID && !r.isHidden && r.score !== null,
+    (r) => r.user_id === PARTNER_ID && r.score !== null,
   );
 
   const scoreDifference =
@@ -108,7 +99,6 @@ function makeDiaryEntry(options: MakeEntryOptions = {}): DiaryEntry {
       options.watched_where === undefined ? "Living room" : options.watched_where,
     occasion: null,
     shared_note: null,
-    blind_rating: Boolean(options.partnerHidden || options.ownerHidden),
     created_by: OWNER_ID,
     created_at: "2026-12-04T19:00:00Z",
     updated_at: "2026-12-04T19:00:00Z",
@@ -603,8 +593,7 @@ describe("getDiaryStatsData", () => {
     expect(allTime?.partnerId).toBe(PARTNER_ID);
     expect(allTime?.availableYears).toEqual([2026, 2025]);
     expect(allTime?.stats.totalMovies).toBe(2);
-    // Blind partner rating on entry-2026 (9.5) must be redacted!
-    expect(allTime?.stats.partnerAvg).toBe(7);
+    expect(allTime?.stats.partnerAvg).toBe(8.25);
 
     // Reset entriesChain mock for second call (year=2026)
     entriesChain.order
@@ -616,6 +605,6 @@ describe("getDiaryStatsData", () => {
     const year2026 = await getDiaryStatsData(2026, mockClient as never);
     expect(year2026?.year).toBe(2026);
     expect(year2026?.stats.totalMovies).toBe(1);
-    expect(year2026?.stats.partnerAvg).toBeNull();
+    expect(year2026?.stats.partnerAvg).toBe(9.5);
   });
 });

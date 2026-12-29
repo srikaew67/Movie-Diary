@@ -51,7 +51,6 @@ export async function createEntryAction(
     watched_where: input.watched_where ?? null,
     occasion: input.occasion ?? null,
     shared_note: input.shared_note ?? null,
-    blind_rating: input.blind_rating ?? false,
     score: input.score ?? null,
     rating_note: input.rating_note ?? null,
     photos: input.photos ?? [],
@@ -90,7 +89,6 @@ export async function createEntryAction(
     p_watched_where: normalizeOptionalText(parsedEntry.data.watched_where),
     p_occasion: normalizeOptionalText(parsedEntry.data.occasion),
     p_shared_note: normalizeOptionalText(parsedEntry.data.shared_note),
-    p_blind_rating: parsedEntry.data.blind_rating,
     p_score:
       score === null ? null : Math.round(score / RATING_STEP) * RATING_STEP,
     p_rating_note: normalizedRatingNote,
@@ -117,8 +115,8 @@ export async function createEntryAction(
 }
 
 /**
- * Updates diary entry metadata (`watched_on`, `watched_where`, `occasion`, `shared_note`,
- * `blind_rating`) and sets `updated_at` explicitly.
+ * Updates diary entry metadata (`watched_on`, `watched_where`, `occasion`, `shared_note`)
+ * and sets `updated_at` explicitly.
  */
 export async function updateEntryAction(
   input: UpdateEntryActionInput,
@@ -133,7 +131,6 @@ export async function updateEntryAction(
     watched_where: input.watched_where ?? null,
     occasion: input.occasion ?? null,
     shared_note: input.shared_note ?? null,
-    blind_rating: input.blind_rating ?? false,
     photos: input.photos ?? [],
     removed_photo_ids: input.removed_photo_ids ?? [],
   });
@@ -161,7 +158,6 @@ export async function updateEntryAction(
       p_watched_where: normalizeOptionalText(parsedFields.data.watched_where),
       p_occasion: normalizeOptionalText(parsedFields.data.occasion),
       p_shared_note: normalizeOptionalText(parsedFields.data.shared_note),
-      p_blind_rating: parsedFields.data.blind_rating,
       p_removed_photo_ids: parsedFields.data.removed_photo_ids,
       p_photos: normalizeEntryPhotos(parsedFields.data.photos),
     },

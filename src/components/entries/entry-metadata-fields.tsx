@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Calendar, EyeOff, MapPin, Sparkles } from "lucide-react";
+import { Calendar, MapPin, Sparkles } from "lucide-react";
 
 import {
   PhotoUploader,
@@ -33,8 +33,6 @@ export interface EntryMetadataFieldsProps {
   sharedNote: string;
   onSharedNoteChange: (value: string) => void;
   sharedNoteRows?: number;
-  blindRating: boolean;
-  onBlindRatingChange: (checked: boolean) => void;
   photosTitle: string;
   photos: UploadedPhotoItem[];
   onPhotosChange: (photos: UploadedPhotoItem[]) => void;
@@ -47,7 +45,7 @@ export interface EntryMetadataFieldsProps {
 
 /**
  * Shared diary entry metadata fields (`watched_on`, `watched_where`,
- * `occasion`, `shared_note`, `blind_rating`) and photo upload section used by
+ * `occasion`, `shared_note`) and photo upload section used by
  * both new-entry and edit-entry forms.
  */
 export function EntryMetadataFields({
@@ -63,8 +61,6 @@ export function EntryMetadataFields({
   sharedNote,
   onSharedNoteChange,
   sharedNoteRows = 3,
-  blindRating,
-  onBlindRatingChange,
   photosTitle,
   photos,
   onPhotosChange,
@@ -78,7 +74,6 @@ export function EntryMetadataFields({
   const watchedWhereId = `${idPrefix}watched-where`;
   const occasionId = `${idPrefix}occasion`;
   const sharedNoteId = `${idPrefix}shared-note`;
-  const blindRatingId = `${idPrefix}blind-rating`;
 
   return (
     <>
@@ -162,29 +157,6 @@ export function EntryMetadataFields({
               placeholder={COPY.entryForm.occasionPlaceholder}
             />
           </div>
-
-          <label
-            htmlFor={blindRatingId}
-            className="flex cursor-pointer items-start gap-3 rounded-xl border border-border/80 bg-muted/40 p-3.5 transition-colors hover:bg-muted/70"
-          >
-            <input
-              id={blindRatingId}
-              name="blind_rating"
-              type="checkbox"
-              checked={blindRating}
-              onChange={(event) => onBlindRatingChange(event.target.checked)}
-              className="mt-1 size-4 accent-primary"
-            />
-            <div className="space-y-0.5">
-              <span className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground">
-                <EyeOff className="size-3.5 text-primary" aria-hidden="true" />
-                <span>{COPY.entryForm.blindRatingLabel}</span>
-              </span>
-              <p className="text-xs text-muted-foreground">
-                {COPY.entryForm.blindRatingDesc}
-              </p>
-            </div>
-          </label>
         </CardContent>
       </Card>
 

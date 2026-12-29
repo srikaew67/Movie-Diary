@@ -14,6 +14,7 @@ const MIGRATION_PATH = `${PROJECT_ROOT}supabase/migrations/0001_initial_schema.s
 const RATING_SCALE_MIGRATION_PATH = `${PROJECT_ROOT}supabase/migrations/0003_rating_scale_0_to_5.sql`;
 const RPC_MIGRATION_PATH = `${PROJECT_ROOT}supabase/migrations/0006_timeline_and_stats_rpcs.sql`;
 const WATCHLIST_RPC_MIGRATION_PATH = `${PROJECT_ROOT}supabase/migrations/0009_atomic_watchlist_link.sql`;
+const DROP_BLIND_RATING_MIGRATION_PATH = `${PROJECT_ROOT}supabase/migrations/0010_drop_blind_rating.sql`;
 const SEED_PATH = `${PROJECT_ROOT}supabase/seed.sql`;
 
 const PUBLIC_TABLES = [
@@ -173,6 +174,30 @@ describe("Supabase SQL contract (static)", () => {
       /grant\s+execute\s+on\s+function\s+public\.create_diary_entry_from_watchlist[\s\S]*to\s+authenticated/i,
     );
     expect(watchlistRpcMigration).not.toMatch(/security definer/i);
+  });
+
+  it("drops entries.blind_rating and updates RPCs cleanly in 0010_drop_blind_rating.sql", () => {
+    const dropMigration = readFileSync(DROP_BLIND_RATING_MIGRATION_PATH, "utf8");
+
+    expect(dropMigration).toMatch(
+      /alter table public\.entries drop column if exists blind_rating/i,
+    );
+    expect(dropMigration).toMatch(
+      /create\s+or\s+replace\s+function\s+public\.create_diary_entry\s*\(/i,
+    );
+    expect(dropMigration).toMatch(
+      /create\s+or\s+replace\s+function\s+public\.create_diary_entry_from_watchlist\s*\(/i,
+    );
+    expect(dropMigration).toMatch(
+      /create\s+or\s+replace\s+function\s+public\.update_diary_entry\s*\(/i,
+    );
+    expect(dropMigration).toMatch(
+      /create\s+or\s+replace\s+function\s+public\.get_timeline_page_data\s*\(/i,
+    );
+    expect(dropMigration).toMatch(
+      /create\s+or\s+replace\s+function\s+public\.get_diary_stats_summary\s*\(/i,
+    );
+    expect(dropMigration).not.toMatch(/security definer/i);
   });
 });
 
@@ -433,7 +458,6 @@ describe.skipIf(!LIVE_SUITE_ENABLED)(
         p_watched_where: "Edited location",
         p_occasion: null,
         p_shared_note: null,
-        p_blind_rating: false,
         p_removed_photo_ids: [],
         p_photos: [],
       };
@@ -549,7 +573,6 @@ describe.skipIf(!LIVE_SUITE_ENABLED)(
         p_watched_where: "Cinema",
         p_occasion: null,
         p_shared_note: null,
-        p_blind_rating: true,
         p_score: 0,
         p_rating_note: "Atomic creation fixture",
         p_photos: [],
@@ -729,12 +752,11 @@ describe.skipIf(!LIVE_SUITE_ENABLED)(
 
       const entries = await owner
         .from("entries")
-        .select("created_by, blind_rating")
+        .select("created_by")
         .in("id", [first.data!, rewatch.data!]);
       expect(entries.data).toEqual(
         Array.from({ length: 2 }, () => ({
           created_by: fixtures.partnerId,
-          blind_rating: true,
         })),
       );
       const ratings = await partner

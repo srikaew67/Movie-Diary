@@ -33,7 +33,6 @@ export default async function EditEntryPage({ params }: EditEntryPageProps) {
       initialWatchedWhere={entry.watched_where}
       initialOccasion={entry.occasion}
       initialSharedNote={entry.shared_note}
-      initialBlindRating={entry.blind_rating}
       initialPhotos={entry.photos ?? []}
     />
   );

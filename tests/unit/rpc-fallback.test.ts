@@ -90,7 +90,6 @@ function makeRawRow(options: {
       options.watched_where === undefined ? "Living room" : options.watched_where,
     occasion: null,
     shared_note: null,
-    blind_rating: Boolean(options.blind_rating),
     created_by: OWNER_ID,
     created_at: `${options.watched_on}T19:00:00Z`,
     updated_at: `${options.watched_on}T19:00:00Z`,
@@ -128,7 +127,6 @@ function makeRpcDiaryEntry(options: {
     watched_where: "Cinema",
     occasion: null,
     shared_note: null,
-    blind_rating: Boolean(options.blind_rating),
     created_by: OWNER_ID,
     created_at: `${options.watched_on}T19:00:00Z`,
     updated_at: `${options.watched_on}T19:00:00Z`,
@@ -161,7 +159,6 @@ function makeRpcDiaryEntry(options: {
         avatar_url: `${OWNER_ID}/avatars/alex.png`,
         accent_color: "#a84b2f",
       },
-      isHidden: false,
     },
     partnerRating: options.blind_rating
       ? {
@@ -177,7 +174,6 @@ function makeRpcDiaryEntry(options: {
             avatar_url: null,
             accent_color: "#4A7C7C",
           },
-          isHidden: true,
         }
       : null,
     ratings: [],
@@ -446,10 +442,7 @@ describe("RPC integration and Cloud-safe PGRST202/42883 fallback", () => {
       ).toHaveLength(1);
       expect(result.timeline.totalCount).toBe(2);
       expect(result.onThisDayEntries).toHaveLength(1);
-      expect(result.onThisDayEntries[0]?.entry.partnerRating?.isHidden).toBe(
-        true,
-      );
-      expect(result.onThisDayEntries[0]?.entry.partnerRating?.score).toBeNull();
+      expect(result.onThisDayEntries[0]?.entry.partnerRating?.score).toBe(4.5);
     }
   });
 
@@ -685,7 +678,7 @@ describe("RPC integration and Cloud-safe PGRST202/42883 fallback", () => {
 
     expect(rpc).toHaveBeenCalledTimes(1);
     expect(result?.stats.totalMovies).toBe(2);
-    expect(result?.stats.partnerAvg).toBe(3.5);
+    expect(result?.stats.partnerAvg).toBe(4);
     expect(result?.availableYears).toEqual([2026, 2025]);
   });
 

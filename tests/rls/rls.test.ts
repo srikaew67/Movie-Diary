@@ -10,11 +10,19 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Database } from "@/types/database";
 
 const PROJECT_ROOT = fileURLToPath(new URL("../../", import.meta.url));
-const MIGRATION_PATH = `${PROJECT_ROOT}supabase/migrations/0001_initial_schema.sql`;
-const RATING_SCALE_MIGRATION_PATH = `${PROJECT_ROOT}supabase/migrations/0003_rating_scale_0_to_5.sql`;
-const RPC_MIGRATION_PATH = `${PROJECT_ROOT}supabase/migrations/0006_timeline_and_stats_rpcs.sql`;
-const WATCHLIST_RPC_MIGRATION_PATH = `${PROJECT_ROOT}supabase/migrations/0009_atomic_watchlist_link.sql`;
-const DROP_BLIND_RATING_MIGRATION_PATH = `${PROJECT_ROOT}supabase/migrations/0010_drop_blind_rating.sql`;
+const MIGRATIONS_DIR = `${PROJECT_ROOT}supabase/migrations/`;
+const TABLE_MIGRATIONS = {
+  allowed_users: `${MIGRATIONS_DIR}0001_allowed_users.sql`,
+  profiles: `${MIGRATIONS_DIR}0002_profiles.sql`,
+  movies: `${MIGRATIONS_DIR}0003_movies.sql`,
+  entries: `${MIGRATIONS_DIR}0004_entries.sql`,
+  ratings: `${MIGRATIONS_DIR}0005_ratings.sql`,
+  entry_photos: `${MIGRATIONS_DIR}0006_entry_photos.sql`,
+  watchlist: `${MIGRATIONS_DIR}0007_watchlist.sql`,
+} as const satisfies Record<keyof Database["public"]["Tables"], string>;
+const STORAGE_MIGRATION_PATH = `${MIGRATIONS_DIR}0008_storage.sql`;
+const ENTRY_RPCS_MIGRATION_PATH = `${MIGRATIONS_DIR}0009_entry_rpcs.sql`;
+const TIMELINE_STATS_RPCS_MIGRATION_PATH = `${MIGRATIONS_DIR}0010_timeline_and_stats_rpcs.sql`;
 const SEED_PATH = `${PROJECT_ROOT}supabase/seed.sql`;
 
 const PUBLIC_TABLES = [
@@ -35,22 +43,32 @@ const CRUD_OPERATIONS = ["select", "insert", "update", "delete"] as const;
 // ---------------------------------------------------------------------------
 
 describe("Supabase SQL contract (static)", () => {
-  let migration = "";
-  let ratingScaleMigration = "";
+  const tableSql = {} as Record<keyof Database["public"]["Tables"], string>;
+  let storageMigration = "";
+  let entryRpcsMigration = "";
+  let timelineStatsRpcsMigration = "";
   let seed = "";
 
   beforeAll(() => {
-    migration = readFileSync(MIGRATION_PATH, "utf8");
-    ratingScaleMigration = readFileSync(RATING_SCALE_MIGRATION_PATH, "utf8");
+    for (const table of PUBLIC_TABLES) {
+      tableSql[table] = readFileSync(TABLE_MIGRATIONS[table], "utf8");
+    }
+    storageMigration = readFileSync(STORAGE_MIGRATION_PATH, "utf8");
+    entryRpcsMigration = readFileSync(ENTRY_RPCS_MIGRATION_PATH, "utf8");
+    timelineStatsRpcsMigration = readFileSync(
+      TIMELINE_STATS_RPCS_MIGRATION_PATH,
+      "utf8",
+    );
     seed = readFileSync(SEED_PATH, "utf8");
   });
 
   it("creates all seven app tables with row level security enabled", () => {
     for (const table of PUBLIC_TABLES) {
-      expect(migration, `missing table public.${table}`).toMatch(
+      const sql = tableSql[table];
+      expect(sql, `missing table public.${table}`).toMatch(
         new RegExp(`create table\\s+public\\.${table}\\b`, "i"),
       );
-      expect(migration, `RLS is not enabled for public.${table}`).toMatch(
+      expect(sql, `RLS is not enabled for public.${table}`).toMatch(
         new RegExp(
           `alter table\\s+public\\.${table}\\s+enable row level security`,
           "i",
@@ -59,35 +77,40 @@ describe("Supabase SQL contract (static)", () => {
     }
   });
 
-  it("defines the score CHECK, date column, defaults, and unique rating", () => {
-    expect(migration).toMatch(
-      /check\s*\(\s*score\s*>=\s*0\s+and\s+score\s*<=\s*10\s+and\s+mod\s*\(\s*score\s*\*\s*10\s*,\s*5\s*\)\s*=\s*0\s*\)/i,
-    );
-    expect(ratingScaleMigration).toMatch(
+  it("defines the 0..5 score CHECK, date column, media_type uniqueness, and unique rating without blind_rating", () => {
+    expect(tableSql.ratings).toMatch(
       /check\s*\(\s*score\s*>=\s*0\s+and\s+score\s*<=\s*5\s+and\s+mod\s*\(\s*score\s*\*\s*10\s*,\s*5\s*\)\s*=\s*0\s*\)/i,
     );
-    expect(migration).toMatch(/watched_on\s+date\s+not null/i);
-    expect(migration).toMatch(
-      /blind_rating\s+boolean\s+not null\s+default false/i,
+    expect(tableSql.ratings).toMatch(/unique\s*\(\s*entry_id\s*,\s*user_id\s*\)/i);
+    expect(tableSql.entries).toMatch(/watched_on\s+date\s+not null/i);
+    expect(tableSql.entries).not.toMatch(/blind_rating/i);
+    expect(tableSql.entries).toMatch(
+      /create index\s+entries_watched_created_idx\b/i,
     );
-    expect(migration).toMatch(/unique\s*\(\s*entry_id\s*,\s*user_id\s*\)/i);
+    expect(tableSql.movies).toMatch(
+      /unique\s*\(\s*media_type\s*,\s*tmdb_id\s*\)/i,
+    );
+    expect(tableSql.movies).toMatch(
+      /create index\s+movies_genres_gin_idx\b/i,
+    );
   });
 
   it("defines a security-definer allowlist helper with a pinned search path", () => {
-    expect(migration).toMatch(
+    expect(tableSql.allowed_users).toMatch(
       /create\s+(?:or\s+replace\s+)?function\s+public\.is_allowed_user\s*\(\s*\)/i,
     );
-    expect(migration).toMatch(/security definer/i);
-    expect(migration).toMatch(/set\s+search_path\s*=\s*public/i);
-    expect(migration).toMatch(/allowed_users/i);
-    expect(migration).toMatch(/auth\.jwt\(\)\s*->>\s*'email'/i);
+    expect(tableSql.allowed_users).toMatch(/security definer/i);
+    expect(tableSql.allowed_users).toMatch(/set\s+search_path\s*=\s*public/i);
+    expect(tableSql.allowed_users).toMatch(/allowed_users/i);
+    expect(tableSql.allowed_users).toMatch(/auth\.jwt\(\)\s*->>\s*'email'/i);
   });
 
   it("defines SELECT/INSERT/UPDATE/DELETE policies for every app table", () => {
     for (const table of PUBLIC_TABLES) {
+      const sql = tableSql[table];
       for (const operation of CRUD_OPERATIONS) {
         expect(
-          migration,
+          sql,
           `missing ${operation} policy for public.${table}`,
         ).toMatch(
           new RegExp(
@@ -100,21 +123,21 @@ describe("Supabase SQL contract (static)", () => {
   });
 
   it("creates the private diary-media bucket and scoped storage policies", () => {
-    expect(migration).toMatch(/insert into storage\.buckets/i);
-    expect(migration).toMatch(/'diary-media'/i);
-    expect(migration).toMatch(/on conflict\s*\(\s*id\s*\)\s*do nothing/i);
-    expect(migration).toMatch(
+    expect(storageMigration).toMatch(/insert into storage\.buckets/i);
+    expect(storageMigration).toMatch(/'diary-media'/i);
+    expect(storageMigration).toMatch(/on conflict\s*\(\s*id\s*\)\s*do nothing/i);
+    expect(storageMigration).toMatch(
       /values\s*\(\s*'diary-media'\s*,\s*'diary-media'\s*,\s*false\s*\)/i,
     );
 
     for (const operation of ["select", "insert", "delete"] as const) {
-      expect(migration, `missing storage ${operation} policy`).toMatch(
+      expect(storageMigration, `missing storage ${operation} policy`).toMatch(
         new RegExp(
           `create policy\\s+diary_media_${operation}\\s+on\\s+storage\\.objects\\s+for\\s+${operation}\\b`,
           "i",
         ),
       );
-      expect(migration).toMatch(
+      expect(storageMigration).toMatch(
         new RegExp(
           `bucket_id\\s*=\\s*'diary-media'\\s+and\\s+public\\.is_allowed_user\\(\\)`,
           "i",
@@ -130,74 +153,45 @@ describe("Supabase SQL contract (static)", () => {
     expect(seed).not.toMatch(/stranger@moviediary\.test/i);
   });
 
-  it("defines idempotent SECURITY INVOKER timeline and stats RPCs with pinned search_path and blind_rating protection", () => {
-    const rpcMigration = readFileSync(RPC_MIGRATION_PATH, "utf8");
-
-    expect(rpcMigration).toMatch(
-      /create index if not exists\s+entries_watched_created_idx\b/i,
-    );
-    expect(rpcMigration).toMatch(
-      /create index if not exists\s+movies_genres_gin_idx\b/i,
-    );
-    expect(rpcMigration).toMatch(
-      /create\s+or\s+replace\s+function\s+public\.get_timeline_page_data\s*\(/i,
-    );
-    expect(rpcMigration).toMatch(
-      /create\s+or\s+replace\s+function\s+public\.get_diary_stats_summary\s*\(/i,
-    );
-    expect(rpcMigration).toMatch(/security invoker/i);
-    expect(rpcMigration).toMatch(/set\s+search_path\s*=\s*public/i);
-    expect(rpcMigration).toMatch(/blind_rating/i);
-    expect(rpcMigration).toMatch(/grant execute on function[\s\S]*to authenticated/i);
-    expect(rpcMigration).not.toMatch(/security definer/i);
-  });
-
-  it("defines atomic SECURITY INVOKER watchlist linking RPC with movie_id and null watched_entry_id guards", () => {
-    const watchlistRpcMigration = readFileSync(
-      WATCHLIST_RPC_MIGRATION_PATH,
-      "utf8",
-    );
-
-    expect(watchlistRpcMigration).toMatch(
-      /create\s+or\s+replace\s+function\s+public\.create_diary_entry_from_watchlist\s*\(/i,
-    );
-    expect(watchlistRpcMigration).toMatch(/security invoker/i);
-    expect(watchlistRpcMigration).toMatch(/set\s+search_path\s*=\s*''/i);
-    expect(watchlistRpcMigration).toMatch(/public\.create_diary_entry\s*\(/i);
-    expect(watchlistRpcMigration).toMatch(/movie_id\s*=\s*p_movie_id/i);
-    expect(watchlistRpcMigration).toMatch(/watched_entry_id\s+is\s+null/i);
-    expect(watchlistRpcMigration).toMatch(/raise\s+exception/i);
-    expect(watchlistRpcMigration).toMatch(
-      /revoke\s+all\s+on\s+function\s+public\.create_diary_entry_from_watchlist[\s\S]*from\s+public,\s*anon,\s*authenticated,\s*service_role/i,
-    );
-    expect(watchlistRpcMigration).toMatch(
-      /grant\s+execute\s+on\s+function\s+public\.create_diary_entry_from_watchlist[\s\S]*to\s+authenticated/i,
-    );
-    expect(watchlistRpcMigration).not.toMatch(/security definer/i);
-  });
-
-  it("drops entries.blind_rating and updates RPCs cleanly in 0010_drop_blind_rating.sql", () => {
-    const dropMigration = readFileSync(DROP_BLIND_RATING_MIGRATION_PATH, "utf8");
-
-    expect(dropMigration).toMatch(
-      /alter table public\.entries drop column if exists blind_rating/i,
-    );
-    expect(dropMigration).toMatch(
+  it("defines SECURITY INVOKER atomic entry write RPCs with watchlist guards", () => {
+    expect(entryRpcsMigration).toMatch(
       /create\s+or\s+replace\s+function\s+public\.create_diary_entry\s*\(/i,
     );
-    expect(dropMigration).toMatch(
+    expect(entryRpcsMigration).toMatch(
       /create\s+or\s+replace\s+function\s+public\.create_diary_entry_from_watchlist\s*\(/i,
     );
-    expect(dropMigration).toMatch(
+    expect(entryRpcsMigration).toMatch(
       /create\s+or\s+replace\s+function\s+public\.update_diary_entry\s*\(/i,
     );
-    expect(dropMigration).toMatch(
+    expect(entryRpcsMigration).toMatch(/security invoker/i);
+    expect(entryRpcsMigration).toMatch(/set\s+search_path\s*=\s*''/i);
+    expect(entryRpcsMigration).toMatch(/movie_id\s*=\s*p_movie_id/i);
+    expect(entryRpcsMigration).toMatch(/watched_entry_id\s+is\s+null/i);
+    expect(entryRpcsMigration).toMatch(/raise\s+exception/i);
+    expect(entryRpcsMigration).toMatch(
+      /revoke\s+all\s+on\s+function\s+public\.create_diary_entry_from_watchlist[\s\S]*from\s+public,\s*anon,\s*authenticated,\s*service_role/i,
+    );
+    expect(entryRpcsMigration).toMatch(
+      /grant\s+execute\s+on\s+function\s+public\.create_diary_entry_from_watchlist[\s\S]*to\s+authenticated/i,
+    );
+    expect(entryRpcsMigration).not.toMatch(/security definer/i);
+    expect(entryRpcsMigration).not.toMatch(/blind_rating/i);
+  });
+
+  it("defines SECURITY INVOKER timeline and stats read RPCs with pinned search_path", () => {
+    expect(timelineStatsRpcsMigration).toMatch(
       /create\s+or\s+replace\s+function\s+public\.get_timeline_page_data\s*\(/i,
     );
-    expect(dropMigration).toMatch(
+    expect(timelineStatsRpcsMigration).toMatch(
       /create\s+or\s+replace\s+function\s+public\.get_diary_stats_summary\s*\(/i,
     );
-    expect(dropMigration).not.toMatch(/security definer/i);
+    expect(timelineStatsRpcsMigration).toMatch(/security invoker/i);
+    expect(timelineStatsRpcsMigration).toMatch(/set\s+search_path\s*=\s*public/i);
+    expect(timelineStatsRpcsMigration).toMatch(
+      /grant execute on function[\s\S]*to authenticated/i,
+    );
+    expect(timelineStatsRpcsMigration).not.toMatch(/security definer/i);
+    expect(timelineStatsRpcsMigration).not.toMatch(/blind_rating/i);
   });
 });
 

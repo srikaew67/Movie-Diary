@@ -191,11 +191,8 @@ export function formatTotalRuntime(totalMinutes: number): string {
 /**
  * Aggregates diary statistics for `entries` from `ownerId` and optional `partnerId`.
  *
- * Blind-rating safety: only ratings where `!rating.isHidden && rating.score !== null`
- * are ever included in averages, taste match, disagreements, top rankings, or genre scores.
- *
- * `combinedAvg` is the mean of per-entry visible score averages (rounded to 2 decimals),
- * or `null` when no visible ratings exist.
+ * `combinedAvg` is the mean of per-entry score averages (rounded to 2 decimals),
+ * or `null` when no ratings exist.
  */
 export function computeStats(
   entries: DiaryEntry[],
